@@ -6,6 +6,14 @@
 @theme inline {
   --font-sans: var(--font-body);
 
+  /* Typography scale: 14–16 px body, 12–13 px secondary, 24–32 px titles. */
+  --text-caption: 13px;
+  --text-caption--line-height: 1.45;
+  --text-page-title: 28px;
+  --text-page-title--line-height: 1.25;
+  --text-page-title-lg: 32px;
+  --text-page-title-lg--line-height: 1.2;
+
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
@@ -32,12 +40,16 @@
 
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-success-text: var(--success-text);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-warning-text: var(--warning-text);
   --color-error: var(--error);
   --color-error-soft: var(--error-soft);
+  --color-error-text: var(--error-text);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-info-text: var(--info-text);
 
   --color-chart-primary: var(--chart-primary);
   --color-chart-secondary: var(--chart-secondary);

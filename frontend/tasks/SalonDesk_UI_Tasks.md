@@ -48,12 +48,15 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Verified:** 240 px expanded / 64 px collapsed sidebar, 64 px top bar, no horizontal overflow at 800 px, active link and auto-opening Billing group on `/billing/invoices`, all six role nav sets via the demo role preview, zero console errors. Server-side permission enforcement is a backend deliverable and not implemented here.
 
 ### G-02 — Design system foundation
-- [ ] Done
+- [x] Done
 - **Source:** spec §2 tokens; installed Tailwind v4 theme in `frontend/src/app/globals.css`.
 - Tokens: Primary `#7652BE`, hover `#6242A5`, soft `#EEE8FC`, background `#F8F9FC`, surface `#FFFFFF`, text `#182033`, secondary `#596579`, border `#E2E6EF`, success `#16A34A`, warning `#F59E0B`, error `#DC2626`, info `#2563EB`.
 - Typography: Inter (latin) + Noto Sans Devanagari (Hindi), 14–16 px body, 12–13 px secondary, 24–32 px page titles, tabular numerals for money, Indian currency formatting.
 - Spacing 4/8/12/16/24/32 px; radius 8 px controls / 12 px cards; subtle shadows (mainly overlays).
 - **Acceptance:** WCAG 2.2 AA contrast verified including semantic colors; status never communicated by color alone; light theme only in R1.
+- **Implementation:** tokens live in `src/styles/_variables.scss`, emitted via `theme.scss` into `@theme inline` in `globals.css`; `src/lib/format.ts` + `src/components/ui/money.tsx` provide Indian-format, tabular-numeral money display from integer paise; `src/components/ui/status-chip.tsx` requires an icon plus text label so status is never color-only; typography tokens `text-caption` (13 px) and `text-page-title` (28 px) added.
+- **Contrast fix:** raw success `#16A34A` (3.30:1) and warning `#F59E0B` (2.15:1) fail AA as text on white; added AA-safe text variants `#15803D` and `#B45309`, and darkened placeholder text `#8A94A6` → `#667085`. Raw semantic colors remain for dots/icons only.
+- **Verified:** `npm run check:contrast` (21 token pairs + light-theme guard) passes; `npm run build` passes; no `prefers-color-scheme` dark block exists.
 
 ### G-03 — Common interaction patterns
 - [ ] Done

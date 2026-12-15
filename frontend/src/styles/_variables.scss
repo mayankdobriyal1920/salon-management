@@ -33,7 +33,7 @@ $surface-overlay:    rgba(24, 32, 51, 0.45); // dialog backdrop
 // ---------------------------------------------------------------------------
 $text:               #182033; // spec foreground
 $text-secondary:     #596579; // spec secondary text
-$text-muted:         #8A94A6; // image: placeholder / disabled helper text
+$text-muted:         #667085; // placeholder / helper text; darkened from mock #8A94A6 for AA (4.97:1)
 $text-inverse:       #FFFFFF;
 $text-link:          #7652BE;
 $border:             #E2E6EF; // spec
@@ -43,18 +43,22 @@ $border-strong:      #D1D7E3; // image: emphasized divider / input hover
 // ---------------------------------------------------------------------------
 // Semantic status colors (spec §2) + sampled mock counterparts
 // ---------------------------------------------------------------------------
-$success:            #16A34A;
+$success:            #16A34A; // icon / dot / solid fill only
 $success-hover:      #15803D;
 $success-soft:       #DCFCE7;
-$warning:            #F59E0B;
+$success-text:       #15803D; // AA text on white (5.02:1)
+$warning:            #F59E0B; // icon / dot / solid fill only
 $warning-hover:      #D97706;
 $warning-soft:       #FEF3C7;
+$warning-text:       #B45309; // AA text on white (5.02:1); raw #F59E0B is 2.15:1
 $error:              #DC2626;
 $error-hover:        #B91C1C;
 $error-soft:         #FEE2E2;
+$error-text:         #B91C1C; // darker variant for dense / small text
 $info:               #2563EB;
 $info-hover:         #1D4ED8;
 $info-soft:          #DBEAFE;
+$info-text:          #1D4ED8; // darker variant for dense / small text
 
 $image-success:      #00A900; // image: pure green positive KPI / arrow
 $image-warning:      #E09149; // image: amber pending / low stock
@@ -220,12 +224,16 @@ $z-tooltip:          1300;
 
   --success: #{$success};
   --success-soft: #{$success-soft};
+  --success-text: #{$success-text};
   --warning: #{$warning};
   --warning-soft: #{$warning-soft};
+  --warning-text: #{$warning-text};
   --error: #{$error};
   --error-soft: #{$error-soft};
+  --error-text: #{$error-text};
   --info: #{$info};
   --info-soft: #{$info-soft};
+  --info-text: #{$info-text};
 
   --chart-primary: #{$chart-primary};
   --chart-secondary: #{$chart-secondary};

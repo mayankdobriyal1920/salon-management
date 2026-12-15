@@ -29,7 +29,7 @@ export function PlaceholderPage({ title }: { title?: string }) {
     <div className="mx-auto w-full max-w-5xl">
       <nav
         aria-label="Breadcrumb"
-        className="mb-3 text-xs text-muted"
+        className="mb-3 text-caption text-muted"
       >
         SalonDesk <span className="px-1">/</span>
         {segments.length === 0 ? "Dashboard" : segments.map(prettify).join(" / ")}
@@ -37,7 +37,9 @@ export function PlaceholderPage({ title }: { title?: string }) {
       <div className="rounded-card border border-border bg-surface p-6 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">{heading}</h1>
+            <h1 className="text-page-title font-bold text-foreground">
+              {heading}
+            </h1>
             <p className="mt-1 text-sm text-muted">
               Navigation placeholder for the application shell (G-01).
             </p>
