@@ -16,10 +16,22 @@
   padding: 2vw 2.3vw 1vw;
   overflow: hidden;
 }
-.os-success-logo {
-  width: 82%;
-  margin: 0 auto 2vw;
-  mix-blend-mode: multiply;
+.os-success-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 2.4vw;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  margin-bottom: 2vw;
+}
+.os-success-brand img { width: 4.8vw; height: 4.2vw; color: #7722b8; }
+.os-success-purple { color: #7621b7; }
+.os-success-tagline {
+  font-size: 0.8vw;
+  letter-spacing: 0.18em;
+  margin-top: 4px;
+  text-align: center;
 }
 .os-success-steps {
   display: flex;
@@ -226,7 +238,9 @@
 @media (max-width: 950px) {
   .os-success-layout { grid-template-columns: 1fr; }
   .os-success-sidebar { padding: 24px; }
-  .os-success-logo { width: 260px; }
+  .os-success-brand { width: 260px; margin: 0 auto 24px; }
+  .os-success-brand img { width: 55px; height: 55px; }
+  .os-success-tagline { font-size: 12px; }
   .os-success-steps { max-width: 420px; width: 100%; margin: auto; }
   .os-success-intro { text-align: center; margin: 24px 0; }
   .os-success-salon, .os-success-next { display: none; }

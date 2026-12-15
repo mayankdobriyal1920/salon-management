@@ -34,12 +34,11 @@ export function OnboardingSuccessPage() {
   return (
     <div className="os-success-layout">
       <aside className="os-success-sidebar">
-        <img
-          className="os-success-logo"
-          src="/onboarding/success-logo.webp"
-          alt="SalonDesk — Salon Business Operating System"
-          decoding="async"
-        />
+        <div className="os-success-brand">
+          <Logo width={64} height={64} />
+          <span>Salon<span className="os-success-purple">Desk</span></span>
+        </div>
+        <p className="os-success-tagline">SALON BUSINESS OPERATING SYSTEM</p>
         <nav className="os-success-steps" aria-label="Onboarding progress">
           <div className="os-success-step">
             <span className="os-success-dot">&#10003;</span> Salon Details
