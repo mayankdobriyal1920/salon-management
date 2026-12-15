@@ -14,6 +14,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  // Auth screens use the root layout only — no sidebar, top bar or bottom nav.
+  const isAuthRoute = ["/login", "/signup", "/reset-password"].includes(
+    pathname,
+  );
+  if (isAuthRoute) return <>{children}</>;
+
   const items = NAV_BY_ROLE[role];
 
   return (
