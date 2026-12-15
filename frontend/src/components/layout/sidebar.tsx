@@ -114,8 +114,8 @@ export function Sidebar({
           collapsed ? "justify-center px-2" : "gap-3 px-4"
         }`}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center">
-          <Logo className="size-5" width={40} height={40} />
+        <span className="flex size-12 shrink-0 items-center justify-center">
+          <Logo width={48} height={48} />
         </span>
         {!collapsed && (
           <span className="min-w-0">
