@@ -104,7 +104,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`flex h-full shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 ${
+      className={`flex h-full shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 z-20 ${
         collapsed ? "w-16" : "w-60"
       }`}
       aria-label="Main navigation"

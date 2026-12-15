@@ -112,14 +112,9 @@ export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
                 Elite Unisex Salon
               </span>
               <span className="block truncate text-xs leading-tight text-muted">
-                Main Branch, Pune
+                Main Branch
               </span>
             </span>
-            <img
-              src="/dashboard/dashboard-1.png"
-              alt="Elite Unisex Salon"
-              className="hidden size-10 shrink-0 rounded-lg object-cover sm:block"
-            />
             <ChevronDown className="size-4 shrink-0 text-muted" />
           </>
         }
@@ -129,7 +124,7 @@ export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
             <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
               Branches
             </p>
-            {["Main Branch, Pune", "Kothrud Branch, Pune"].map((branch) => (
+            {["Main Branch", "Kothrud Branch"].map((branch) => (
               <button
                 key={branch}
                 type="button"

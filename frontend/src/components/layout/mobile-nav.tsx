@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 import {
   getMobileNav,
   isExactActive,
@@ -63,11 +64,9 @@ export function MobileNav({
       {moreOpen && (
         <div className="fixed inset-0 z-overlay flex flex-col bg-surface md:hidden">
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-border-soft px-4">
-            <div>
+            <div className="flex items-center gap-2">
+              <Logo width={24} height={24} />
               <p className="text-base font-semibold text-foreground">SalonDesk</p>
-              <p className="text-[11px] uppercase tracking-wide text-muted">
-                All sections
-              </p>
             </div>
             <button
               type="button"
