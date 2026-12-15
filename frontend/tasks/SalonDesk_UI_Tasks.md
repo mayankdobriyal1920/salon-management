@@ -36,7 +36,7 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 ## 1. Global / cross-cutting UI tasks
 
 ### G-01 — Application shell (desktop / tablet / mobile)
-- [ ] Done
+- [x] Done
 - **Source:** spec §2 Layout/Navigation; Dashboard, Reports and most module images.
 - **Desktop:** 240 px collapsible sidebar (64 px collapsed), 64 px top bar, responsive content grid, sticky primary actions at checkout.
 - **Sidebar:** SalonDesk logo + "SALON BUSINESS OPERATING SYSTEM" tagline; "Main Menu" label; nav items Dashboard, Live Salon (green status dot), Appointments, Customers (CRM), Services & Pricing, Staff & Attendance, Billing (POS) [expandable: New Bill, Invoices, Refunds & Adjustments, Payment History], Memberships, Packages & Offers, Inventory [expandable: Products, Stock Movement, Purchase Orders, Suppliers, Adjustments], Expenses & Payments, Reports & Analytics, Marketing & Communication, Online Booking, Settings. Bottom: "Premium Plan — Valid till 31 Mar 2027 / Manage Subscription →" card.
@@ -44,6 +44,8 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Tablet:** collapsible navigation, adaptive two-column panels. **Mobile:** bottom navigation for frequent role-specific actions, full-screen checkout sheets, no horizontal page overflow.
 - **Test widths:** 360, 768, 1024, 1440, 1920 px. Tables may scroll inside their own containers.
 - **Acceptance:** nav hides unavailable or clearly labels upgrade actions; access enforced server-side (spec §3); role-specific nav sets render correctly for all six templates; sidebar active state and expandable groups reflect current route.
+- **Implementation:** `src/lib/navigation.ts` (nav config for all six roles), `src/components/layout/{app-shell,sidebar,topbar,mobile-nav,placeholder-page}.tsx`; catch-all `src/app/[...slug]/page.tsx` provides navigation placeholders; Lucide icons installed.
+- **Verified:** 240 px expanded / 64 px collapsed sidebar, 64 px top bar, no horizontal overflow at 800 px, active link and auto-opening Billing group on `/billing/invoices`, all six role nav sets via the demo role preview, zero console errors. Server-side permission enforcement is a backend deliverable and not implemented here.
 
 ### G-02 — Design system foundation
 - [ ] Done
