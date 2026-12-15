@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 import "../../styles/salon-setup.css";
 
 function Field({
@@ -133,7 +134,7 @@ export function SalonSetupPage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="ss-art" src="/onboarding/salon-art.jpg" alt="" />
         <div className="ss-brand">
-          <Scissors aria-hidden="true" />
+          <Logo width={56} height={56} />
           <span>
             Salon<span className="ss-purple">Desk</span>
           </span>

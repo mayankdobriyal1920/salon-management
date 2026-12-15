@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, CalendarDays, CreditCard, Scissors, Users } from "lucide-react";
+import { BarChart3, CalendarDays, CreditCard, Users } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 import type { ReactNode } from "react";
 import "../../styles/auth.css";
 
@@ -71,7 +72,7 @@ export function AuthShell({
       <section className="auth-card">
         <div className="auth-brand">
           <span className="auth-brand-mark">
-            <Scissors size={27} aria-hidden="true" />
+            <Logo width={48} height={48} />
           </span>
           <span className="auth-brand-name">
             Salon<span className="auth-purple">Desk</span>

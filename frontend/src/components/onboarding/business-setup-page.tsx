@@ -17,6 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 import "../../styles/business-setup.css";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -109,7 +110,7 @@ export function BusinessSetupPage() {
     <main className="bs-layout">
       <aside className="bs-side">
         <div className="bs-brand">
-          <Scissors className="bs-brand-icon" aria-hidden="true" />
+          <Logo className="bs-brand-icon" width={48} height={48} />
           Salon<span className="bs-purple">Desk</span>
         </div>
         <p className="bs-tagline">SALON BUSINESS OPERATING SYSTEM</p>

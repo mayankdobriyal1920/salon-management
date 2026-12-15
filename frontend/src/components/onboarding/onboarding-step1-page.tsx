@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Calendar, MapPin, Phone, Mail, Scissors } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 import "../../styles/onboarding-step1.css";
 
 const SALON_TYPES = ["Unisex Salon", "Men's Salon", "Women's Salon", "Spa"];
@@ -158,7 +159,7 @@ export function OnboardingStep1Page() {
       <form className="os-panel" onSubmit={handleSubmit} noValidate>
         <header className="os-heading">
           <div className="os-tile">
-            <Scissors size={30} />
+            <Logo width={78} height={74} />
           </div>
           <div>
             <h1>Set up your salon</h1>

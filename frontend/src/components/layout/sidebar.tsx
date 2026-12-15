@@ -7,8 +7,8 @@ import {
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
-  Scissors,
 } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 import {
   isBranchActive,
   isExactActive,
@@ -115,7 +115,7 @@ export function Sidebar({
         }`}
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-primary text-white">
-          <Scissors className="size-5" aria-hidden="true" />
+          <Logo className="size-5" width={40} height={40} />
         </span>
         {!collapsed && (
           <span className="min-w-0">
