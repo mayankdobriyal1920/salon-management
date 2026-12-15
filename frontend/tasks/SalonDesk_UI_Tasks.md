@@ -147,7 +147,7 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Backend dependency:** posts to `/api/v1/auth/register` only when `NEXT_PUBLIC_API_BASE_URL` is configured; otherwise shows an explicit "not connected" alert. Verification, duplicate-salon prevention and OAuth remain backend deliverables.
 
 #### P-003 — Onboarding step 1: salon setup
-- [ ] Done
+- [x] Done
 - **Type:** Wizard step | **Release:** R1 | **Roles:** Owner | **Spec:** §4.1
 - **Source:** `../../desktop/Onboarding/SalonDesk Onboarding Dashboard.png`
 - **Layout:** Left rail (logo, 3-step stepper, headline "Set up your salon in a few minutes", illustration); right white card with three numbered sections. Step labels in image: 1 Create Account (active) / 2 Salon Setup / 3 Get Started.
@@ -155,6 +155,9 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Buttons:** "‹ Back", "Create Salon & Continue →". Required fields marked with red `*`.
 - **Modals / alerts:** Step-permission guard (cannot skip); inline required validation; timezone default Asia/Kolkata captured per spec.
 - **Acceptance:** salon name/address/timezone/tax settings/first branch stored; cannot access another tenant; duplicate-safe creation.
+- **Implementation:** `src/components/onboarding/onboarding-step1-page.tsx` at `/onboarding/setup`, styled by `src/styles/onboarding-step1.css` transcribed from `SalonDesk Onboarding Dashboard.md`; hero photo extracted to `public/onboarding/salon-hero.jpg`. Onboarding routes bypass `AppShell`.
+- **Verified:** all required-field validation with inline error message, required selects marked with red `*`, stepper shows step 1 active (first child styling), no console errors, `npm run build` passes, mobile single-column layout confirmed at 360 px.
+- **Backend dependency:** posts to `/api/v1/onboarding/salon-setup` only when `NEXT_PUBLIC_API_BASE_URL` is configured and then routes to `/onboarding/success`; otherwise shows explicit validation/connection status.
 
 #### P-004 — Onboarding step 2: business setup
 - [x] Done
