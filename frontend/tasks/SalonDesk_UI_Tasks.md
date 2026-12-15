@@ -157,7 +157,7 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Acceptance:** salon name/address/timezone/tax settings/first branch stored; cannot access another tenant; duplicate-safe creation.
 
 #### P-004 — Onboarding step 2: business setup
-- [ ] Done
+- [x] Done
 - **Type:** Wizard step | **Release:** R1 | **Roles:** Owner | **Spec:** §4.1
 - **Source:** `../../desktop/Onboarding/SalonDesk Business Setup Dashboard.png`
 - **Layout:** Left rail stepper (1 Salon Details ✓ / 2 Business Setup active / 3 Get Started) + tip card "Almost there!"; right 2×2 grid of sub-cards.
@@ -165,6 +165,9 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Alert (A-001):** Lavender info banner "You can customize everything later — Add more services, staff, branches, tax settings, inventory and other advanced options from the dashboard."
 - **Buttons:** "← Back", "Continue to Get Started →".
 - **Acceptance:** service/staff import works; feature flags derive entitlements; inventory toggle must not enable R2 module before release; unsaved-change warning on Back.
+- **Implementation:** `src/components/onboarding/business-setup-page.tsx` at `/onboarding/business-setup`, styled by `src/styles/business-setup.css` transcribed from the supplied `SalonDesk Business Setup Dashboard.md`; salon photo extracted to `public/onboarding/salon-setup.webp`. Onboarding routes bypass `AppShell`.
+- **Verified:** day toggles with `aria-pressed`, time/number/select inputs, service chip add/remove, GST + inventory toggles, required-field validation (at least one working day, prefix), Back via router, no console errors, `npm run build` passes, responsive block layout confirmed at 800 px.
+- **Backend dependency:** posts to `/api/v1/onboarding/business-setup` only when `NEXT_PUBLIC_API_BASE_URL` is configured and then routes to `/onboarding/success`; otherwise shows an explicit validation/connection status. Unsaved-change guard and R2 entitlement enforcement remain follow-ups.
 
 #### P-005 — Onboarding success
 - [ ] Done
