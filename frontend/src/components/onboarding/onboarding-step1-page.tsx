@@ -133,9 +133,7 @@ export function OnboardingStep1Page() {
           loading="lazy"
         />
         <div className="os-brand">
-          <Svg>
-            <path d="M6 3l12 17 M18 3L6 20 M6 15a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M18 15a4 4 0 1 0 0 8 4 4 0 0 0 0-8" />
-          </Svg>
+          <Logo width={64} height={64} />
           <span>Salon<span className="os-purple">Desk</span></span>
         </div>
         <p className="os-tagline">SALON BUSINESS OPERATING SYSTEM</p>
