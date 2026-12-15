@@ -6,8 +6,8 @@ interface LogoProps {
   height?: number;
 }
 
-/** Official SalonDesk logo (public/official-logo.png). Used as the brand mark
- *  everywhere and as the source for favicons. */
+/** Official SalonDesk logo mark — full logo on transparent canvas.
+ *  Used everywhere as the brand mark; no wrapper background is applied. */
 export function Logo({ className = "", width = 48, height = 48 }: LogoProps) {
   return (
     <Image
@@ -18,6 +18,7 @@ export function Logo({ className = "", width = 48, height = 48 }: LogoProps) {
       className={className}
       priority
       draggable={false}
+      unoptimized
     />
   );
 }

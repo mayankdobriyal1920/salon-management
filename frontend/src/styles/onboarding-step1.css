@@ -87,15 +87,12 @@
   margin-bottom: 2.5vh;
 }
 .os-heading .os-tile {
-  background: #f0e7fc;
-  border-radius: 17px;
   width: 78px;
   height: 74px;
   display: grid;
   place-items: center;
-  color: #7020b4;
 }
-.os-heading .os-tile svg { width: 43px; height: 43px; }
+.os-heading .os-tile img { width: 43px; height: 43px; }
 .os-heading h1 { font-size: 2.25vw; line-height: 1.1; font-weight: 800; margin: 0 0 6px; }
 .os-heading p { font-size: 1.2vw; margin: 0; color: #342c48; }
 .os-section { margin-bottom: 1vh; }
