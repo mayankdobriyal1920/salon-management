@@ -3,14 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Bell,
-  CalendarDays,
-  ChevronDown,
-  CircleHelp,
-  Menu,
-  Search,
-} from "lucide-react";
+import { Bell, CalendarDays, ChevronDown, CircleHelp, Menu, Search } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 import { ROLE_LABELS, type Role } from "@/lib/navigation";
 
 interface TopbarProps {
@@ -110,8 +104,8 @@ export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
         align="left"
         trigger={
           <>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary">
-              ES
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full">
+              <Logo width={36} height={36} />
             </span>
             <span className="hidden min-w-0 text-left sm:block">
               <span className="block truncate text-sm font-semibold leading-tight text-foreground">
@@ -121,6 +115,11 @@ export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
                 Main Branch, Pune
               </span>
             </span>
+            <img
+              src="/dashboard/dashboard-1.png"
+              alt="Elite Unisex Salon"
+              className="hidden size-10 shrink-0 rounded-lg object-cover sm:block"
+            />
             <ChevronDown className="size-4 shrink-0 text-muted" />
           </>
         }
