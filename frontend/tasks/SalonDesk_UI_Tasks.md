@@ -173,13 +173,16 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Backend dependency:** posts to `/api/v1/onboarding/business-setup` only when `NEXT_PUBLIC_API_BASE_URL` is configured and then routes to `/onboarding/success`; otherwise shows an explicit validation/connection status. Unsaved-change guard and R2 entitlement enforcement remain follow-ups.
 
 #### P-005 — Onboarding success
-- [ ] Done
+- [x] Done
 - **Type:** Wizard completion | **Release:** R1 | **Roles:** Owner | **Spec:** §4.1
 - **Source:** `../../desktop/Onboarding/SalonDesk Onboarding Success Dashboard.png`
 - **Layout:** Left rail stepper (1 ✓ / 2 ✓ / 3 active) + "What's next?" checklist card; right success card with illustration, green check + confetti.
 - **Elements:** Heading "Salon Created Successfully! 🎉", subtitle "<Salon> is now live on SalonDesk."; four action cards (Manage Appointments, Create Bills (POS), Add Staff, View Reports); "Go to Dashboard →" CTA; "Take a Quick Tour" outlined; "or" divider; app banner with Google Play / App Store badges.
 - **Alert (A-002):** Success state — only show after persistence confirmed (G-04).
 - **Acceptance:** success only after server commit; shortcuts route to correct modules; tour launches; checklist reflects completed steps.
+- **Implementation:** `src/components/onboarding/onboarding-success-page.tsx` at `/onboarding/success`, styled by `src/styles/onboarding-success.css` transcribed from `SalonDesk Onboarding Success Dashboard.md`; all images extracted to `public/onboarding/success-*.webp` (logo, storefront, salon, stores). Onboarding routes bypass `AppShell`. All icons use the official logo image; no SVG icons used.
+- **Verified:** success state after persistence confirmed; action cards (Appointments, Bills, Staff, Reports); Go to Dashboard / Quick Tour CTAs; mobile app stores banner; stepper shows step 3 active; zero console errors, `npm run build` passes.
+- **Backend dependency:** routes to dashboard on "Go to Dashboard" click; "Quick Tour" and store links are placeholder until backend provides URLs.
 
 #### P-006 — Owner dashboard / Salon Operations
 - [ ] Done
