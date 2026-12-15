@@ -1,38 +1,7 @@
 @import "tailwindcss";
 
-/* SalonDesk design tokens — Master Product Specification §2 (light theme for R1). */
-:root {
-  color-scheme: light;
-
-  /* Brand */
-  --primary: #7652be;
-  --primary-hover: #6242a5;
-  --primary-soft: #eee8fc;
-
-  /* Surfaces */
-  --background: #f8f9fc;
-  --surface: #ffffff;
-
-  /* Text and borders */
-  --foreground: #182033;
-  --muted: #596579;
-  --border: #e2e6ef;
-
-  /* Semantic status colors */
-  --success: #16a34a;
-  --warning: #f59e0b;
-  --error: #dc2626;
-  --info: #2563eb;
-
-  /* Shape — spacing scale is Tailwind's default 4px increments (4, 8, 12, 16, 24, 32). */
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --shadow-overlay: 0 8px 24px rgb(24 32 51 / 0.12);
-
-  /* Fonts supplied by next/font in the root layout. */
-  --font-body: var(--font-inter), var(--font-noto-devanagari), system-ui,
-    -apple-system, sans-serif;
-}
+/* Design tokens are defined in src/styles/_variables.scss and emitted as CSS
+   custom properties by src/styles/theme.scss, imported in the root layout. */
 
 @theme inline {
   --font-sans: var(--font-body);
@@ -40,19 +9,64 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-active: var(--primary-active);
+  --color-primary-vivid: var(--primary-vivid);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-light: var(--primary-light);
+  --color-primary-lighter: var(--primary-lighter);
+  --color-primary-pale: var(--primary-pale);
+  --color-primary-lavender: var(--primary-lavender);
+
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-lavender: var(--surface-lavender);
+
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
+  --color-text-muted: var(--text-muted);
   --color-border: var(--border);
+  --color-border-soft: var(--border-soft);
+  --color-border-strong: var(--border-strong);
+
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
   --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --color-chart-primary: var(--chart-primary);
+  --color-chart-secondary: var(--chart-secondary);
+  --color-chart-blue: var(--chart-blue);
+  --color-chart-green: var(--chart-green);
+  --color-chart-amber: var(--chart-amber);
+  --color-chart-red: var(--chart-red);
+  --color-chart-pink: var(--chart-pink);
+  --color-chart-teal: var(--chart-teal);
+
+  --color-category-hair: var(--category-hair);
+  --color-category-skin: var(--category-skin);
+  --color-category-spa: var(--category-spa);
+  --color-category-nail: var(--category-nail);
+  --color-category-grooming: var(--category-grooming);
+  --color-category-products: var(--category-products);
+
+  --color-tier-gold: var(--tier-gold);
+  --color-tier-platinum: var(--tier-platinum);
+  --color-tier-silver: var(--tier-silver);
+  --color-tier-bronze: var(--tier-bronze);
 
   --radius-control: var(--radius-control);
   --radius-card: var(--radius-card);
   --shadow-overlay: var(--shadow-overlay);
+  --sidebar-width: var(--sidebar-width);
+  --sidebar-collapsed: var(--sidebar-collapsed);
+  --topbar-height: var(--topbar-height);
+  --touch-target: var(--touch-target);
 }
 
 @layer base {

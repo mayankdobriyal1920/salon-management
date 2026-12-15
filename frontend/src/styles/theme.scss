@@ -1,0 +1,8 @@
+// Emits the SCSS theme variables as CSS custom properties.
+// Imported before globals.css in the root layout so Tailwind's `@theme inline`
+// utilities resolve against these values.
+@use "./variables" as v;
+
+:root {
+  @include v.root-variables;
+}

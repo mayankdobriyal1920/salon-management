@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Noto_Sans_Devanagari } from "next/font/google";
+import "../styles/theme.scss";
 import "./globals.css";
 
 const inter = Inter({

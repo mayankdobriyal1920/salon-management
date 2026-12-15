@@ -1,0 +1,259 @@
+// SalonDesk — Theme variables (SCSS single source of truth)
+// Canonical tokens come from SalonDesk_Master_Product_Specification.md §2.
+// "Image" values were sampled from the 89 desktop design mocks; they are kept
+// as documented extras where the mocks use a shade the spec does not define.
+// Consume from a stylesheet with: @use "@/styles/variables" as v;
+
+// ---------------------------------------------------------------------------
+// Brand / primary (spec §2 canonical, image-sampled derivatives)
+// ---------------------------------------------------------------------------
+$primary:            #7652BE; // spec canonical purple
+$primary-hover:      #6242A5; // spec canonical hover
+$primary-soft:       #EEE8FC; // spec canonical soft
+$primary-active:     #5A3D8C; // image: deep pressed purple (~#5A3D8C)
+$primary-vivid:      #A22EF5; // image: vivid accent in gradients (~#A22EF5)
+$primary-strong:     #7331B6; // image: dominant saturated button purple
+$primary-light:      #C3A1F4; // image: light accent / chart lavender
+$primary-lighter:    #D6C1F8; // image: pale accent / selected row
+$primary-pale:       #F5F2FE; // image: page lavender wash
+$primary-lavender:   #EFEAF9; // image: section header bars
+
+// ---------------------------------------------------------------------------
+// Surfaces and backgrounds (image mocks are lavender-white, not pure grey)
+// ---------------------------------------------------------------------------
+$background:         #F8F9FC; // spec
+$surface:            #FFFFFF; // spec
+$surface-muted:      #F8F5FC; // image: card inner wash
+$surface-subtle:     #FBFAFE; // image: zebra row / subtle panel
+$surface-lavender:   #F6F2FE; // image: sidebar / module page background
+$surface-overlay:    rgba(24, 32, 51, 0.45); // dialog backdrop
+
+// ---------------------------------------------------------------------------
+// Text, icons and borders
+// ---------------------------------------------------------------------------
+$text:               #182033; // spec foreground
+$text-secondary:     #596579; // spec secondary text
+$text-muted:         #8A94A6; // image: placeholder / disabled helper text
+$text-inverse:       #FFFFFF;
+$text-link:          #7652BE;
+$border:             #E2E6EF; // spec
+$border-soft:        #EEEAF7; // image: light divider
+$border-strong:      #D1D7E3; // image: emphasized divider / input hover
+
+// ---------------------------------------------------------------------------
+// Semantic status colors (spec §2) + sampled mock counterparts
+// ---------------------------------------------------------------------------
+$success:            #16A34A;
+$success-hover:      #15803D;
+$success-soft:       #DCFCE7;
+$warning:            #F59E0B;
+$warning-hover:      #D97706;
+$warning-soft:       #FEF3C7;
+$error:              #DC2626;
+$error-hover:        #B91C1C;
+$error-soft:         #FEE2E2;
+$info:               #2563EB;
+$info-hover:         #1D4ED8;
+$info-soft:          #DBEAFE;
+
+$image-success:      #00A900; // image: pure green positive KPI / arrow
+$image-warning:      #E09149; // image: amber pending / low stock
+$image-error:        #F15458; // image: red cancelled / negative amount
+$image-pending:      #ECA73F; // image: scheduled / pending chip
+
+// ---------------------------------------------------------------------------
+// Charts and data visualization (reports & analytics mocks)
+// ---------------------------------------------------------------------------
+$chart-primary:      #7652BE;
+$chart-secondary:    #A22EF5;
+$chart-blue:         #2563EB;
+$chart-green:        #16A34A;
+$chart-amber:        #F59E0B;
+$chart-red:          #DC2626;
+$chart-pink:         #EC4899;
+$chart-teal:         #14B8A6;
+$chart-indigo:       #6366F1;
+$chart-lavender:     #C3A1F4;
+$chart-grid:         #E2E6EF;
+
+// ---------------------------------------------------------------------------
+// Category / domain colors seen in catalog, inventory and report chips
+// ---------------------------------------------------------------------------
+$category-hair:      #7652BE;
+$category-skin:      #2563EB;
+$category-spa:       #14B8A6;
+$category-nail:      #EC4899;
+$category-grooming:  #F59E0B;
+$category-products:  #8B5CF6;
+$category-other:     #94A3B8;
+
+$tier-gold:          #D97706;
+$tier-platinum:      #64748B;
+$tier-silver:        #94A3B8;
+$tier-bronze:        #B45309;
+
+// ---------------------------------------------------------------------------
+// Typography (spec §2: Inter + Noto Sans Devanagari)
+// ---------------------------------------------------------------------------
+$font-sans:          "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+$font-devanagari:    "Noto Sans Devanagari", system-ui, sans-serif;
+$font-mono:          ui-monospace, SFMono-Regular, Menlo, monospace;
+$font-body:          var(--font-inter), var(--font-noto-devanagari), system-ui, -apple-system, sans-serif;
+
+$font-size-xs:       12px; // secondary text
+$font-size-sm:       13px;
+$font-size-base:     15px; // body
+$font-size-md:       16px;
+$font-size-lg:       20px;
+$font-size-xl:       24px; // page titles
+$font-size-2xl:      32px; // page titles
+
+$font-weight-regular: 400;
+$font-weight-medium:  500;
+$font-weight-semibold: 600;
+$font-weight-bold:    700;
+
+$line-height-tight:   1.25;
+$line-height-normal:  1.5;
+$line-height-relaxed: 1.625;
+
+// ---------------------------------------------------------------------------
+// Spacing (spec §2: 4 / 8 / 12 / 16 / 24 / 32)
+// ---------------------------------------------------------------------------
+$space-0:            0;
+$space-1:            4px;
+$space-2:            8px;
+$space-3:            12px;
+$space-4:            16px;
+$space-5:            20px;
+$space-6:            24px;
+$space-8:            32px;
+$space-10:           40px;
+$space-12:           48px;
+
+// ---------------------------------------------------------------------------
+// Radius, elevation, focus
+// ---------------------------------------------------------------------------
+$radius-none:        0;
+$radius-sm:          4px;
+$radius-control:     8px; // spec
+$radius-card:        12px; // spec
+$radius-lg:          16px;
+$radius-pill:        999px;
+
+$shadow-none:        none;
+$shadow-card:        0 1px 2px rgba(24, 32, 51, 0.04), 0 4px 12px rgba(24, 32, 51, 0.05);
+$shadow-overlay:     0 8px 24px rgba(24, 32, 51, 0.12);
+$focus-ring:         0 0 0 2px #{$primary-soft}, 0 0 0 4px #{$primary};
+
+// ---------------------------------------------------------------------------
+// Layout dimensions (spec §2)
+// ---------------------------------------------------------------------------
+$sidebar-width:      240px;
+$sidebar-collapsed:  64px;
+$topbar-height:      64px;
+$touch-target:       44px;
+$content-max-width:  1440px;
+$drawer-width:       420px;
+$modal-width-sm:     480px;
+$modal-width-md:     720px;
+$modal-width-lg:     960px;
+
+// ---------------------------------------------------------------------------
+// Responsive breakpoints (spec §2 test widths)
+// ---------------------------------------------------------------------------
+$breakpoint-mobile:  360px;
+$breakpoint-tablet:  768px;
+$breakpoint-laptop:  1024px;
+$breakpoint-desktop: 1440px;
+$breakpoint-wide:    1920px;
+
+// ---------------------------------------------------------------------------
+// Motion and stacking
+// ---------------------------------------------------------------------------
+$transition-fast:    120ms ease;
+$transition-base:    200ms ease;
+$transition-slow:    300ms ease;
+$ease-standard:      cubic-bezier(0.4, 0, 0.2, 1);
+
+$z-base:             0;
+$z-dropdown:         100;
+$z-sticky:           200;
+$z-overlay:          1000;
+$z-modal:            1100;
+$z-toast:            1200;
+$z-tooltip:          1300;
+
+// ---------------------------------------------------------------------------
+// Emit CSS custom properties so Tailwind v4 `@theme inline` can consume them.
+// Include once via `@include variables.root-variables;` in theme.scss.
+// ---------------------------------------------------------------------------
+@mixin root-variables {
+  color-scheme: light;
+
+  --primary: #{$primary};
+  --primary-hover: #{$primary-hover};
+  --primary-soft: #{$primary-soft};
+  --primary-active: #{$primary-active};
+  --primary-vivid: #{$primary-vivid};
+  --primary-strong: #{$primary-strong};
+  --primary-light: #{$primary-light};
+  --primary-lighter: #{$primary-lighter};
+  --primary-pale: #{$primary-pale};
+  --primary-lavender: #{$primary-lavender};
+
+  --background: #{$background};
+  --surface: #{$surface};
+  --surface-muted: #{$surface-muted};
+  --surface-subtle: #{$surface-subtle};
+  --surface-lavender: #{$surface-lavender};
+  --surface-overlay: #{$surface-overlay};
+
+  --foreground: #{$text};
+  --muted: #{$text-secondary};
+  --text-muted: #{$text-muted};
+  --text-inverse: #{$text-inverse};
+  --text-link: #{$text-link};
+  --border: #{$border};
+  --border-soft: #{$border-soft};
+  --border-strong: #{$border-strong};
+
+  --success: #{$success};
+  --success-soft: #{$success-soft};
+  --warning: #{$warning};
+  --warning-soft: #{$warning-soft};
+  --error: #{$error};
+  --error-soft: #{$error-soft};
+  --info: #{$info};
+  --info-soft: #{$info-soft};
+
+  --chart-primary: #{$chart-primary};
+  --chart-secondary: #{$chart-secondary};
+  --chart-blue: #{$chart-blue};
+  --chart-green: #{$chart-green};
+  --chart-amber: #{$chart-amber};
+  --chart-red: #{$chart-red};
+  --chart-pink: #{$chart-pink};
+  --chart-teal: #{$chart-teal};
+
+  --category-hair: #{$category-hair};
+  --category-skin: #{$category-skin};
+  --category-spa: #{$category-spa};
+  --category-nail: #{$category-nail};
+  --category-grooming: #{$category-grooming};
+  --category-products: #{$category-products};
+
+  --tier-gold: #{$tier-gold};
+  --tier-platinum: #{$tier-platinum};
+  --tier-silver: #{$tier-silver};
+  --tier-bronze: #{$tier-bronze};
+
+  --font-body: #{$font-body};
+  --radius-control: #{$radius-control};
+  --radius-card: #{$radius-card};
+  --shadow-overlay: #{$shadow-overlay};
+  --sidebar-width: #{$sidebar-width};
+  --sidebar-collapsed: #{$sidebar-collapsed};
+  --topbar-height: #{$topbar-height};
+  --touch-target: #{$touch-target};
+}
