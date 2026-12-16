@@ -11,7 +11,6 @@ import {
   Bell,
   ChevronDown,
   Menu,
-  CircleHelp,
   IndianRupee as RupeeIcon,
   Users as UsersIcon2,
   Activity,
@@ -19,8 +18,9 @@ import {
   Receipt,
   ShieldCheck,
   X,
+  Wallet,
+  Zap,
 } from "lucide-react";
-import { Logo } from "@/components/ui/logo";
 import { NAV_BY_ROLE, type Role } from "@/lib/navigation";
 import "../../styles/dashboard.css";
 
@@ -38,23 +38,12 @@ function CalendarPlus({ ...props }: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-function UserPlus({ ...props }: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <line x1="19" y1="8" x2="19" y2="14" />
-      <line x1="22" y1="11" x2="15" y2="11" />
-    </svg>
-  );
-}
-
 const TODAYS_APPOINTMENTS = [
-  { time: "10:00 AM", customer: "Rohit Verma", service: "Haircut + Beard Trim", staff: "Aman", status: "In Service" },
-  { time: "10:30 AM", customer: "Priya Sharma", service: "Hair Colour", staff: "Neha", status: "In Service" },
-  { time: "11:00 AM", customer: "Vikas Jain", service: "Haircut", staff: "Raj", status: "Waiting" },
-  { time: "11:30 AM", customer: "Sneha Gupta", service: "Facial", staff: "Pooja", status: "Confirmed" },
-  { time: "12:00 PM", customer: "Karan Mehta", service: "Hair Spa", staff: "Aman", status: "Confirmed" },
+  { time: "10:00 AM", customer: "Rohit Verma", service: "Haircut + Beard Trim", staff: "Aman", avatar: "/dashboard/dashboard-3.png", status: "In Service" },
+  { time: "10:30 AM", customer: "Priya Sharma", service: "Hair Colour", staff: "Neha", avatar: "/dashboard/dashboard-4.png", status: "In Service" },
+  { time: "11:00 AM", customer: "Vikas Jain", service: "Haircut", staff: "Raj", avatar: "/dashboard/dashboard-5.png", status: "Waiting" },
+  { time: "11:30 AM", customer: "Sneha Gupta", service: "Facial", staff: "Pooja", avatar: "/dashboard/dashboard-6.png", status: "Confirmed" },
+  { time: "12:00 PM", customer: "Karan Mehta", service: "Hair Spa", staff: "Aman", avatar: "/dashboard/dashboard-7.png", status: "Confirmed" },
 ];
 
 const RECENT_BILLS = [
@@ -136,66 +125,58 @@ function DashboardPage() {
               <Menu className="size-5" />
             </button>
 
-            {/* Brand logo + name (no branch selector) */}
-            <div className="flex items-center gap-3">
-              <Logo width={44} height={44} />
-              <div className="hidden sm:block">
+            {/* Branch selector (matches reference) */}
+            <div className="dashboard-branch-selector">
+              <img
+                src="/dashboard/dashboard-1.png"
+                alt="Elite Unisex Salon"
+                className="size-12 shrink-0 rounded-lg object-cover"
+              />
+              <div className="hidden min-w-0 sm:block">
                 <span className="block truncate text-base font-bold leading-tight text-foreground">
-                  SalonDesk
+                  Elite Unisex Salon
                 </span>
                 <span className="block truncate text-xs leading-tight text-muted">
-                  SALON BUSINESS OPERATING SYSTEM
+                  Main Branch, Pune
                 </span>
               </div>
+              <ChevronDown className="size-4 shrink-0 text-muted" />
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="dashboard-header-right">
             {/* Date picker */}
-            <button
-              className="flex items-center gap-2 rounded-control border border-border bg-surface px-3 py-1.5 text-sm text-foreground hover:bg-primary-soft/60"
-            >
+            <button className="dashboard-date-picker">
               <CalendarDays className="size-4" />
-              <span className="hidden lg:inline">Tue, 15 Dec 2026</span>
+              <span className="hidden sm:inline">Tue, 15 Dec 2026</span>
               <ChevronDown className="size-4 shrink-0 text-muted" />
             </button>
 
             {/* Notifications */}
             <button
-              className="relative flex size-10 items-center justify-center rounded-control text-secondary hover:bg-primary-soft hover:text-primary"
+              className="dashboard-notifications"
               aria-label="Notifications, 1 unread"
             >
               <Bell className="size-5" />
-              <span className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-error text-[10px] font-bold text-white">
-                1
-              </span>
-            </button>
-
-            {/* Help */}
-            <button
-              className="hidden size-10 items-center justify-center rounded-control text-secondary hover:bg-primary-soft hover:text-primary sm:flex"
-              aria-label="Help"
-              title="Help"
-            >
-              <CircleHelp className="size-5" />
+              <span className="badge">1</span>
             </button>
 
             {/* User menu */}
-            <div className="flex items-center gap-2">
+            <div className="dashboard-user-menu">
               <img
                 src="/dashboard/dashboard-2.png"
                 alt="Amit Sharma"
-                className="size-10 shrink-0 rounded-full object-cover"
+                className="size-11 shrink-0 rounded-full object-cover"
               />
-              <div className="hidden min-w-0 text-left lg:block">
-                <span className="block truncate text-sm font-semibold leading-tight text-foreground">
+              <div className="hidden min-w-0 text-left sm:block">
+                <span className="block truncate text-sm font-bold leading-tight text-foreground">
                   Amit Sharma
                 </span>
                 <span className="block truncate text-xs leading-tight text-muted">
                   Owner
                 </span>
               </div>
-              <ChevronDown className="hidden size-4 text-muted lg:block" />
+              <ChevronDown className="hidden size-4 text-muted sm:block" />
             </div>
           </div>
         </header>
@@ -351,7 +332,7 @@ function DashboardPage() {
                       <td><span className="dashboard-time">{apt.time}</span></td>
                       <td><b>{apt.customer}</b></td>
                       <td>{apt.service}</td>
-                      <td><img src="/dashboard/dashboard-3.png" alt="" className="size-7 rounded-full object-cover" />{apt.staff}</td>
+                      <td><img src={apt.avatar} alt="" className="size-7 rounded-full object-cover" /> {apt.staff}</td>
                       <td>
                         <span className={`dashboard-pill ${apt.status === "In Service" ? "lavender" : apt.status === "Waiting" ? "yellow" : "mint"}`}>
                           {apt.status}
@@ -384,44 +365,51 @@ function DashboardPage() {
                       <td>{bill.no}</td>
                       <td><b>{bill.customer}</b></td>
                       <td>{bill.amount}</td>
-                      <td>{bill.payment}</td>
+                      <td>
+                        <span className={`dashboard-pill ${bill.payment === "Cash" ? "mint" : bill.payment === "Card" ? "blue" : "lavender"}`}>
+                          {bill.payment}
+                        </span>
+                      </td>
                       <td><span className="dashboard-time">{bill.time}</span></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <button className="dashboard-link" style={{ marginTop: "0.5em" }} onClick={() => router.push("/billing")}>
-                View All Bills →
-              </button>
             </section>
           </div>
 
           {/* Quick Actions */}
-          <div className="dashboard-quick">
-            <button className="dashboard-quick-primary" onClick={() => router.push("/billing/new")}>
-              <Receipt width={20} height={20} />
-              New Bill (POS)
-            </button>
-            <button onClick={() => router.push("/appointments/new")}>
-              <CalendarPlus width={20} height={20} />
-              Add Appointment
-            </button>
-            <button onClick={() => router.push("/customers/new")}>
-              <UsersIcon width={20} height={20} />
-              Add Customer
-            </button>
-            <button>
-              <UsersIcon width={20} height={20} />
-              Walk-in
-            </button>
-            <button onClick={() => router.push("/services/new")}>
-              <ScissorsIcon width={20} height={20} />
-              Add Service
-            </button>
-            <button onClick={() => router.push("/staff/new")}>
-              <UserPlus width={20} height={20} />
-              Add Staff
-            </button>
+          <div className="dashboard-quick-actions">
+            <div className="dashboard-section-title">
+              <Zap width={20} height={20} aria-hidden="true" />
+              Quick Actions
+            </div>
+            <div className="dashboard-quick">
+              <button className="dashboard-quick-primary" onClick={() => router.push("/billing/new")}>
+                <Receipt width={20} height={20} />
+                <span>New Bill<br />(POS)</span>
+              </button>
+              <button onClick={() => router.push("/appointments/new")}>
+                <CalendarPlus width={20} height={20} />
+                Add Appointment
+              </button>
+              <button onClick={() => router.push("/customers/new")}>
+                <UsersIcon width={20} height={20} />
+                Add Customer
+              </button>
+              <button onClick={() => router.push("/expenses/new")}>
+                <Wallet width={20} height={20} />
+                Add Expense
+              </button>
+              <button onClick={() => router.push("/services")}>
+                <ScissorsIcon width={20} height={20} />
+                Manage Services
+              </button>
+              <button onClick={() => router.push("/reports")}>
+                <BarChart3 width={20} height={20} />
+                View Reports
+              </button>
+            </div>
           </div>
         </div>
       </main>
