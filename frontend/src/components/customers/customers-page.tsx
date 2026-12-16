@@ -32,7 +32,9 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { CustomersPageHeader, CustomersSubNav } from "./customers-page-header";
 import "../../styles/customers.css";
+import "../../styles/customers-header.css";
 
 // ---------------------------------------------------------------------------
 // Types & sample data
@@ -509,41 +511,23 @@ function CustomersPage() {
 
   return (
     <div className="customers-page">
-      <div className="customers-page-head">
-        <div>
-          <h1>All Customers</h1>
-          <p>Manage customer profiles, visits, spend & loyalty.</p>
-        </div>
-        <div className="customers-head-actions">
-          <button className="primary" onClick={() => openEditor("New Customer")}><Plus className="size-4" /> Add Customer</button>
-          <button onClick={exportCsv}><Download className="size-4" /> Export</button>
-        </div>
-      </div>
-
-      <div className="customers-toolbar">
-        <label className="customers-search">
-          <Search className="size-4" />
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name, phone, email, city, tags..." />
-        </label>
-        <div className="customers-filters">
-          <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }}>
-            <option>All Status</option>
-            {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
-          </select>
-          <select value={genderFilter} onChange={e => { setGenderFilter(e.target.value); setPage(1); }}>
-            <option>All Gender</option>
-            {GENDER_OPTIONS.map(g => <option key={g}>{g}</option>)}
-          </select>
-          <select value={cityFilter} onChange={e => { setCityFilter(e.target.value); setPage(1); }}>
-            <option>All Cities</option>
-            {allCities.map(c => <option key={c}>{c}</option>)}
-          </select>
-          <select value={sourceFilter} onChange={e => { setSourceFilter(e.target.value); setPage(1); }}>
-            <option>All Sources</option>
-            {SOURCE_OPTIONS.map(s => <option key={s}>{s}</option>)}
-          </select>
-        </div>
-      </div>
+      <CustomersPageHeader
+        title="All Customers"
+        subtitle="Manage customer profiles, visits, spend & loyalty."
+        onNewCustomer={() => openEditor("New Customer")}
+        onExport={exportCsv}
+        onSearchChange={setQuery}
+        searchQuery={query}
+        onStatusFilterChange={setStatusFilter}
+        statusFilter={statusFilter}
+        onGenderFilterChange={setGenderFilter}
+        genderFilter={genderFilter}
+        onCityFilterChange={setCityFilter}
+        cityFilter={cityFilter}
+        cities={allCities}
+        onSourceFilterChange={setSourceFilter}
+        sourceFilter={sourceFilter}
+      />
 
       <div className="customers-workspace">
         <section className="customers-panel">

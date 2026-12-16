@@ -1,0 +1,212 @@
+/* Customers page header + sub nav — shared by every Customers view
+   (All Customers, Segments, Loyalty & Rewards, Birthday & Reminders).
+   Imported by the CustomersPageHeader component. Sizes follow the
+   customers.css convention: the page root carries a clamped font-size and
+   everything inside is sized in `em` (design mock px ÷ 16). */
+
+/* ------------------------------------------------------------------ */
+/* Page head: title + action buttons                                   */
+/* ------------------------------------------------------------------ */
+
+.customers-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75em;
+  margin: 0 0.3125em 0.8125em 0.4375em;
+}
+
+.customers-page-head h1 {
+  font-size: 1.6875em;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+
+.customers-page-head p {
+  font-size: 1em;
+  margin-top: 0.125em;
+  color: #514767;
+}
+
+.customers-head-actions {
+  display: flex;
+  gap: 0.625em;
+  flex: none;
+}
+
+.customers-head-actions button {
+  height: 2.5625em;
+  padding: 0 1.125em;
+}
+
+/* Primary action. Declared with the button element included so it wins over
+   each page's scoped `.primary` / `.customers-primary` rules. */
+.customers-head-actions button.customers-primary {
+  background: linear-gradient(10deg, #611bb7, #9635d8);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 0.1875em 0.3125em #6820aa20;
+}
+
+/* ------------------------------------------------------------------ */
+/* Toolbar: search + filters                                           */
+/* ------------------------------------------------------------------ */
+
+.customers-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625em;
+  flex-wrap: wrap;
+  margin-bottom: 0.9375em;
+}
+
+.customers-search {
+  display: flex;
+  align-items: center;
+  gap: 0.4375em;
+  border: 1px solid #dcd3ee;
+  border-radius: 0.625em;
+  background: #fcfbff;
+  padding: 0 0.5625em;
+  height: 2.25em;
+  flex: 1;
+  min-width: 15em;
+}
+
+.customers-search svg {
+  width: 1.0625em;
+  height: 1.0625em;
+  color: #514767;
+  flex-shrink: 0;
+}
+
+.customers-search input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-size: 0.8125em;
+  color: inherit;
+  font-family: inherit;
+  padding: 0;
+}
+
+.customers-search input::placeholder {
+  color: #665b79;
+}
+
+.customers-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+
+.customers-filters select {
+  border: 1px solid #dcd3ee;
+  border-radius: 0.625em;
+  background: #fcfbff;
+  color: #100d20;
+  padding: 0.375em 2em 0.375em 0.75em;
+  font: inherit;
+  font-size: 0.8125em;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1em;
+  padding-right: 2.5rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sub nav tabs                                                        */
+/* ------------------------------------------------------------------ */
+
+.customers-subnav {
+  display: flex;
+  gap: 0.125em;
+  align-items: center;
+  margin: 0 0.3125em 0.8125em 0.375em;
+}
+
+.customers-subnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75em;
+  height: 2.6875em;
+  padding: 0 1.75em;
+  border: 1px solid #dcd3ee;
+  border-radius: 0.625em;
+  background: #fcfbff;
+  color: #100d20;
+  font-size: 0.96875em;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.customers-subnav a:hover {
+  filter: brightness(0.97);
+}
+
+.customers-subnav a:focus-visible {
+  outline: 2px solid #9033e2;
+  outline-offset: 2px;
+}
+
+.customers-subnav a svg {
+  color: #7712cf;
+}
+
+.customers-subnav a.active {
+  color: #fff;
+  background: linear-gradient(10deg, #641bb7, #9636d8);
+  border-color: transparent;
+}
+
+.customers-subnav a.active svg {
+  color: #fff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                          */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 1250px) {
+  .customers-head-actions button {
+    padding: 0 0.625em;
+  }
+}
+
+@media (max-width: 920px) {
+  .customers-page-head {
+    align-items: flex-start;
+    flex-direction: column;
+    margin: 0.3125em 0 0.625em;
+  }
+
+  .customers-page-head h1 {
+    font-size: 1.4375em;
+  }
+
+  .customers-head-actions,
+  .customers-subnav {
+    overflow-x: auto;
+    max-width: 100%;
+    width: 100%;
+    padding: 0.125em 0;
+  }
+
+  .customers-head-actions button {
+    height: 2.375em;
+  }
+
+  .customers-subnav a {
+    padding: 0 0.8125em;
+  }
+}
