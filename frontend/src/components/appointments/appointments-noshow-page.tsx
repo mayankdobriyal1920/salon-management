@@ -1,12 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
-  Ban,
   Calendar,
-  CalendarClock,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -14,25 +11,20 @@ import {
   CircleCheck,
   Clock,
   DoorOpen,
-  Download,
   Eye,
-  Hourglass,
   IndianRupee,
-  List,
   MessageCircle,
   MessageSquare,
   MoreHorizontal,
   Pencil,
-  PersonWalking,
   Phone,
-  Plus,
   Search,
   SlidersHorizontal,
   Star,
   Users,
   X,
 } from "lucide-react";
-import { AppointmentsSubNav } from "./appointments-subnav";
+import { AppointmentsPageHeader } from "./appointments-page-header";
 import "../../styles/appointments-noshow.css";
 
 // ---------------------------------------------------------------------------
@@ -574,18 +566,11 @@ function AppointmentsNoShowPage() {
         aria-hidden="true"
       />
 
-      <div className="list-page-head">
-        <div>
-          <h1>No-Show &amp; Cancellations</h1>
-          <p>Track and manage cancelled appointments and no-shows.</p>
-        </div>
-        <div className="list-head-actions">
-          <button type="button" className="primary" onClick={() => openEditor("New Entry")}><Plus className="size-4" aria-hidden="true" /> Add Entry</button>
-          <button type="button" onClick={exportCsv}><Download className="size-4" aria-hidden="true" /> Export</button>
-        </div>
-      </div>
-
-      <AppointmentsSubNav />
+      <AppointmentsPageHeader
+        onNewAppointment={() => openEditor("New Entry")}
+        onWalkIn={() => openEditor("New Entry")}
+        onExport={exportCsv}
+      />
 
       <div className="list-workspace">
         <section className="list-panel">

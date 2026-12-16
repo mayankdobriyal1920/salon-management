@@ -2,7 +2,7 @@
 
 import { CalendarClock, Download, PersonWalking, Plus } from "lucide-react";
 import { AppointmentsSubNav } from "./appointments-subnav";
-import "../../styles/appointments.css";
+import "../../styles/appointments-header.css";
 
 interface AppointmentsPageHeaderProps {
   /** Page heading. Defaults to the shared Appointments title. */
