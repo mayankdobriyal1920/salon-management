@@ -1,5 +1,6 @@
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { redirect } from "next/navigation";
 
+// The salon operations dashboard is the app home.
 export default function Home() {
-  return <PlaceholderPage title="Dashboard" />;
+  redirect("/dashboard");
 }
