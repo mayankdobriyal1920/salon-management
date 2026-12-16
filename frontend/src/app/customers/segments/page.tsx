@@ -1,5 +1,5 @@
-import CustomersSegmentsPage from "@/components/customers/customers-segments-page";
+import CustomerSegmentsPage from "@/components/customers/customer-segments-page";
 
-export default function CustomersSegmentsRoute() {
-  return <CustomersSegmentsPage />;
+export default function CustomerSegmentsRoute() {
+  return <CustomerSegmentsPage />;
 }
