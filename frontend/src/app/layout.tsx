@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import "../styles/theme.scss";
 import "./globals.css";
+import "../styles/dashboard.css";
 
 const inter = Inter({
   variable: "--font-inter",
