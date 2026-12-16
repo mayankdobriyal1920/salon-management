@@ -13,10 +13,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // Auth/onboarding/dashboard screens use the root layout only — no shared
-  // sidebar, top bar or bottom nav. The dashboard renders its own shell.
+  // Auth/onboarding screens use the root layout only — no shared sidebar or
+  // top bar. Every other page (dashboard, appointments, …) shares this one
+  // shell so the left sidebar and header are identical everywhere.
   const isAuthRoute =
-    ["/login", "/signup", "/reset-password", "/dashboard"].includes(pathname) ||
+    ["/login", "/signup", "/reset-password"].includes(pathname) ||
     pathname.startsWith("/onboarding");
   if (isAuthRoute) return <>{children}</>;
 
