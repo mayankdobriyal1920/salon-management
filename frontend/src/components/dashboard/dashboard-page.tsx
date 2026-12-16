@@ -1,74 +1,28 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Sidebar } from "@/components/layout/sidebar";
 import {
   CalendarDays,
-  Users,
-  CreditCard,
-  UsersRound,
-  Scissors,
-  Crown,
-  Package,
-  BarChart3,
-  Wallet,
-  Settings,
-  IndianRupee,
   CalendarCheck,
   Users as UsersIcon,
   Scissors as ScissorsIcon,
   Bell,
   ChevronDown,
   Menu,
-  Search,
   CircleHelp,
   IndianRupee as RupeeIcon,
-  Calendar as CalendarIcon,
   Users as UsersIcon2,
-  Scissors as ScissorsIcon2,
-  Home,
   Activity,
+  BarChart3,
   Receipt,
-  Package as PackageIcon,
-  BarChart3 as BarChartIcon,
-  Wallet as WalletIcon,
-  Settings as SettingsIcon,
-  Crown as CrownIcon,
-  Package as PackageIcon2,
-  LogOut,
-  User,
-  ChevronRight,
-  LogIn,
-  LayoutDashboard,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { NAV_BY_ROLE, type Role } from "@/lib/navigation";
 import "../../styles/dashboard.css";
-
-const NAV_ITEMS = [
-  { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "Live Salon", href: "/live-salon", icon: Activity, live: true },
-  { label: "Appointments", href: "/appointments", icon: CalendarDays },
-  { label: "Billing (POS)", href: "/billing", icon: Receipt },
-  { label: "Customers", href: "/customers", icon: UsersIcon2 },
-  { label: "Services & Pricing", href: "/services", icon: ScissorsIcon2 },
-  { label: "Staff & Attendance", href: "/staff", icon: UsersRound },
-  { label: "Inventory", href: "/inventory", icon: PackageIcon },
-  { label: "Expenses", href: "/expenses", icon: WalletIcon },
-  { label: "Reports & Analytics", href: "/reports", icon: BarChartIcon },
-  { label: "Memberships", href: "/memberships", icon: CrownIcon, r2: true },
-  { label: "Settings", href: "/settings", icon: SettingsIcon },
-];
-
-const QUICK_ACTIONS = [
-  { label: "New Bill (POS)", icon: Receipt, primary: true, href: "/billing/new" },
-  { label: "Add Appointment", icon: CalendarPlus, href: "/appointments/new" },
-  { label: "Add Customer", icon: UsersIcon, href: "/customers/new" },
-  { label: "Walk-in", icon: UsersIcon, href: "/walkin" },
-  { label: "Add Service", icon: ScissorsIcon, href: "/services/new" },
-  { label: "Add Staff", icon: UserPlus, href: "/staff/new" },
-];
 
 // Simple placeholder icons
 function CalendarPlus({ ...props }: React.SVGProps<SVGSVGElement>) {
@@ -118,78 +72,70 @@ const LIVE_SALON = [
   { label: "Completed", count: 18, color: "mint", icon: ShieldCheck },
 ];
 
-const STAFF_ATTENDANCE = [
-  { name: "Aman", role: "Stylist", shift: "9:00 AM - 6:00 PM", status: "In", time: "09:55 AM" },
-  { name: "Neha", role: "Colourist", shift: "9:00 AM - 6:00 PM", status: "In", time: "09:50 AM" },
-  { name: "Raj", role: "Stylist", shift: "10:00 AM - 7:00 PM", status: "Late", time: "10:12 AM" },
-  { name: "Pooja", role: "Therapist", shift: "9:00 AM - 6:00 PM", status: "In", time: "09:52 AM" },
-];
-
 function DashboardPage() {
   const router = useRouter();
+  const pathname = usePathname() || "/dashboard";
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [role, setRole] = useState<Role>("owner");
-  const [pathname, setPathname] = useState("/");
-  const [date, setDate] = useState("2026-12-15");
-  const [notifications, setNotifications] = useState(1);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [role] = useState<Role>("owner");
+  const items = NAV_BY_ROLE[role];
 
   return (
     <div className="dashboard-layout">
-      {/* Sidebar */}
-      <aside className="dashboard-aside" aria-label="Main navigation">
-        <div className="flex h-16 shrink-0 items-center justify-center border-b border-border-soft">
-          <Logo width={48} height={48} />
-        </div>
+      {/* Shared sidebar — same menu as the rest of the app */}
+      <div className="hidden md:flex">
+        <Sidebar
+          role={role}
+          pathname={pathname}
+          items={items}
+          collapsed={collapsed}
+          onToggleCollapsed={() => setCollapsed((value) => !value)}
+        />
+      </div>
 
-        <nav className="dashboard-nav" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
-            const isActive = item.href === pathname;
-            return (
-              <button
-                key={item.href}
-                className={`dashboard-nav ${isActive ? "active" : ""}`}
-                onClick={() => {
-                  router.push(item.href);
-                  setPathname(item.href);
-                }}
-                aria-current={isActive ? "page" : undefined}
-              >
-                <item.icon width={20} height={20} aria-hidden="true" />
-                {!collapsed && <span>{item.label}</span>}
-                {item.live && !collapsed && (
-                  <span className="size-2 rounded-full bg-green-500" aria-label="Live" />
-                )}
-                {item.r2 && !collapsed && (
-                  <span className="rounded-pill bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                    R2
-                  </span>
-                )}
-              </button>
-            );
-          })}
-
-          <div className="dashboard-premium">
-            <div className="flexrow">
-              <span style={{ fontSize: "1.6em" }}>👑</span>
-              <div>
-                <b>Premium Plan</b>
-                <br />
-                <small>Valid till 31 Mar 2027</small>
-              </div>
-            </div>
-            <button className="link" style={{ marginTop: "1em", width: "100%", textAlign: "left" }}>
-              Manage Subscription →
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-tooltip flex md:hidden">
+          <div
+            className="absolute inset-0 bg-surface-overlay"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative flex h-full">
+            <Sidebar
+              role={role}
+              pathname={pathname}
+              items={items}
+              collapsed={false}
+              onToggleCollapsed={() => setMobileNavOpen(false)}
+              onNavigate={() => setMobileNavOpen(false)}
+            />
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Close navigation"
+              className="absolute -right-12 top-4 z-tooltip flex size-10 items-center justify-center rounded-full bg-surface text-foreground shadow-overlay"
+            >
+              <X className="size-5" />
             </button>
           </div>
-        </nav>
-      </aside>
+        </div>
+      )}
 
       {/* Main content */}
       <main className="dashboard-main">
         {/* Header */}
         <header className="dashboard-header">
           <div className="dashboard-header-left">
+            {/* Mobile menu button */}
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+              className="flex size-10 items-center justify-center rounded-control text-secondary hover:bg-primary-soft hover:text-primary md:hidden"
+            >
+              <Menu className="size-5" />
+            </button>
+
             {/* Brand logo + name (no branch selector) */}
             <div className="flex items-center gap-3">
               <Logo width={44} height={44} />

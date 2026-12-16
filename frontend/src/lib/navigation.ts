@@ -47,7 +47,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 const ownerNav: NavItem[] = [
-  { label: "Dashboard", href: "/", icon: LayoutDashboard },
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Live Salon", href: "/live-salon", icon: Activity, statusDot: true },
   { label: "Appointments", href: "/appointments", icon: CalendarDays },
   { label: "Customers", href: "/customers", icon: Users },
