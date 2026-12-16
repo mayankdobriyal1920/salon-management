@@ -83,7 +83,7 @@ function DashboardPage() {
   return (
     <div className="dashboard-layout">
       {/* Shared sidebar — same menu as the rest of the app */}
-      <div className="hidden md:flex">
+      <div className="dashboard-sidebar-wrap hidden md:flex">
         <Sidebar
           role={role}
           pathname={pathname}

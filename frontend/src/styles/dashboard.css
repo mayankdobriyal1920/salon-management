@@ -1,11 +1,20 @@
 /* Dashboard — matches docs/desktop/Dashboard/SalonDesk Salon Operations Dashboard.html */
 .dashboard-layout {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: linear-gradient(125deg, #faf8ff, #f3effa);
   color: #100d20;
   font-family: var(--font-body);
   font-size: clamp(12px, 1.02vw, 17px);
+}
+
+/* Sidebar wrapper scrolls its own nav; page never scrolls as a whole. */
+.dashboard-sidebar-wrap {
+  height: 100%;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .dashboard-aside {
@@ -114,19 +123,21 @@
 .dashboard-main {
   flex: 1;
   min-width: 0;
-  min-height: 100vh;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .dashboard-header {
-  height: 8.4vh;
+  min-height: 8.4vh;
+  flex-shrink: 0;
   border-bottom: 1px solid #e4dfed;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 1.6%;
   background: #faf8fd;
-  position: sticky;
-  top: 0;
   z-index: 1000;
 }
 
@@ -240,6 +251,10 @@
 }
 
 .dashboard-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 1.1vh 1.05% 0.5vh;
 }
 
@@ -580,8 +595,8 @@
   }
 }
 
-/* Z-index fixes */
-.dashboard-aside {
+/* Stacking: sidebar above header; header above content. */
+.dashboard-sidebar-wrap {
   z-index: 1100;
 }
 
