@@ -172,19 +172,6 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   superAdmin: superAdminNav,
 };
 
-const mobileNav: Record<Role, NavItem[]> = {
-  owner: [ownerNav[0], ownerNav[1], ownerNav[2], ownerNav[6]],
-  manager: [ownerNav[0], ownerNav[1], ownerNav[2], ownerNav[6]],
-  receptionist: [receptionistNav[0], receptionistNav[1], receptionistNav[2], receptionistNav[3]],
-  staff: staffNav,
-  customer: customerNav,
-  superAdmin: superAdminNav.slice(0, 4),
-};
-
-export function getMobileNav(role: Role): NavItem[] {
-  return mobileNav[role];
-}
-
 export function isExactActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href;
 }

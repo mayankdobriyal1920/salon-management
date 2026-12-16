@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { NAV_BY_ROLE, type Role } from "@/lib/navigation";
-import { MobileNav } from "./mobile-nav";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 
@@ -36,7 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-overlay flex md:hidden">
+        <div className="fixed inset-0 z-tooltip flex md:hidden">
           <div
             className="absolute inset-0 bg-surface-overlay"
             onClick={() => setMobileNavOpen(false)}
@@ -55,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close navigation"
-              className="absolute -right-12 top-4 flex size-10 items-center justify-center rounded-full bg-surface text-foreground shadow-overlay"
+              className="absolute -right-12 top-4 z-tooltip flex size-10 items-center justify-center rounded-full bg-surface text-foreground shadow-overlay"
             >
               <X className="size-5" />
             </button>
@@ -69,12 +68,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           onRoleChange={setRole}
           onMenuClick={() => setMobileNavOpen(true)}
         />
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 pb-24 md:px-6 md:pb-6">
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
           {children}
         </main>
       </div>
-
-      <MobileNav role={role} pathname={pathname} />
     </div>
   );
 }
