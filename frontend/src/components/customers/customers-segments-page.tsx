@@ -38,6 +38,27 @@ import {
   Zap,
   PieChart,
   Activity,
+  Send,
+  Layers,
+  Filter as FilterIcon,
+  Send as SendIcon,
+  Tag as TagIcon,
+  Layers as LayersIcon,
+  Plus as PlusIcon,
+  Download as DownloadIcon,
+  Filter as FilterIcon2,
+  FileText,
+  Upload,
+  Trash2,
+  Copy,
+  ChevronDown,
+  ChevronUp,
+  RefreshCw,
+  Settings,
+  List,
+  Grid,
+  ChevronRight as ChevronRightIcon,
+  ChevronLeft as ChevronLeftIcon,
 } from "lucide-react";
 import { CustomersPageHeader, CustomersSubNav } from "./customers-page-header";
 import "../../styles/customers.css";
@@ -48,7 +69,7 @@ import "../../styles/customers-segments.css";
 // Types & sample data
 // ---------------------------------------------------------------------------
 
-type SegmentType = "All" | "New" | "Active" | "At Risk" | "Lost" | "VIP" | "Churned";
+type SegmentType = "All" | "New" | "Active" | "At Risk" | "Lost" | "VIP" | "Churned" | "Engagement" | "Custom" | "Demographic" | "Product" | "Lifecycle";
 type SegmentStatus = "Active" | "Inactive" | "Draft";
 
 interface CustomerSegment {
@@ -64,6 +85,7 @@ interface CustomerSegment {
   status: SegmentStatus;
   criteria: string;
   color: string;
+  icon: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -93,6 +115,21 @@ const SEGMENT_COLORS = [
   "#06B6D4", // cyan
   "#EC4899", // pink
   "#F97316", // orange
+];
+
+const SEGMENT_ICONS = [
+  "users",
+  "user-plus",
+  "heart",
+  "alert-triangle",
+  "user-x",
+  "crown",
+  "user-minus",
+  "zap",
+  "target",
+  "settings",
+  "package",
+  "refresh-cw",
 ];
 
 const INITIAL_SEGMENTS_DATA: Array<[
@@ -125,6 +162,7 @@ const INITIAL_SEGMENTS: CustomerSegment[] = INITIAL_SEGMENTS_DATA.map((row, inde
     status,
     criteria,
     color: SEGMENT_COLORS[index % SEGMENT_COLORS.length],
+    icon: SEGMENT_ICONS[index % SEGMENT_ICONS.length],
     createdAt: "2026-01-15",
     updatedAt: "2026-12-10",
   };
@@ -274,6 +312,7 @@ function CustomersSegmentsPage() {
       retentionRate: 0,
       createdAt: new Date().toISOString().split("T")[0],
       updatedAt: new Date().toISOString().split("T")[0],
+      icon: "users",
     };
     const previous = segments.find(s => s.id === editor.id);
     const next = previous
@@ -296,7 +335,7 @@ function CustomersSegmentsPage() {
         ...segment,
         id: Math.max(0, ...segments.map(s => s.id)) + 1,
         name: segment.name + " (Copy)",
-        status: "Draft",
+        status: "Draft" as SegmentStatus,
         createdAt: new Date().toISOString().split("T")[0],
         updatedAt: new Date().toISOString().split("T")[0],
       };
@@ -354,8 +393,10 @@ function CustomersSegmentsPage() {
     return (
       <>
         <div className="segment-detail-header">
-          <div className="segment-color" style={{ backgroundColor: s.color }}></div>
-          <div>
+          <div className="segment-icon-wrapper" style={{ backgroundColor: s.color }}>
+            <Users className="size-8" aria-hidden="true" />
+          </div>
+          <div className="segment-heading-text">
             <h3>{s.name}</h3>
             <div className="segment-meta">
               <span className={`segment-type-badge ${s.type.toLowerCase().replace(" ", "-")}`}>{s.type}</span>
@@ -364,46 +405,77 @@ function CustomersSegmentsPage() {
           </div>
         </div>
 
-        <p className="segment-detail-desc">{s.description}</p>
+        <p className="segment-description">{s.description}</p>
 
-        <div className="segment-detail-stats">
-          <div className="segment-stat-box">
-            <div className="label">Customers</div>
-            <div className="value">{formatNumber(s.customerCount)}</div>
+        <div className="segment-stats-grid">
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><Users className="size-6" /></div>
+            <div className="stat-label">Customers</div>
+            <div className="stat-value">{formatNumber(s.customerCount)}</div>
           </div>
-          <div className="segment-stat-box">
-            <div className="label">Total Spend</div>
-            <div className="value">{formatCurrency(s.totalSpend)}</div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><IndianRupee className="size-6" /></div>
+            <div className="stat-label">Total Spend</div>
+            <div className="stat-value">{formatCurrency(s.totalSpend)}</div>
           </div>
-          <div className="segment-stat-box">
-            <div className="label">Avg Spend</div>
-            <div className="value">{formatCurrency(s.avgSpend)}</div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><IndianRupee className="size-6" /></div>
+            <div className="stat-label">Avg Spend</div>
+            <div className="stat-value">{formatCurrency(s.avgSpend)}</div>
           </div>
-          <div className="segment-stat-box">
-            <div className="label">Avg Visits</div>
-            <div className="value">{s.avgVisits.toFixed(1)}</div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><Activity className="size-6" /></div>
+            <div className="stat-label">Avg Visits</div>
+            <div className="stat-value">{s.avgVisits.toFixed(1)}</div>
           </div>
-          <div className="segment-stat-box">
-            <div className="label">Retention</div>
-            <div className="value">{s.retentionRate}%</div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><Target className="size-6" /></div>
+            <div className="stat-label">Retention</div>
+            <div className="stat-value">{s.retentionRate}%</div>
           </div>
-          <div className="segment-stat-box">
-            <div className="label">Status</div>
-            <div className="value"><span className={`status-badge ${s.status.toLowerCase()}`}>{s.status}</span></div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><Shield className="size-6" /></div>
+            <div className="stat-label">Status</div>
+            <div className="stat-value"><span className={`status-badge ${s.status.toLowerCase()}`}>{s.status}</span></div>
           </div>
         </div>
 
-        <div className="segment-detail-criteria">
-          <strong>Criteria:</strong>
-          <pre>{s.criteria || "—"}</pre>
+        <div className="detail-section criteria-card">
+          <div className="section-header">
+            <h3 className="section-title"><Filter className="size-5" /> Criteria</h3>
+            <button className="btn-secondary" onClick={() => openEditor("Edit Segment", s)}><Pencil className="size-4" /> Edit Rules</button>
+          </div>
+          <pre className="criteria-code">{s.criteria || "No criteria defined"}</pre>
         </div>
 
-        <div className="divider" />
-        <h3 className="summary-title">Segment Actions</h3>
-        <div className="detail-actions">
-          <button className="primary" onClick={() => openEditor("Edit Segment", s)}><Pencil /> Edit Segment</button>
-          <button onClick={() => handleRowAction("duplicate", s)}><Plus /> Duplicate</button>
-          <button onClick={() => handleRowAction("delete", s)}><X /> Delete</button>
+        <div className="detail-section members-card">
+          <div className="section-header">
+            <h3 className="section-title"><Users className="size-5" /> Top Members</h3>
+            <button className="btn-text">View all {s.customerCount} members</button>
+          </div>
+          <div className="member-previews">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="member-preview">
+                <div className="member-avatar">U</div>
+                <strong>Customer {i + 1}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="quick-actions-section">
+          <h3 className="section-title"><Zap className="size-5" /> Quick Actions</h3>
+          <div className="quick-buttons-grid">
+            <button className="btn-primary" onClick={() => setInfo({ title: "Send Campaign", text: `Send campaign to ${s.name} segment.` })}>
+              <Send className="size-4" /> Send Campaign
+            </button>
+            <button className="btn-secondary" onClick={() => setInfo({ title: "Create Offer", text: `Create offer for ${s.name} segment.` })}>
+              <Tag className="size-4" /> Create Offer
+            </button>
+            <button className="btn-secondary" onClick={() => setInfo({ title: "Add to Package", text: `Add ${s.name} to package.` })}>
+              <Layers className="size-4" /> Add to Package
+            </button>
+          </div>
         </div>
       </>
     );
@@ -435,34 +507,26 @@ function CustomersSegmentsPage() {
 
       <div className="segments-workspace">
         {/* Stats Cards */}
-        <div className="segments-stats">
-          <div className="segments-stat-card">
-            <div className="stat-icon"><Users className="size-6" /></div>
-            <div>
-              <div className="stat-label">Total Customers</div>
-              <div className="stat-value">{formatNumber(totalCustomers)}</div>
-            </div>
+        <div className="segments-stats-grid">
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><Users className="size-6" /></div>
+            <div className="stat-label">Total Customers</div>
+            <div className="stat-value">{formatNumber(totalCustomers)}</div>
           </div>
-          <div className="segments-stat-card">
-            <div className="stat-icon"><IndianRupee className="size-6" /></div>
-            <div>
-              <div className="stat-label">Total Revenue</div>
-              <div className="stat-value">{formatCurrency(totalRevenue)}</div>
-            </div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><IndianRupee className="size-6" /></div>
+            <div className="stat-label">Total Revenue</div>
+            <div className="stat-value">{formatCurrency(totalRevenue)}</div>
           </div>
-          <div className="segments-stat-card">
-            <div className="stat-icon"><Shield className="size-6" /></div>
-            <div>
-              <div className="stat-label">Active Segments</div>
-              <div className="stat-value">{activeSegments}</div>
-            </div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><Shield className="size-6" /></div>
+            <div className="stat-label">Active Segments</div>
+            <div className="stat-value">{activeSegments}</div>
           </div>
-          <div className="segments-stat-card">
-            <div className="stat-icon"><PieChart className="size-6" /></div>
-            <div>
-              <div className="stat-label">Draft Segments</div>
-              <div className="stat-value">{draftSegments}</div>
-            </div>
+          <div className="stat-card">
+            <div className="stat-icon-wrapper"><FileText className="size-6" /></div>
+            <div className="stat-label">Draft Segments</div>
+            <div className="stat-value">{draftSegments}</div>
           </div>
         </div>
 
@@ -470,15 +534,15 @@ function CustomersSegmentsPage() {
         <section className="segments-panel">
           <div className="segments-toolbar">
             <label className="segments-search">
-              <Search className="size-4" />
+              <Search className="size-4" aria-hidden="true" />
               <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search segments..." aria-label="Search segments" />
             </label>
             <div className="segments-filters">
-              <select value={typeFilter} onChange={e => setTypeFilter(e.target.value as SegmentType)}>
+              <select value={typeFilter} onChange={e => setTypeFilter(e.target.value as SegmentType)} aria-label="Segment type">
                 <option value="All">All Types</option>
-                {(["New", "Active", "At Risk", "Lost", "VIP", "Churned"] as SegmentType[]).map(t => <option key={t} value={t}>{t}</option>)}
+                {(["New", "Active", "At Risk", "Lost", "VIP", "Churned", "Engagement", "Custom", "Demographic", "Product", "Lifecycle"] as SegmentType[]).map(t => <option key={t} value={t}>{t}</option>)}
               </select>
-              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Status">
                 <option value="All Status">All Status</option>
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
@@ -491,47 +555,41 @@ function CustomersSegmentsPage() {
             <table className="segments-table">
               <thead>
                 <tr>
-                  <th className="check-cell"><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
+                  <th className="check-cell" style={{ width: "48px" }}><input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Select all segments" /></th>
                   <th>Segment</th>
-                  <th>Type</th>
-                  <th>Customers</th>
-                  <th>Total Spend</th>
-                  <th>Avg Spend</th>
-                  <th>Avg Visits</th>
-                  <th>Retention %</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th style={{ width: "140px" }}>Type</th>
+                  <th style={{ width: "100px", textAlign: "center" }}>Customers</th>
+                  <th style={{ width: "140px" }}>Status</th>
+                  <th style={{ width: "120px" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {pagedSegments.map(s => (
                   <tr key={s.id} className={selected === s.id ? "selected" : ""} onClick={() => selectSegment(s.id)}>
-                    <td className="check-cell"><input type="checkbox" checked={checked.has(s.id)} onChange={() => toggleOne(s.id)} /></td>
+                    <td className="check-cell"><input type="checkbox" checked={checked.has(s.id)} onChange={() => toggleOne(s.id)} onClick={e => e.stopPropagation()} /></td>
                     <td className="segment-cell">
-                      <div className="segment-color" style={{ backgroundColor: s.color }}></div>
+                      <div className="segment-icon" style={{ backgroundColor: s.color }}>
+                        <Users className="size-5" aria-hidden="true" />
+                      </div>
                       <div className="segment-info">
-                        <b>{s.name}</b>
+                        <strong>{s.name}</strong>
                         <small>{s.description}</small>
                       </div>
                     </td>
-                    <td><span className={`segment-type-badge ${s.type.toLowerCase().replace(" ", "-")}`}>{s.type}</span></td>
-                    <td>{formatNumber(s.customerCount)}</td>
-                    <td>{formatCurrency(s.totalSpend)}</td>
-                    <td>{formatCurrency(s.avgSpend)}</td>
-                    <td>{s.avgVisits.toFixed(1)}</td>
-                    <td>{s.retentionRate}%</td>
-                    <td><span className={`status-badge ${s.status.toLowerCase()}`}>{s.status}</span></td>
+                    <td><span className={`type-badge ${s.type.toLowerCase().replace(" ", "-")}`}>{s.type}</span></td>
+                    <td style={{ textAlign: "center" }}><strong>{formatNumber(s.customerCount)}</strong></td>
+                    <td><label className="status-switch"><input type="checkbox" checked={s.status === "Active"} onChange={e => { const isActive = e.target.checked; const next = segments.map(seg => seg.id === s.id ? { ...seg, status: isActive ? ("Active" as SegmentStatus) : ("Inactive" as SegmentStatus) } : seg); setSegments(next); persist(next); showToast(`Segment ${e.target.checked ? "activated" : "deactivated"}.`); }} onClick={e => e.stopPropagation()} /><span className="switch-slider"></span></label></td>
                     <td className="actions-cell" onClick={e => e.stopPropagation()}>
-                      <button aria-label={`Edit ${s.name}`} onClick={() => openEditor("Edit Segment", s)}><Pencil className="size-4" /></button>
-                      <button aria-label={`View ${s.name}`} onClick={() => selectSegment(s.id)}><Eye className="size-4" /></button>
+                      <button aria-label={`Edit ${s.name}`} onClick={() => openEditor("Edit Segment", s)} title="Edit"><Pencil className="size-4" /></button>
+                      <button aria-label={`View ${s.name}`} onClick={() => selectSegment(s.id)} title="View"><Eye className="size-4" /></button>
                       <div className="row-menu-wrap">
-                        <button aria-label="More" aria-expanded={menuFor === s.id} onClick={() => setMenuFor(menuFor === s.id ? null : s.id)}><MoreHorizontal className="size-4" /></button>
+                        <button aria-label="More actions" aria-expanded={menuFor === s.id} onClick={() => setMenuFor(menuFor === s.id ? null : s.id)}><MoreHorizontal className="size-4" /></button>
                         {menuFor === s.id && (
                           <div className="row-menu" role="menu">
                             <button role="menuitem" onClick={() => handleRowAction("view", s)}><Eye className="size-4" /> View details</button>
                             <button role="menuitem" onClick={() => handleRowAction("edit", s)}><Pencil className="size-4" /> Edit segment</button>
                             <button role="menuitem" onClick={() => handleRowAction("duplicate", s)}><Plus className="size-4" /> Duplicate</button>
-                            <button role="menuitem" onClick={() => handleRowAction("delete", s)}><X className="size-4" /> Delete</button>
+                            <button role="menuitem" onClick={() => handleRowAction("delete", s)}><Trash2 className="size-4" /> Delete</button>
                           </div>
                         )}
                       </div>
@@ -546,21 +604,21 @@ function CustomersSegmentsPage() {
           <div className="segments-pagination">
             <span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} – {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} segments</span>
             <div className="page-buttons">
-              <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft className="size-4" /></button>
+              <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} aria-label="Previous page"><ChevronLeftIcon className="size-4" /></button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
                 <button key={p} className={p === currentPage ? "active" : ""} onClick={() => setPage(p)}>{p}</button>
               ))}
-              <button disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}><ChevronRight className="size-4" /></button>
+              <button disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)} aria-label="Next page"><ChevronRightIcon className="size-4" /></button>
             </div>
-            <select value={rowsPerPage} onChange={e => { setRowsPerPage(Number(e.target.value)); setPage(1); }}>
-              {ROWS_OPTIONS.map(n => <option key={n}>{n} per page</option>)}
+            <select value={rowsPerPage} onChange={e => { setRowsPerPage(Number(e.target.value)); setPage(1); }} aria-label="Rows per page">
+              {ROWS_OPTIONS.map(n => <option key={n} value={n}>{n} per page</option>)}
             </select>
           </div>
         </section>
 
         {/* Detail Panel */}
         <aside className="segments-detail" ref={detailRef}>
-          <div className="segments-detail-header"><h2>Segment Details</h2><button onClick={() => setSelected(null)}><X className="size-5" /></button></div>
+          <div className="segments-detail-header"><h2>Segment Details</h2><button onClick={() => setSelected(null)} aria-label="Close details"><X className="size-5" /></button></div>
           <div className="segments-detail-body">{renderDetail()}</div>
         </aside>
       </div>
@@ -569,13 +627,13 @@ function CustomersSegmentsPage() {
       {editor && (
         <div className="segments-dialog-backdrop" onClick={e => { if (e.target === e.currentTarget) setEditor(null); }}>
           <div className="segments-dialog" role="dialog" aria-modal="true" aria-labelledby="seg-editor-title">
-            <button className="dialog-close" onClick={() => setEditor(null)}><X className="size-5" /></button>
+            <button className="dialog-close" onClick={() => setEditor(null)} aria-label="Close"><X className="size-5" /></button>
             <h2 id="seg-editor-title">{editor.mode}</h2>
             <form className="segments-form" onSubmit={saveEditor}>
               <label>Name<input name="name" required placeholder="Segment name" defaultValue={editor.name} /></label>
               <label>Description<textarea name="description" rows={2} placeholder="Describe this segment" defaultValue={editor.description} /></label>
               <div className="form-grid">
-                <label>Type<select name="type" defaultValue={editor.type}>{(["New", "Active", "At Risk", "Lost", "VIP", "Churned"] as SegmentType[]).map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+                <label>Type<select name="type" defaultValue={editor.type}>{(["New", "Active", "At Risk", "Lost", "VIP", "Churned", "Engagement", "Custom", "Demographic", "Product", "Lifecycle"] as SegmentType[]).map(t => <option key={t} value={t}>{t}</option>)}</select></label>
                 <label>Status<select name="status" defaultValue={editor.status}>{["Active", "Inactive", "Draft"].map(s => <option key={s} value={s}>{s}</option>)}</select></label>
               </div>
               <div className="form-grid">
