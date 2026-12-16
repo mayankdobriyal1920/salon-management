@@ -1,0 +1,140 @@
+/* Appointments page header + sub nav — shared by every Appointments view
+   (Calendar, List View, Waiting List, No-Show & Cancellations).
+   Imported by the AppointmentsPageHeader component. Sizes follow the
+   appointments.css convention: the page root carries a clamped font-size and
+   everything inside is sized in `em` (design mock px ÷ 16). */
+
+/* ------------------------------------------------------------------ */
+/* Page head: title + action buttons                                   */
+/* ------------------------------------------------------------------ */
+
+.appointments-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75em;
+  margin: 0 0.3125em 0.8125em 0.4375em;
+}
+
+.appointments-page-head h1 {
+  font-size: 1.6875em;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+
+.appointments-page-head p {
+  font-size: 1em;
+  margin-top: 0.125em;
+  color: #514767;
+}
+
+.appointments-head-actions {
+  display: flex;
+  gap: 0.625em;
+  flex: none;
+}
+
+.appointments-head-actions button {
+  height: 2.5625em;
+  padding: 0 1.125em;
+}
+
+/* Primary action. Declared with the button element included so it wins over
+   each page's scoped `.primary` / `.appointments-primary` rules. */
+.appointments-head-actions button.appointments-primary {
+  background: linear-gradient(10deg, #611bb7, #9635d8);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 0.1875em 0.3125em #6820aa20;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sub nav tabs                                                        */
+/* ------------------------------------------------------------------ */
+
+.appointments-subnav {
+  display: flex;
+  gap: 0.125em;
+  align-items: center;
+  margin: 0 0.3125em 0.8125em 0.375em;
+}
+
+.appointments-subnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75em;
+  height: 2.6875em;
+  padding: 0 1.75em;
+  border: 1px solid #dcd3ee;
+  border-radius: 0.625em;
+  background: #fcfbff;
+  color: #100d20;
+  font-size: 0.96875em;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.appointments-subnav a:hover {
+  filter: brightness(0.97);
+}
+
+.appointments-subnav a:focus-visible {
+  outline: 2px solid #9033e2;
+  outline-offset: 2px;
+}
+
+.appointments-subnav a svg {
+  color: #7712cf;
+}
+
+.appointments-subnav a.active {
+  color: #fff;
+  background: linear-gradient(10deg, #641bb7, #9636d8);
+  border-color: transparent;
+}
+
+.appointments-subnav a.active svg {
+  color: #fff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                          */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 1250px) {
+  .appointments-head-actions button {
+    padding: 0 0.625em;
+  }
+}
+
+@media (max-width: 920px) {
+  .appointments-page-head {
+    align-items: flex-start;
+    flex-direction: column;
+    margin: 0.3125em 0 0.625em;
+  }
+
+  .appointments-page-head h1 {
+    font-size: 1.4375em;
+  }
+
+  .appointments-head-actions,
+  .appointments-subnav {
+    overflow-x: auto;
+    max-width: 100%;
+    width: 100%;
+    padding: 0.125em 0;
+  }
+
+  .appointments-head-actions button {
+    height: 2.375em;
+  }
+
+  .appointments-subnav a {
+    padding: 0 0.8125em;
+  }
+}

@@ -1,45 +1,13 @@
-/* Dashboard — matches docs/desktop/Dashboard/SalonDesk Salon Operations Dashboard.html */
-.dashboard-layout {
-  display: flex;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  background: linear-gradient(125deg, #faf8ff, #f3effa);
+/* Dashboard — content styles only.
+   The shared sidebar and header come from AppShell, exactly like the
+   appointments page. Sizes follow the appointments.css convention: the root
+   carries a clamped font-size and everything inside is sized in `em`
+   (design mock px ÷ 16). */
+.dashboard-page {
   color: #100d20;
   font-family: var(--font-body);
   font-size: clamp(12px, 1.02vw, 17px);
-}
-
-/* Sidebar wrapper scrolls its own nav; page never scrolls as a whole. */
-.dashboard-sidebar-wrap {
-  height: 100%;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.dashboard-aside {
-  width: 16.2%;
-  position: fixed;
-  inset: 0 auto 0 0;
-  border-right: 1px solid #e6e0f0;
-  display: flex;
-  flex-direction: column;
-  padding: 0 1.05%;
-  background: #f8f5fd;
-  z-index: 1100;
-}
-
-.dashboard-logo {
-  width: 100%;
-  height: 8.4vh;
-  object-fit: contain;
-  margin-bottom: 2.5vh;
-}
-
-.dashboard-nav {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
+  line-height: 1.35;
 }
 
 .dashboard-outline-select {
@@ -49,213 +17,6 @@
   background: #fcfbff;
   font-size: 0.9em;
   cursor: pointer;
-}
-
-.dashboard-nav button {
-  display: flex;
-  align-items: center;
-  gap: 1.05em;
-  width: 100%;
-  padding: 0.72em 0.9em;
-  text-align: left;
-  border-radius: 12px;
-  white-space: nowrap;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-  color: #100d20;
-}
-
-.dashboard-nav button.active {
-  background: linear-gradient(110deg, #6417ac, #551ba6);
-  color: white;
-}
-
-.dashboard-nav button:hover:not(.active) {
-  background: #eee5fa;
-}
-
-.dashboard-nav button svg {
-  width: 1.5em;
-  height: 1.5em;
-  flex-shrink: 0;
-}
-
-.dashboard-premium {
-  margin-top: auto;
-  margin-bottom: 2vh;
-  background: #efe4fb;
-  border-radius: 16px;
-  padding: 1em;
-}
-
-.dashboard-premium .flexrow {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  margin-bottom: 1em;
-}
-
-.dashboard-premium .crown {
-  font-size: 1.6em;
-}
-
-.dashboard-premium b {
-  display: block;
-  font-weight: 800;
-}
-
-.dashboard-premium small {
-  font-size: 0.85em;
-  color: #45415b;
-}
-
-.dashboard-premium .link {
-  display: block;
-  margin-top: 1em;
-  color: #7400ce;
-  font-weight: 600;
-  font-size: 0.9em;
-  text-decoration: none;
-}
-
-.dashboard-main {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.dashboard-header {
-  min-height: 8.4vh;
-  flex-shrink: 0;
-  border-bottom: 1px solid #e4dfed;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 1.6%;
-  background: #faf8fd;
-  z-index: 1000;
-}
-
-.dashboard-header-left {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-}
-
-.dashboard-header-right {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-}
-
-.dashboard-branch-selector {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  padding: 0.65em;
-  border: 1px solid #ded8ed;
-  border-radius: 10px;
-  background: #fcfbff;
-}
-
-.dashboard-branch-selector img {
-  width: 3.1em;
-  height: 3.1em;
-  object-fit: cover;
-  border-radius: 12px;
-}
-
-.dashboard-branch-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.dashboard-branch-name {
-  font-weight: 800;
-  font-size: 1.2em;
-}
-
-.dashboard-branch-location {
-  font-size: 0.9em;
-  color: #45415b;
-}
-
-.dashboard-date-picker {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  border: 1px solid #ded8ed;
-  border-radius: 10px;
-  padding: 0.65em;
-  background: #fcfbff;
-  font-size: 0.9em;
-}
-
-.dashboard-notifications {
-  position: relative;
-}
-
-.dashboard-notifications button {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-
-.dashboard-notifications .badge {
-  position: absolute;
-  right: -4px;
-  top: -4px;
-  width: 12px;
-  height: 12px;
-  background: #dc2626;
-  color: white;
-  border-radius: 50%;
-  font-size: 8px;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.dashboard-user-menu {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-}
-
-.dashboard-user-avatar {
-  width: 3.1em;
-  height: 3.1em;
-  object-fit: cover;
-  border-radius: 12px;
-}
-
-.dashboard-user-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.dashboard-user-name {
-  font-weight: 800;
-}
-
-.dashboard-user-role {
-  font-size: 0.85em;
-  color: #45415b;
-}
-
-.dashboard-content {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 1.1vh 1.05% 0.5vh;
 }
 
 .dashboard-welcome {
@@ -504,24 +265,6 @@
 
 /* Mobile styles */
 @media (max-width: 1000px) {
-  .dashboard-aside {
-    width: 65px;
-    padding: 8px;
-  }
-
-  .dashboard-logo {
-    height: 45px;
-  }
-
-  .dashboard-nav button span,
-  .dashboard-premium {
-    display: none;
-  }
-
-  .dashboard-nav button {
-    justify-content: center;
-  }
-
   .dashboard-stats,
   .dashboard-quick {
     grid-template-columns: repeat(2, 1fr);
@@ -529,12 +272,6 @@
 
   .dashboard-split {
     grid-template-columns: 1fr;
-  }
-
-  .dashboard-header {
-    height: auto;
-    padding: 10px;
-    flex-wrap: wrap;
   }
 
   .dashboard-card {
@@ -557,30 +294,7 @@
     height: 2.5em;
   }
 
-  .dashboard-content {
-    padding: 8px;
-  }
-
   .dashboard-quick {
     grid-template-columns: 1fr;
   }
-}
-
-@media (max-width: 1000px) {
-  .dashboard-bottom-nav {
-    display: none !important;
-  }
-}
-
-/* Stacking: sidebar above header; header above content. */
-.dashboard-sidebar-wrap {
-  z-index: 1100;
-}
-
-.dashboard-header {
-  z-index: 1000;
-}
-
-.dashboard-main {
-  z-index: 1;
 }

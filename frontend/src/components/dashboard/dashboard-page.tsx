@@ -1,27 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { Sidebar } from "@/components/layout/sidebar";
+import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   CalendarCheck,
   Users as UsersIcon,
   Scissors as ScissorsIcon,
-  Bell,
-  ChevronDown,
-  Menu,
   IndianRupee as RupeeIcon,
   Users as UsersIcon2,
   Activity,
   BarChart3,
   Receipt,
   ShieldCheck,
-  X,
   Wallet,
   Zap,
 } from "lucide-react";
-import { NAV_BY_ROLE, type Role } from "@/lib/navigation";
 import "../../styles/dashboard.css";
 
 // Simple placeholder icons
@@ -63,356 +56,239 @@ const LIVE_SALON = [
 
 function DashboardPage() {
   const router = useRouter();
-  const pathname = usePathname() || "/dashboard";
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [role] = useState<Role>("owner");
-  const items = NAV_BY_ROLE[role];
 
+  // The shared sidebar and header come from AppShell, exactly like the
+  // appointments page — this component renders content only.
   return (
-    <div className="dashboard-layout">
-      {/* Shared sidebar — same menu as the rest of the app */}
-      <div className="dashboard-sidebar-wrap hidden md:flex">
-        <Sidebar
-          role={role}
-          pathname={pathname}
-          items={items}
-          collapsed={collapsed}
-          onToggleCollapsed={() => setCollapsed((value) => !value)}
-        />
+    <div className="dashboard-page">
+      <div className="dashboard-welcome">
+        <h1>Good Morning, Amit! 👋</h1>
+        <p>Here&rsquo;s what&rsquo;s happening at your salon today.</p>
       </div>
 
-      {mobileNavOpen && (
-        <div className="fixed inset-0 z-tooltip flex md:hidden">
-          <div
-            className="absolute inset-0 bg-surface-overlay"
-            onClick={() => setMobileNavOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="relative flex h-full">
-            <Sidebar
-              role={role}
-              pathname={pathname}
-              items={items}
-              collapsed={false}
-              onToggleCollapsed={() => setMobileNavOpen(false)}
-              onNavigate={() => setMobileNavOpen(false)}
-            />
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(false)}
-              aria-label="Close navigation"
-              className="absolute -right-12 top-4 z-tooltip flex size-10 items-center justify-center rounded-full bg-surface text-foreground shadow-overlay"
-            >
-              <X className="size-5" />
-            </button>
+      {/* Stats */}
+      <div className="dashboard-stats">
+        <div className="dashboard-stat-card card">
+          <div className="dashboard-tileicon">
+            <RupeeIcon width={28} height={28} aria-hidden="true" />
+          </div>
+          <div>
+            <div>Today&rsquo;s Revenue</div>
+            <div className="dashboard-stat-value">₹18,450</div>
+            <b className="dashboard-stat-trend positive">↑ +12% vs yesterday</b>
           </div>
         </div>
-      )}
 
-      {/* Main content */}
-      <main className="dashboard-main">
-        {/* Header */}
-        <header className="dashboard-header">
-          <div className="dashboard-header-left">
-            {/* Mobile menu button */}
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open navigation"
-              className="flex size-10 items-center justify-center rounded-control text-secondary hover:bg-primary-soft hover:text-primary md:hidden"
-            >
-              <Menu className="size-5" />
-            </button>
-
-            {/* Branch selector (matches reference) */}
-            <div className="dashboard-branch-selector">
-              <img
-                src="/dashboard/dashboard-1.png"
-                alt="Elite Unisex Salon"
-                className="size-12 shrink-0 rounded-lg object-cover"
-              />
-              <div className="hidden min-w-0 sm:block">
-                <span className="block truncate text-base font-bold leading-tight text-foreground">
-                  Elite Unisex Salon
-                </span>
-                <span className="block truncate text-xs leading-tight text-muted">
-                  Main Branch, Pune
-                </span>
-              </div>
-              <ChevronDown className="size-4 shrink-0 text-muted" />
-            </div>
+        <div className="dashboard-stat-card card">
+          <div className="dashboard-tileicon">
+            <CalendarCheck width={28} height={28} aria-hidden="true" />
           </div>
-
-          <div className="dashboard-header-right">
-            {/* Date picker */}
-            <button className="dashboard-date-picker">
-              <CalendarDays className="size-4" />
-              <span className="hidden sm:inline">Tue, 15 Dec 2026</span>
-              <ChevronDown className="size-4 shrink-0 text-muted" />
-            </button>
-
-            {/* Notifications */}
-            <button
-              className="dashboard-notifications"
-              aria-label="Notifications, 1 unread"
-            >
-              <Bell className="size-5" />
-              <span className="badge">1</span>
-            </button>
-
-            {/* User menu */}
-            <div className="dashboard-user-menu">
-              <img
-                src="/dashboard/dashboard-2.png"
-                alt="Amit Sharma"
-                className="size-11 shrink-0 rounded-full object-cover"
-              />
-              <div className="hidden min-w-0 text-left sm:block">
-                <span className="block truncate text-sm font-bold leading-tight text-foreground">
-                  Amit Sharma
-                </span>
-                <span className="block truncate text-xs leading-tight text-muted">
-                  Owner
-                </span>
-              </div>
-              <ChevronDown className="hidden size-4 text-muted sm:block" />
-            </div>
+          <div>
+            <div>Total Appointments</div>
+            <div className="dashboard-stat-value">24</div>
+            <b className="dashboard-stat-trend positive">↑ +20% vs yesterday</b>
           </div>
-        </header>
+        </div>
 
-        {/* Content */}
-        <div className="dashboard-content">
-          <div className="dashboard-welcome">
-            <h1>Good Morning, Amit! 👋</h1>
-            <p>Here&rsquo;s what&rsquo;s happening at your salon today.</p>
+        <div className="dashboard-stat-card card">
+          <div className="dashboard-tileicon">
+            <UsersIcon2 width={28} height={28} aria-hidden="true" />
           </div>
-
-          {/* Stats */}
-          <div className="dashboard-stats">
-            <div className="dashboard-stat-card card">
-              <div className="dashboard-tileicon">
-                <RupeeIcon width={28} height={28} aria-hidden="true" />
-              </div>
-              <div>
-                <div>Today&rsquo;s Revenue</div>
-                <div className="dashboard-stat-value">₹18,450</div>
-                <b className="dashboard-stat-trend positive">↑ +12% vs yesterday</b>
-              </div>
-            </div>
-
-            <div className="dashboard-stat-card card">
-              <div className="dashboard-tileicon">
-                <CalendarCheck width={28} height={28} aria-hidden="true" />
-              </div>
-              <div>
-                <div>Total Appointments</div>
-                <div className="dashboard-stat-value">24</div>
-                <b className="dashboard-stat-trend positive">↑ +20% vs yesterday</b>
-              </div>
-            </div>
-
-            <div className="dashboard-stat-card card">
-              <div className="dashboard-tileicon">
-                <UsersIcon2 width={28} height={28} aria-hidden="true" />
-              </div>
-              <div>
-                <div>Walk-ins</div>
-                <div className="dashboard-stat-value">9</div>
-                <b className="dashboard-stat-trend positive">↑ +13% vs yesterday</b>
-              </div>
-            </div>
-
-            <div className="dashboard-stat-card card">
-              <div className="dashboard-tileicon">
-                <ScissorsIcon width={28} height={28} aria-hidden="true" />
-              </div>
-              <div>
-                <div>Services Completed</div>
-                <div className="dashboard-stat-value">18</div>
-                <b className="dashboard-stat-trend positive">↑ +10% vs yesterday</b>
-              </div>
-            </div>
+          <div>
+            <div>Walk-ins</div>
+            <div className="dashboard-stat-value">9</div>
+            <b className="dashboard-stat-trend positive">↑ +13% vs yesterday</b>
           </div>
+        </div>
 
-          {/* Split: Live Salon + Revenue Trend */}
-          <div className="dashboard-split">
-            {/* Live Salon */}
-            <section className="dashboard-card">
-              <div className="dashboard-spread">
-                <div className="dashboard-section-title">
-                  <Activity width={20} height={20} aria-hidden="true" />
-                  Live Salon
-                  <span className="dashboard-pill live">● Salon Open</span>
-                </div>
-                <button className="dashboard-link" onClick={() => router.push("/live-salon")}>
-                  View Full Activity →
-                </button>
-              </div>
-              <div className="dashboard-live-grid">
-                {LIVE_SALON.map((item) => (
-                  <div key={item.label} className={`dashboard-live-item ${item.color}`}>
-                    <item.icon width={28} height={28} aria-hidden="true" />
-                    <b style={{ fontSize: "0.9em" }}>{item.label}</b>
-                    <strong>{item.count}</strong>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Revenue Trend */}
-            <section className="dashboard-card">
-              <div className="dashboard-spread">
-                <div className="dashboard-section-title">
-                  <BarChart3 width={20} height={20} aria-hidden="true" />
-                  Revenue Trend
-                </div>
-                <select className="dashboard-outline-select">
-                  <option>Last 7 Days</option>
-                  <option>Last 30 Days</option>
-                </select>
-              </div>
-              <div className="dashboard-value">
-                ₹1,24,600 <span className="dashboard-pill mint" style={{ fontSize: "0.45em" }}>↑ +16%</span>
-              </div>
-              <div style={{ height: 100, width: "100%" }}>
-                <svg viewBox="0 0 540 100" width="100%" style={{ display: "block" }}>
-                  <defs>
-                    <linearGradient id="g" x2="0" y2="1">
-                      <stop stopColor="#c47cf0" stopOpacity=".55" />
-                      <stop offset="1" stopColor="#f4e7ff" stopOpacity=".15" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M18 52 L102 46 L185 50 L268 39 L352 29 L436 16 L478 14 L520 2 V77 H18Z"
-                    fill="url(#g)"
-                  />
-                  <path
-                    d="M18 52 L102 46 L185 50 L268 39 L352 29 L436 16 L478 14 L520 2"
-                    fill="none"
-                    stroke="#8800df"
-                    strokeWidth="2.4"
-                  />
-                  {[
-                    { x: 18, y: 52, label: "9 Dec" },
-                    { x: 102, y: 46, label: "10 Dec" },
-                    { x: 185, y: 50, label: "11 Dec" },
-                    { x: 268, y: 39, label: "12 Dec" },
-                    { x: 352, y: 29, label: "13 Dec" },
-                    { x: 436, y: 16, label: "14 Dec" },
-                    { x: 520, y: 2, label: "15 Dec" },
-                  ].map((p) => (
-                    <g key={p.x}>
-                      <circle cx={p.x} cy={p.y} r={4} fill="white" stroke="#8800df" strokeWidth="2" />
-                      <text x={p.x} y="96" textAnchor="middle" fontSize="12" fill="#49415c">{p.label}</text>
-                    </g>
-                  ))}
-                </svg>
-              </div>
-            </section>
+        <div className="dashboard-stat-card card">
+          <div className="dashboard-tileicon">
+            <ScissorsIcon width={28} height={28} aria-hidden="true" />
           </div>
-
-          {/* Second split: Today's Appointments + Revenue Trend (empty placeholder) */}
-          <div className="dashboard-split" style={{ gridTemplateColumns: "1.24fr 1fr" }}>
-            {/* Today's Appointments */}
-            <section className="dashboard-card">
-              <div className="dashboard-spread">
-                <div className="dashboard-section-title">
-                  <CalendarDays width={20} height={20} aria-hidden="true" />
-                  Today&rsquo;s Appointments (24)
-                </div>
-                <button className="dashboard-pill lavender" onClick={() => router.push("/appointments/new")}>
-                  ＋ Add Appointment
-                </button>
-              </div>
-              <table className="dashboard-table">
-                <tbody>
-                  {TODAYS_APPOINTMENTS.map((apt, i) => (
-                    <tr key={i}>
-                      <td><span className="dashboard-time">{apt.time}</span></td>
-                      <td><b>{apt.customer}</b></td>
-                      <td>{apt.service}</td>
-                      <td><img src={apt.avatar} alt="" className="size-7 rounded-full object-cover" /> {apt.staff}</td>
-                      <td>
-                        <span className={`dashboard-pill ${apt.status === "In Service" ? "lavender" : apt.status === "Waiting" ? "yellow" : "mint"}`}>
-                          {apt.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <button className="dashboard-link" style={{ marginTop: "0.5em" }} onClick={() => router.push("/appointments")}>
-                View All Appointments →
-              </button>
-            </section>
-
-            {/* Recent Bills */}
-            <section className="dashboard-card">
-              <div className="dashboard-spread">
-                <div className="dashboard-section-title">
-                  <Receipt width={20} height={20} aria-hidden="true" />
-                  Recent Bills
-                </div>
-                <button className="dashboard-link" onClick={() => router.push("/billing")}>
-                  View All Bills →
-                </button>
-              </div>
-              <table className="dashboard-table">
-                <tbody>
-                  {RECENT_BILLS.map((bill, i) => (
-                    <tr key={i}>
-                      <td>{bill.no}</td>
-                      <td><b>{bill.customer}</b></td>
-                      <td>{bill.amount}</td>
-                      <td>
-                        <span className={`dashboard-pill ${bill.payment === "Cash" ? "mint" : bill.payment === "Card" ? "blue" : "lavender"}`}>
-                          {bill.payment}
-                        </span>
-                      </td>
-                      <td><span className="dashboard-time">{bill.time}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
+          <div>
+            <div>Services Completed</div>
+            <div className="dashboard-stat-value">18</div>
+            <b className="dashboard-stat-trend positive">↑ +10% vs yesterday</b>
           </div>
+        </div>
+      </div>
 
-          {/* Quick Actions */}
-          <div className="dashboard-quick-actions">
+      {/* Split: Live Salon + Revenue Trend */}
+      <div className="dashboard-split">
+        {/* Live Salon */}
+        <section className="dashboard-card">
+          <div className="dashboard-spread">
             <div className="dashboard-section-title">
-              <Zap width={20} height={20} aria-hidden="true" />
-              Quick Actions
+              <Activity width={20} height={20} aria-hidden="true" />
+              Live Salon
+              <span className="dashboard-pill live">● Salon Open</span>
             </div>
-            <div className="dashboard-quick">
-              <button className="dashboard-quick-primary" onClick={() => router.push("/billing/new")}>
-                <Receipt width={20} height={20} />
-                <span>New Bill<br />(POS)</span>
-              </button>
-              <button onClick={() => router.push("/appointments/new")}>
-                <CalendarPlus width={20} height={20} />
-                Add Appointment
-              </button>
-              <button onClick={() => router.push("/customers/new")}>
-                <UsersIcon width={20} height={20} />
-                Add Customer
-              </button>
-              <button onClick={() => router.push("/expenses/new")}>
-                <Wallet width={20} height={20} />
-                Add Expense
-              </button>
-              <button onClick={() => router.push("/services")}>
-                <ScissorsIcon width={20} height={20} />
-                Manage Services
-              </button>
-              <button onClick={() => router.push("/reports")}>
-                <BarChart3 width={20} height={20} />
-                View Reports
-              </button>
-            </div>
+            <button className="dashboard-link" onClick={() => router.push("/live-salon")}>
+              View Full Activity →
+            </button>
           </div>
+          <div className="dashboard-live-grid">
+            {LIVE_SALON.map((item) => (
+              <div key={item.label} className={`dashboard-live-item ${item.color}`}>
+                <item.icon width={28} height={28} aria-hidden="true" />
+                <b style={{ fontSize: "0.9em" }}>{item.label}</b>
+                <strong>{item.count}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Revenue Trend */}
+        <section className="dashboard-card">
+          <div className="dashboard-spread">
+            <div className="dashboard-section-title">
+              <BarChart3 width={20} height={20} aria-hidden="true" />
+              Revenue Trend
+            </div>
+            <select className="dashboard-outline-select">
+              <option>Last 7 Days</option>
+              <option>Last 30 Days</option>
+            </select>
+          </div>
+          <div className="dashboard-value">
+            ₹1,24,600 <span className="dashboard-pill mint" style={{ fontSize: "0.45em" }}>↑ +16%</span>
+          </div>
+          <div style={{ height: 100, width: "100%" }}>
+            <svg viewBox="0 0 540 100" width="100%" style={{ display: "block" }}>
+              <defs>
+                <linearGradient id="g" x2="0" y2="1">
+                  <stop stopColor="#c47cf0" stopOpacity=".55" />
+                  <stop offset="1" stopColor="#f4e7ff" stopOpacity=".15" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M18 52 L102 46 L185 50 L268 39 L352 29 L436 16 L478 14 L520 2 V77 H18Z"
+                fill="url(#g)"
+              />
+              <path
+                d="M18 52 L102 46 L185 50 L268 39 L352 29 L436 16 L478 14 L520 2"
+                fill="none"
+                stroke="#8800df"
+                strokeWidth="2.4"
+              />
+              {[
+                { x: 18, y: 52, label: "9 Dec" },
+                { x: 102, y: 46, label: "10 Dec" },
+                { x: 185, y: 50, label: "11 Dec" },
+                { x: 268, y: 39, label: "12 Dec" },
+                { x: 352, y: 29, label: "13 Dec" },
+                { x: 436, y: 16, label: "14 Dec" },
+                { x: 520, y: 2, label: "15 Dec" },
+              ].map((p) => (
+                <g key={p.x}>
+                  <circle cx={p.x} cy={p.y} r={4} fill="white" stroke="#8800df" strokeWidth="2" />
+                  <text x={p.x} y="96" textAnchor="middle" fontSize="12" fill="#49415c">{p.label}</text>
+                </g>
+              ))}
+            </svg>
+          </div>
+        </section>
+      </div>
+
+      {/* Second split: Today's Appointments + Recent Bills */}
+      <div className="dashboard-split" style={{ gridTemplateColumns: "1.24fr 1fr" }}>
+        {/* Today's Appointments */}
+        <section className="dashboard-card">
+          <div className="dashboard-spread">
+            <div className="dashboard-section-title">
+              <CalendarDays width={20} height={20} aria-hidden="true" />
+              Today&rsquo;s Appointments (24)
+            </div>
+            <button className="dashboard-pill lavender" onClick={() => router.push("/appointments/new")}>
+              ＋ Add Appointment
+            </button>
+          </div>
+          <table className="dashboard-table">
+            <tbody>
+              {TODAYS_APPOINTMENTS.map((apt, i) => (
+                <tr key={i}>
+                  <td><span className="dashboard-time">{apt.time}</span></td>
+                  <td><b>{apt.customer}</b></td>
+                  <td>{apt.service}</td>
+                  <td><img src={apt.avatar} alt="" className="size-7 rounded-full object-cover" /> {apt.staff}</td>
+                  <td>
+                    <span className={`dashboard-pill ${apt.status === "In Service" ? "lavender" : apt.status === "Waiting" ? "yellow" : "mint"}`}>
+                      {apt.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button className="dashboard-link" style={{ marginTop: "0.5em" }} onClick={() => router.push("/appointments")}>
+            View All Appointments →
+          </button>
+        </section>
+
+        {/* Recent Bills */}
+        <section className="dashboard-card">
+          <div className="dashboard-spread">
+            <div className="dashboard-section-title">
+              <Receipt width={20} height={20} aria-hidden="true" />
+              Recent Bills
+            </div>
+            <button className="dashboard-link" onClick={() => router.push("/billing")}>
+              View All Bills →
+            </button>
+          </div>
+          <table className="dashboard-table">
+            <tbody>
+              {RECENT_BILLS.map((bill, i) => (
+                <tr key={i}>
+                  <td>{bill.no}</td>
+                  <td><b>{bill.customer}</b></td>
+                  <td>{bill.amount}</td>
+                  <td>
+                    <span className={`dashboard-pill ${bill.payment === "Cash" ? "mint" : bill.payment === "Card" ? "blue" : "lavender"}`}>
+                      {bill.payment}
+                    </span>
+                  </td>
+                  <td><span className="dashboard-time">{bill.time}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="dashboard-quick-actions">
+        <div className="dashboard-section-title">
+          <Zap width={20} height={20} aria-hidden="true" />
+          Quick Actions
         </div>
-      </main>
+        <div className="dashboard-quick">
+          <button className="dashboard-quick-primary" onClick={() => router.push("/billing/new")}>
+            <Receipt width={20} height={20} />
+            <span>New Bill<br />(POS)</span>
+          </button>
+          <button onClick={() => router.push("/appointments/new")}>
+            <CalendarPlus width={20} height={20} />
+            Add Appointment
+          </button>
+          <button onClick={() => router.push("/customers/new")}>
+            <UsersIcon width={20} height={20} />
+            Add Customer
+          </button>
+          <button onClick={() => router.push("/expenses/new")}>
+            <Wallet width={20} height={20} />
+            Add Expense
+          </button>
+          <button onClick={() => router.push("/services")}>
+            <ScissorsIcon width={20} height={20} />
+            Manage Services
+          </button>
+          <button onClick={() => router.push("/reports")}>
+            <BarChart3 width={20} height={20} />
+            View Reports
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
