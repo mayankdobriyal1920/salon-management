@@ -5,16 +5,11 @@ import {
   ArrowUpDown,
   Calendar,
   CalendarDays,
-  Check,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
   Clock,
-  DoorOpen,
-  Download,
   Eye,
-  Filter,
-  Heart,
   IndianRupee,
   Mail,
   MapPin,
@@ -23,16 +18,16 @@ import {
   MoreHorizontal,
   Pencil,
   Phone,
-  Plus,
-  Search,
   Shield,
-  SlidersHorizontal,
   Star,
   Tag,
-  Users,
   X,
 } from "lucide-react";
-import { CustomersPageHeader, CustomersSubNav } from "./customers-page-header";
+import { CustomersPageHeader } from "./customers-page-header";
+import AddCustomerModal, {
+  type CustomerFormValues,
+  type CustomerModalMode,
+} from "./add-customer-modal";
 import "../../styles/customers.css";
 import "../../styles/customers-header.css";
 
@@ -65,56 +60,26 @@ interface Customer {
   lastVisit: string;
   preferredStaff?: string;
   preferredService?: string;
+  alternatePhone?: string;
+  anniversary?: string;
+  unit?: string;
+  preferredContact?: string;
+  preferences?: string;
+  membershipPlan?: string;
+  membershipExpiry?: string;
   notes: string;
   createdAt: string;
   source: Source;
   marketingConsent: boolean;
 }
 
-type EditorMode = "New Customer" | "Edit Customer";
-
 interface EditorState {
-  mode: EditorMode;
-  id: number | null;
-  name: string;
-  phone: string;
-  email: string;
-  gender: Gender;
-  dateOfBirth: string;
-  address: string;
-  city: string;
-  state: string;
-  pincode: string;
-  status: CustomerStatus;
-  tags: string[];
-  totalVisits: number;
-  totalSpend: number;
-  loyaltyPoints: number;
-  lastVisit: string;
-  preferredStaff?: string;
-  preferredService?: string;
-  source: Source;
-  marketingConsent: boolean;
-  notes: string;
+  mode: CustomerModalMode;
+  customer: Customer | null;
 }
 
-const BASE_DATE = "2026-12-15";
 const STORAGE_KEY = "salondesk-customers-v1";
 const ROWS_OPTIONS = [10, 25, 50, 100];
-
-const STAFF_OPTIONS = ["Aman", "Neha", "Raj", "Pooja", "Any"];
-const STATUS_OPTIONS: CustomerStatus[] = ["Active", "Inactive", "VIP", "New"];
-const GENDER_OPTIONS: Gender[] = ["Male", "Female", "Other"];
-const SOURCE_OPTIONS: Source[] = ["Walk-in", "Referral", "Online", "Social Media", "Other"];
-const SORT_OPTIONS: { value: SortField; label: string }[] = [
-  { value: "name", label: "Name" },
-  { value: "phone", label: "Phone" },
-  { value: "email", label: "Email" },
-  { value: "totalVisits", label: "Total Visits" },
-  { value: "totalSpend", label: "Total Spend" },
-  { value: "lastVisit", label: "Last Visit" },
-  { value: "createdAt", label: "Date Added" },
-];
 
 const CUSTOMER_AVATARS: Record<string, string> = {
   "Rohit Verma": "/dashboard/dashboard-3.png",
@@ -321,65 +286,49 @@ function CustomersPage() {
     }
   }
 
-  function openEditor(mode: EditorMode, customer: Customer | null = null) {
-    setEditor({
-      mode,
-      id: customer?.id ?? null,
-      name: customer?.name ?? "",
-      phone: customer?.phone ?? "",
-      email: customer?.email ?? "",
-      gender: customer?.gender ?? "Male",
-      dateOfBirth: customer?.dateOfBirth ?? "",
-      address: customer?.address ?? "",
-      city: customer?.city ?? "",
-      state: customer?.state ?? "Maharashtra",
-      pincode: customer?.pincode ?? "",
-      status: customer?.status ?? "New",
-      tags: customer?.tags ?? [],
-      totalVisits: customer?.totalVisits ?? 0,
-      totalSpend: customer?.totalSpend ?? 0,
-      loyaltyPoints: customer?.loyaltyPoints ?? 0,
-      lastVisit: customer?.lastVisit ?? "",
-      preferredStaff: customer?.preferredStaff ?? "",
-      preferredService: customer?.preferredService ?? "",
-      source: customer?.source ?? "Walk-in",
-      marketingConsent: customer?.marketingConsent ?? true,
-      notes: customer?.notes ?? "",
-    });
+  function openEditor(mode: CustomerModalMode, customer: Customer | null = null) {
+    setEditor({ mode, customer });
     setMenuFor(null);
   }
 
-  function saveEditor(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function saveCustomer(values: CustomerFormValues) {
     if (!editor) return;
-    const form = new FormData(event.currentTarget);
+    const previous = editor.customer;
     const entry: Customer = {
-      id: editor.id ?? Math.max(0, ...customers.map(c => c.id)) + 1,
-      name: String(form.get("name") ?? ""),
-      phone: String(form.get("phone") ?? ""),
-      email: String(form.get("email") ?? ""),
-      gender: String(form.get("gender") ?? "Male") as Gender,
-      dateOfBirth: String(form.get("dateOfBirth") ?? ""),
-      address: String(form.get("address") ?? ""),
-      city: String(form.get("city") ?? ""),
-      state: String(form.get("state") ?? "Maharashtra"),
-      pincode: String(form.get("pincode") ?? ""),
-      status: String(form.get("status") ?? "New") as CustomerStatus,
-      tags: String(form.get("tags") ?? "").split(",").map(t => t.trim()).filter(Boolean),
-      totalVisits: Number(form.get("totalVisits") ?? 0),
-      totalSpend: Number(form.get("totalSpend") ?? 0),
-      loyaltyPoints: Number(form.get("loyaltyPoints") ?? 0),
-      lastVisit: String(form.get("lastVisit") ?? ""),
-      preferredStaff: String(form.get("preferredStaff") ?? ""),
-      preferredService: String(form.get("preferredService") ?? ""),
-      source: String(form.get("source") ?? "Walk-in") as Source,
-      marketingConsent: form.get("marketingConsent") === "on",
-      notes: String(form.get("notes") ?? ""),
-      createdAt: new Date().toISOString().split("T")[0],
+      id: previous?.id ?? Math.max(0, ...customers.map(c => c.id)) + 1,
+      name: values.name,
+      phone: values.phone,
+      alternatePhone: values.alternatePhone,
+      email: values.email,
+      avatar: values.avatar ?? previous?.avatar,
+      gender: values.gender as Gender,
+      dateOfBirth: values.dateOfBirth,
+      anniversary: values.anniversary,
+      address: values.address,
+      unit: values.unit,
+      city: values.city,
+      state: values.state,
+      pincode: values.pincode,
+      preferredContact: values.preferredContact,
+      status: values.status as CustomerStatus,
+      tags: previous?.tags ?? [],
+      totalVisits: previous?.totalVisits ?? 0,
+      totalSpend: previous?.totalSpend ?? 0,
+      loyaltyPoints: values.loyaltyPoints,
+      lastVisit: previous?.lastVisit ?? "",
+      preferredStaff: values.preferredStaff,
+      preferredService: values.preferredService,
+      preferences: values.preferences,
+      membershipPlan: values.membershipPlan,
+      membershipExpiry: values.membershipExpiry,
+      notes: values.notes,
+      createdAt: previous?.createdAt ?? new Date().toISOString().split("T")[0],
+      source: previous?.source ?? "Walk-in",
+      marketingConsent: previous?.marketingConsent ?? true,
     };
-    const previous = customers.find(c => c.id === editor.id);
-    if (previous) { entry.avatar = previous.avatar; }
-    const next = previous ? customers.map(c => c.id === entry.id ? entry : c) : [...customers, entry];
+    const next = previous
+      ? customers.map(c => c.id === entry.id ? entry : c)
+      : [...customers, entry];
     setCustomers(next);
     persist(next);
     setSelected(entry.id);
@@ -390,7 +339,7 @@ function CustomersPage() {
   function handleRowAction(action: string, customer: Customer) {
     setSelected(customer.id);
     setMenuFor(null);
-    if (action === "edit") openEditor("Edit Customer", customer);
+    if (action === "edit") openEditor("edit", customer);
     if (action === "view") selectCustomer(customer.id);
     if (action === "delete") {
       if (!window.confirm(`Delete customer ${customer.name}?`)) return;
@@ -482,7 +431,7 @@ function CustomersPage() {
         </div>
 
         <div className="detail-actions">
-          <button className="primary" onClick={() => openEditor("Edit Customer", c)}><Pencil /> Edit Customer</button>
+          <button className="primary" onClick={() => openEditor("edit", c)}><Pencil /> Edit Customer</button>
           <button onClick={() => setInfo({ title: "History", text: "Visit history and invoices would appear here." })}><Clock /> History</button>
           <button onClick={() => setInfo({ title: "Loyalty", text: "Loyalty program details would appear here." })}><Star /> Loyalty</button>
           <button onClick={() => handleRowAction("delete", c)}><X /> Delete</button>
@@ -514,7 +463,7 @@ function CustomersPage() {
       <CustomersPageHeader
         title="All Customers"
         subtitle="Manage customer profiles, visits, spend & loyalty."
-        onNewCustomer={() => openEditor("New Customer")}
+        onNewCustomer={() => openEditor("new")}
         onExport={exportCsv}
         onSearchChange={setQuery}
         searchQuery={query}
@@ -574,7 +523,7 @@ function CustomersPage() {
                     <td>{c.lastVisit ? dateLabel(c.lastVisit) : "—"}</td>
                     <td><span className="source-badge">{c.source}</span></td>
                     <td className="actions-cell" onClick={e => e.stopPropagation()}>
-                      <button aria-label={`Edit ${c.name}`} onClick={() => openEditor("Edit Customer", c)}><Pencil className="size-4" /></button>
+                      <button aria-label={`Edit ${c.name}`} onClick={() => openEditor("edit", c)}><Pencil className="size-4" /></button>
                       <button aria-label={`View ${c.name}`} onClick={() => selectCustomer(c.id)}><Eye className="size-4" /></button>
                       <div className="row-menu-wrap">
                         <button aria-label="More" aria-expanded={menuFor === c.id} onClick={() => setMenuFor(menuFor === c.id ? null : c.id)}><MoreHorizontal className="size-4" /></button>
@@ -615,53 +564,15 @@ function CustomersPage() {
         </aside>
       </div>
 
-      {/* Editor dialog */}
+      {/* Add / Edit customer modal */}
       {editor && (
-        <div className="customers-dialog-backdrop" onClick={e => { if (e.target === e.currentTarget) setEditor(null); }}>
-          <div className="customers-dialog" role="dialog" aria-modal="true" aria-labelledby="cust-editor-title">
-            <button className="dialog-close" onClick={() => setEditor(null)}><X className="size-5" /></button>
-            <h2 id="cust-editor-title">{editor.mode}</h2>
-            <form className="customers-form" onSubmit={saveEditor}>
-              <div className="form-grid">
-                <label>Name<input name="name" required placeholder="Full name" defaultValue={editor.name} /></label>
-                <label>Phone<input name="phone" required placeholder="+91 98765 43210" defaultValue={editor.phone} /></label>
-              </div>
-              <div className="form-grid">
-                <label>Email<input name="email" type="email" placeholder="email@example.com" defaultValue={editor.email} /></label>
-                <label>Gender<select name="gender" defaultValue={editor.gender}>{GENDER_OPTIONS.map(g => <option key={g}>{g}</option>)}</select></label>
-              </div>
-              <div className="form-grid">
-                <label>Date of Birth<input name="dateOfBirth" type="date" defaultValue={editor.dateOfBirth} /></label>
-                <label>Status<select name="status" defaultValue={editor.status}>{STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}</select></label>
-              </div>
-              <label>Address<input name="address" placeholder="Street address" defaultValue={editor.address} /></label>
-              <div className="form-grid">
-                <label>City<input name="city" defaultValue={editor.city} /></label>
-                <label>State<input name="state" defaultValue={editor.state} /></label>
-                <label>Pincode<input name="pincode" placeholder="411001" defaultValue={editor.pincode} /></label>
-              </div>
-              <div className="form-grid">
-                <label>Total Visits<input name="totalVisits" type="number" min="0" defaultValue={editor.totalVisits} /></label>
-                <label>Total Spend<input name="totalSpend" type="number" min="0" defaultValue={editor.totalSpend} /></label>
-              </div>
-              <div className="form-grid">
-                <label>Loyalty Points<input name="loyaltyPoints" type="number" min="0" defaultValue={editor.loyaltyPoints} /></label>
-                <label>Last Visit<input name="lastVisit" type="date" defaultValue={editor.lastVisit} /></label>
-              </div>
-              <div className="form-grid">
-                <label>Preferred Staff<input name="preferredStaff" placeholder="Aman" defaultValue={editor.preferredStaff} /></label>
-                <label>Preferred Service<input name="preferredService" placeholder="Haircut" defaultValue={editor.preferredService} /></label>
-              </div>
-              <div className="form-grid">
-                <label>Source<select name="source" defaultValue={editor.source}>{SOURCE_OPTIONS.map(s => <option key={s}>{s}</option>)}</select></label>
-                <label>Marketing Consent<input name="marketingConsent" type="checkbox" defaultChecked={editor.marketingConsent} /></label>
-              </div>
-              <label>Tags (comma separated)<input name="tags" placeholder="VIP, Hair, Colour" defaultValue={editor.tags.join(", ")} /></label>
-              <label>Notes<textarea name="notes" rows={3} defaultValue={editor.notes} /></label>
-              <div className="form-actions"><button type="button" onClick={() => setEditor(null)}>Cancel</button><button type="submit" className="primary">Save Customer</button></div>
-            </form>
-          </div>
-        </div>
+        <AddCustomerModal
+          mode={editor.mode}
+          customerId={`CUS-${10420 + (editor.customer?.id ?? Math.max(0, ...customers.map(c => c.id)) + 1)}`}
+          initial={editor.customer ?? undefined}
+          onClose={() => setEditor(null)}
+          onSave={saveCustomer}
+        />
       )}
 
       {/* Info dialog */}

@@ -249,13 +249,6 @@
 .customers-dialog p { margin: 0 0 0.625em; }
 .dialog-close { float: right; padding: 0.25em; border: 0; background: transparent; box-shadow: none; }
 
-.customers-form label { display: block; font-size: 0.875em; font-weight: 700; margin: 0.5625em 0 0; }
-.customers-form input, .customers-form select, .customers-form textarea {
-  display: block; margin-top: 0.25em; width: 100%; padding: 0.625em; border: 1px solid var(--border); border-radius: var(--radius-control);
-  background: var(--surface-muted); color: var(--foreground); font: inherit; font-weight: 400; box-shadow: none;
-}
-.customers-form input[type="checkbox"] { width: auto; margin-right: 0.5em; }
-.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625em; }
 .form-actions { display: flex; justify-content: flex-end; gap: 0.625em; margin-top: 1.125em; }
 
 .customers-toast { position: fixed; bottom: 1.25em; left: 50%; transform: translateX(-50%); background: var(--foreground); color: var(--text-inverse); padding: 0.75em 1.25em; border-radius: var(--radius-control); box-shadow: var(--shadow-overlay); z-index: 50; font-size: 0.875em; white-space: nowrap; }
