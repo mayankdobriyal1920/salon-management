@@ -28,8 +28,8 @@ const SUB_NAV_TABS: Array<{
 }> = [
   { label: "Service List", icon: Scissors, href: "/services" },
   { label: "Categories", icon: Layers, href: "/services/categories" },
-  { label: "Price Management", icon: Tag, href: "/services/pricing" },
-  { label: "Add-ons", icon: Sparkles, href: "/services/addons" },
+  { label: "Price Management", icon: Tag, href: "/services/price-management-dashboard" },
+  { label: "Add-ons", icon: Sparkles, href: "/services/addon" },
   { label: "Service Bundles", icon: Boxes, href: "/services/bundles" },
   { label: "Import/Export", icon: Download, href: "/services/import-export" },
 ];

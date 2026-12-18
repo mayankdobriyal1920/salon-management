@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
+import AddServiceModal, { type NewServiceValues } from "./add-service-modal";
 import "../../styles/services-list.css";
 
 /* ------------------------------------------------------------------ */
@@ -32,7 +33,7 @@ interface Variation {
   active: boolean;
 }
 
-interface Service {
+export interface Service {
   id: number;
   name: string;
   category: number;
@@ -46,10 +47,20 @@ interface Service {
   variants: Variation[];
   /** online booking, customer app, staff assignment, membership */
   settings: [boolean, boolean, boolean, boolean];
+  code?: string;
+  staff?: string;
+  resource?: string;
+  buffer?: number;
+  notice?: number;
+  seo?: string;
+  keywords?: string;
+  /** price display: online booking, customer app, includes tax, custom price at POS */
+  priceSettings?: [boolean, boolean, boolean, boolean];
+  taxRate?: number;
 }
 
-const STORAGE_KEY = "salondesk-services-v1";
-const CATEGORIES = [
+export const STORAGE_KEY = "salondesk-services-v1";
+export const CATEGORIES = [
   "All Services", "Hair Services", "Skin & Beauty", "Spa & Wellness",
   "Nail Services", "Men's Grooming", "Packages", "Add-ons",
 ];
@@ -116,7 +127,7 @@ function buildInitialServices(): Service[] {
   return list;
 }
 
-const INITIAL_SERVICES = buildInitialServices();
+export const INITIAL_SERVICES = buildInitialServices();
 
 function money(value: number): string {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
@@ -141,6 +152,7 @@ function ServicesListPage() {
   const [gridView, setGridView] = useState(false);
   const [tab, setTab] = useState<DetailTab>("Basic Details");
   const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -206,11 +218,35 @@ function ServicesListPage() {
     setMenuFor(null);
   }
 
-  function addService() {
+  function saveNewService(values: NewServiceValues) {
     const id = Math.max(0, ...services.map((s) => s.id)) + 1;
-    const entry = makeService(id, "New Service", categoryFilter || 1, 30, 499, 3);
+    const entry: Service = {
+      id,
+      name: values.name,
+      category: values.category,
+      duration: values.duration,
+      price: values.price,
+      active: values.active,
+      type: values.type,
+      description: values.description,
+      photo: values.photo,
+      media: values.media,
+      variants: values.variants.map((value) => ({ ...value })),
+      settings: [...values.settings] as Service["settings"],
+      code: values.code,
+      staff: values.staff,
+      resource: values.resource,
+      buffer: values.buffer,
+      notice: values.notice,
+      seo: values.seo,
+      keywords: values.keywords,
+    };
     persist([...services, entry]);
-    select(entry);
+    setSelectedId(id);
+    setCategoryFilter(0);
+    setQuery("");
+    setPage(1);
+    setModalOpen(false);
     showToast("New service created.");
   }
 
@@ -265,7 +301,7 @@ function ServicesListPage() {
         title="Services & Pricing"
         subtitle="Create, organize and manage salon services, pricing, duration and staff assignment."
         actionLabel="Add Service"
-        onAction={addService}
+        onAction={() => setModalOpen(true)}
       />
 
       <div className="sl-workspace">
@@ -631,6 +667,14 @@ function ServicesListPage() {
           )}
         </section>
       </div>
+
+      {modalOpen && (
+        <AddServiceModal
+          defaultCode={`SERV-${String(Math.max(0, ...services.map((s) => s.id)) + 1).padStart(3, "0")}`}
+          onClose={() => setModalOpen(false)}
+          onSave={saveNewService}
+        />
+      )}
 
       {toast && <div className="sl-toast" role="status">{toast}</div>}
     </div>

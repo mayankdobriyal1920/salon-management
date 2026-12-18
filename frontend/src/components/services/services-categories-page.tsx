@@ -21,6 +21,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
+import AddCategoryModal, { type NewCategoryValues } from "./add-category-modal";
 import "../../styles/services-categories.css";
 
 /* ------------------------------------------------------------------ */
@@ -98,6 +99,7 @@ function ServicesCategoriesPage() {
   const [tab, setTab] = useState<DetailTab>("Basic Details");
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -177,21 +179,25 @@ function ServicesCategoriesPage() {
     showToast("Category saved in this browser.");
   }
 
-  function addCategory() {
+  function saveNewCategory(values: NewCategoryValues) {
     const id = Math.max(0, ...categories.map((c) => c.id)) + 1;
     const entry: Category = {
       id,
-      name: "",
-      code: "",
-      description: "",
-      image: "/services/category-0.webp",
+      name: values.name,
+      code: values.code || `CAT-${String(id).padStart(3, "0")}`,
+      description: values.description,
+      image: values.image ?? "/services/category-0.webp",
       services: 0,
       status: "Active",
-      flags: [true, true, false, false, false],
+      flags: [...values.flags] as Category["flags"],
     };
     persist([...categories, entry]);
-    select(entry);
-    showToast("New category created — fill in the details.");
+    setSelectedId(id);
+    setDraft(clone(entry));
+    setTab("Basic Details");
+    setQuery("");
+    setModalOpen(false);
+    showToast("New category created.");
   }
 
   function duplicate(category: Category) {
@@ -238,7 +244,7 @@ function ServicesCategoriesPage() {
         title="Service Categories"
         subtitle="Organize your services into categories for easy management, pricing and online booking."
         actionLabel="Add Category"
-        onAction={addCategory}
+        onAction={() => setModalOpen(true)}
       />
 
       <div className="services-categories-workspace">
@@ -520,6 +526,15 @@ function ServicesCategoriesPage() {
           )}
         </section>
       </div>
+
+      {modalOpen && (
+        <AddCategoryModal
+          existing={categories.map((category) => ({ name: category.name, code: category.code }))}
+          defaultCode={`CAT-${String(Math.max(0, ...categories.map((c) => c.id)) + 1).padStart(3, "0")}`}
+          onClose={() => setModalOpen(false)}
+          onSave={saveNewCategory}
+        />
+      )}
 
       {toast && <div className="sc-toast" role="status">{toast}</div>}
     </div>
