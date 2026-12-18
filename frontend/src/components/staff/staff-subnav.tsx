@@ -36,7 +36,7 @@ const SUB_NAV_TABS: Array<{
   { label: "Shift & Roster", icon: CalendarCheck, href: "/staff/roster" },
   { label: "Roles & Permissions", icon: ShieldCheck, href: "/staff/roles" },
   { label: "Commission & Incentives", icon: HandCoins, href: "/staff/commission" },
-  { label: "Performance", icon: BarChart3, href: "/staff/performance" },
+  { label: "Performance", icon: BarChart3, href: "/staff/performancea" },
   { label: "Documents", icon: FileText, href: "/staff/documents" },
 ];
 
