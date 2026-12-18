@@ -1,0 +1,145 @@
+/* Add New Staff wizard modal — shared theme tokens and font sizing. */
+
+.ns-backdrop {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  padding: 1em; background: var(--surface-overlay);
+}
+.ns-dialog {
+  display: flex; flex-direction: column;
+  width: min(60rem, 95vw); max-height: min(92vh, 46rem);
+  overflow: hidden; border: 1px solid var(--border-soft); border-radius: 0.875rem;
+  background: var(--surface); color: var(--foreground); box-shadow: var(--shadow-overlay);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.4; text-align: left;
+}
+.ns-dialog :where(button, input, select, textarea) { font: inherit; color: inherit; }
+.ns-dialog :where(button) { cursor: pointer; }
+.ns-dialog :where(button, input, select, textarea):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Header ---------------------------------------------------------------- */
+.ns-header {
+  display: flex; align-items: flex-start; gap: 1rem; flex-shrink: 0;
+  padding: 1.25rem 1.625rem 1rem; border-bottom: 1px solid var(--border-soft);
+}
+.ns-header-icon {
+  display: grid; place-items: center; width: 3.25rem; height: 3.25rem; flex-shrink: 0;
+  border-radius: 1.25rem; background: var(--primary-soft); color: var(--primary);
+}
+.ns-header-icon svg { width: 2.25rem; height: 2.25rem; }
+.ns-heading { min-width: 0; }
+.ns-heading h1 { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
+.ns-heading p { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--muted); }
+.ns-close {
+  display: grid; place-items: center; width: 2rem; height: 2rem; margin: 0.125rem 0 0 auto; padding: 0;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted);
+}
+.ns-close:hover { background: var(--surface-muted); color: var(--foreground); }
+.ns-close svg { width: 1.375rem; height: 1.375rem; }
+
+/* Body + steps ---------------------------------------------------------- */
+.ns-body { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); min-height: 0; flex: 1; }
+.ns-steps {
+  display: flex; flex-direction: column; gap: 0.125rem; padding: 1.125rem 0.75rem;
+  border-right: 1px solid var(--border-soft); background: var(--surface-muted);
+}
+.ns-steps button {
+  display: flex; align-items: center; gap: 0.875rem; width: 100%; min-height: 2.75rem;
+  padding: 0.5rem 0.75rem; border: 0; border-radius: 0.625rem; background: transparent;
+  color: var(--muted); font-size: 0.875rem; font-weight: 600; text-align: left;
+}
+.ns-steps button svg { width: 1.375rem; height: 1.375rem; flex-shrink: 0; }
+.ns-steps button:hover { background: var(--primary-soft); color: var(--primary); }
+.ns-steps button.active,
+.ns-steps button.active:hover {
+  background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
+  color: var(--text-inverse);
+}
+.ns-form { min-width: 0; overflow-y: auto; padding: 1.125rem 1.5rem 1.5rem; }
+.ns-card { padding: 1.125em; border: 1px solid var(--border-soft); border-radius: 0.75rem; background: var(--surface); }
+.ns-card h2 { margin: 0 0 0.875em; font-size: 1.125em; font-weight: 800; }
+.ns-note { margin: -0.375em 0 0.875em; color: var(--muted); font-size: 0.8125em; }
+.ns-subtitle { display: block; margin: 0.875em 0 0.5em; font-size: 0.8125em; }
+
+/* Fields ---------------------------------------------------------------- */
+.ns-field { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; font-size: 0.8125em; font-weight: 600; }
+.ns-field em { color: var(--error); font-style: normal; }
+.ns-field input, .ns-field select {
+  width: 100%; min-width: 0; padding: 0.625em;
+  border: 1px solid var(--border-strong); border-radius: 0.5rem;
+  background: var(--surface); color: var(--foreground); font-size: 0.875rem; font-weight: 400;
+}
+.ns-field input::placeholder { color: var(--text-muted); }
+.ns-biography { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 1.25em; align-items: start; }
+.ns-photo { position: relative; display: grid; place-items: center; }
+.ns-photo img, .ns-photo-empty {
+  width: 7.5em; height: 7.5em; border-radius: 50%; object-fit: cover;
+  background: var(--surface-muted); color: var(--primary-light);
+}
+.ns-photo-empty { display: grid; place-items: center; border: 1px dashed var(--border-strong); }
+.ns-photo-empty svg { width: 3.5em; height: 3.5em; }
+.ns-photo-btn {
+  position: absolute; right: 0; bottom: 0; display: grid; place-items: center;
+  width: 2.25em; height: 2.25em; border-radius: 50%;
+  background: var(--primary-strong); color: var(--text-inverse); cursor: pointer;
+}
+.ns-photo-btn svg { width: 1.125em; height: 1.125em; }
+.ns-photo-btn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ns-bio-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875em; }
+.ns-bio-bottom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.875em; margin-top: 1em; padding-top: 1em; border-top: 1px solid var(--border-soft); }
+.ns-tel { display: grid; grid-template-columns: 5em minmax(0, 1fr); }
+.ns-tel select { border-radius: 0.5rem 0 0 0.5rem; border-right: 0; background: var(--surface-muted); }
+.ns-tel input { border-radius: 0 0.5rem 0.5rem 0; }
+.ns-status-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 1em; margin-top: 1em; }
+.ns-status-control { display: flex; align-items: center; gap: 0.625em; min-height: 2.375em; }
+.ns-status-control strong { font-size: 0.875em; font-weight: 400; }
+.ns-dialog .ns-switch {
+  width: 2.5em; height: 1.375em; flex-shrink: 0; padding: 0.125em;
+  border: 0; border-radius: 1.25em; background: var(--border-strong);
+}
+.ns-dialog .ns-switch span { display: block; width: 1.125em; height: 1.125em; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px #0002; transition: transform 0.15s; }
+.ns-dialog .ns-switch.on { background: var(--success); }
+.ns-dialog .ns-switch.on span { transform: translateX(1.125em); }
+.ns-radios { display: flex; align-items: center; flex-wrap: wrap; gap: 1em; min-height: 2.375em; }
+.ns-radio { display: inline-flex; align-items: center; gap: 0.375em; font-size: 0.875em; font-weight: 400; cursor: pointer; }
+.ns-radio input { width: 1em; height: 1em; accent-color: var(--primary); }
+.ns-wide { max-width: 22em; margin-bottom: 1em; }
+.ns-check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25em 1.25em; }
+.ns-check { display: flex; align-items: center; gap: 0.5em; padding: 0.4375em 0; font-size: 0.875em; font-weight: 500; cursor: pointer; }
+.ns-check input { width: 1rem; height: 1rem; accent-color: var(--primary-strong); }
+.ns-day-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.25em 1em; }
+.ns-four-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875em 1.25em; }
+.ns-two-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875em 1.25em; }
+.ns-summary { margin-top: 1.25em; padding: 0.75em 1em; border-radius: 0.5em; background: var(--primary-soft); color: var(--primary-strong); font-size: 0.8125em; font-weight: 700; }
+.ns-error { margin: 0.875em 0 0; color: var(--error-text); font-size: 0.875em; font-weight: 600; }
+
+/* Footer ---------------------------------------------------------------- */
+.ns-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-shrink: 0;
+  padding: 1rem 1.625rem; border-top: 1px solid var(--border-soft); background: var(--surface);
+}
+.ns-dialog .ns-footer .ns-back,
+.ns-dialog .ns-footer .ns-next {
+  min-height: 2.375rem; border-radius: 0.5rem; font-size: 0.875rem; font-weight: 600;
+}
+.ns-dialog .ns-footer .ns-back { min-width: 6.375rem; }
+.ns-dialog .ns-footer .ns-next {
+  min-width: 14.5em; border-color: transparent;
+  background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
+  color: var(--text-inverse);
+}
+.ns-dialog .ns-footer .ns-next:hover { filter: brightness(0.97); }
+.ns-next svg { width: 1.0625em; height: 1.0625em; }
+
+@media (max-width: 1050px) {
+  .ns-dialog { width: min(44rem, 96vw); max-height: 94vh; }
+  .ns-body { grid-template-columns: 1fr; }
+  .ns-steps { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border-soft); padding: 0.5rem; }
+  .ns-steps button { width: auto; white-space: nowrap; }
+}
+@media (max-width: 640px) {
+  .ns-biography { grid-template-columns: minmax(0, 1fr); }
+  .ns-bio-grid, .ns-bio-bottom, .ns-status-row, .ns-check-grid, .ns-four-grid, .ns-two-grid { grid-template-columns: minmax(0, 1fr); }
+  .ns-header, .ns-form { padding-left: 1rem; padding-right: 1rem; }
+  .ns-heading h1 { font-size: 1.375rem; }
+  .ns-heading p { font-size: 0.8125rem; }
+  .ns-footer { padding: 0.875rem 1rem; }
+}

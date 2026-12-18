@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
+import AddAddonModal, { type NewAddonValues } from "./add-addon-modal";
 import "../../styles/services-addons.css";
 
 interface Addon {
@@ -97,6 +98,7 @@ function ServicesAddonsPage() {
   const [gridView, setGridView] = useState(false);
   const [tab, setTab] = useState<AddonTab>("Basic Details");
   const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -178,12 +180,30 @@ function ServicesAddonsPage() {
     showToast("Add-on saved in this browser.");
   }
 
-  function addAddon() {
+  function saveNewAddon(values: NewAddonValues) {
     const id = Math.max(0, ...addons.map((item) => item.id)) + 1;
-    const entryValue = entry(id, "", rail ? rail - 1 : 0, 0, 15, null);
+    const entryValue: Addon = {
+      id,
+      name: values.name,
+      code: values.code || codeFor(id),
+      cat: values.category,
+      price: values.price,
+      min: values.duration,
+      active: values.active,
+      description: values.description,
+      media: values.media,
+      settings: [...values.settings] as Addon["settings"],
+      links: [...values.links],
+    };
     persist([...addons, entryValue]);
-    select(entryValue);
-    showToast("New add-on created — fill in the details.");
+    setRail(0);
+    setCategory("All Categories");
+    setQuery("");
+    setPage(1);
+    setSelectedId(id);
+    setDraft(clone(entryValue));
+    setModalOpen(false);
+    showToast("New add-on created.");
   }
 
   function duplicate(item: Addon) {
@@ -234,7 +254,7 @@ function ServicesAddonsPage() {
         title="Services & Pricing"
         subtitle="Create, organize and manage salon services, pricing, duration and staff assignment."
         actionLabel="Add Add-on"
-        onAction={addAddon}
+        onAction={() => setModalOpen(true)}
       />
 
       <div className="sa-workspace">
@@ -491,6 +511,16 @@ function ServicesAddonsPage() {
           </form>
         </section>
       </div>
+
+      {modalOpen && (
+        <AddAddonModal
+          categories={CATS}
+          services={SERVICE_NAMES}
+          defaultCode={codeFor(Math.max(0, ...addons.map((item) => item.id)) + 1)}
+          onClose={() => setModalOpen(false)}
+          onSave={saveNewAddon}
+        />
+      )}
 
       {toast && <div className="sa-toast" role="status">{toast}</div>}
     </div>

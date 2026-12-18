@@ -1,0 +1,54 @@
+/* Shared Staff & Attendance page head + inner menu — theme tokens only. */
+
+.staff-page-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.75em; margin: 0 0.4375em 0.8125em;
+}
+.staff-page-head h1 {
+  margin: 0; font-size: 1.6875em; font-weight: 800;
+  line-height: 1.25; letter-spacing: -0.05em;
+}
+.staff-page-head p { margin: 0.125em 0 0; font-size: 1em; color: var(--muted); }
+.staff-head-actions { display: flex; flex: none; gap: 0.625em; flex-wrap: wrap; }
+.staff-head-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
+  height: 2.5625em; padding: 0 1.125em;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--foreground);
+  font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.staff-head-actions button:hover { background: var(--surface-muted); }
+.staff-head-actions button.staff-primary {
+  border-color: transparent;
+  background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
+  color: var(--text-inverse);
+}
+.staff-head-actions button.staff-primary:hover { filter: brightness(0.97); }
+
+.staff-subnav {
+  display: flex; align-items: center; gap: 0.375em;
+  margin: 0 0.4375em 0.9375em; overflow-x: auto; padding-bottom: 0.125em;
+}
+.staff-subnav a {
+  display: inline-flex; align-items: center; gap: 0.75em;
+  height: 2.6875em; padding: 0 1.125em;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--foreground);
+  font-size: 0.9375em; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.staff-subnav a:hover { background: var(--surface-muted); }
+.staff-subnav a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.staff-subnav a svg { color: var(--primary); }
+.staff-subnav a.active,
+.staff-subnav a.active:hover {
+  border-color: transparent;
+  background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
+  color: var(--text-inverse);
+}
+.staff-subnav a.active svg { color: var(--text-inverse); }
+
+@media (max-width: 920px) {
+  .staff-page-head { align-items: flex-start; flex-direction: column; }
+  .staff-page-head h1 { font-size: 1.4375em; }
+  .staff-subnav a { padding: 0 0.8125em; }
+}
