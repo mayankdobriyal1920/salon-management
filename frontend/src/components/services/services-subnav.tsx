@@ -14,8 +14,8 @@ import {
 import "../../styles/services-header.css";
 
 export type ServicesSubNavTab =
+  | "Service List"
   | "Categories"
-  | "Services"
   | "Price Management"
   | "Add-ons"
   | "Service Bundles"
@@ -26,8 +26,8 @@ const SUB_NAV_TABS: Array<{
   icon: LucideIcon;
   href: string;
 }> = [
-  { label: "Categories", icon: Layers, href: "/services" },
-  { label: "Services", icon: Scissors, href: "/services/list" },
+  { label: "Service List", icon: Scissors, href: "/services" },
+  { label: "Categories", icon: Layers, href: "/services/categories" },
   { label: "Price Management", icon: Tag, href: "/services/pricing" },
   { label: "Add-ons", icon: Sparkles, href: "/services/addons" },
   { label: "Service Bundles", icon: Boxes, href: "/services/bundles" },

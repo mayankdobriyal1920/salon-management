@@ -1,5 +1,5 @@
-import ServicesCategoriesPage from "@/components/services/services-categories-page";
+import ServicesListPage from "@/components/services/services-list-page";
 
 export default function ServicesRoute() {
-  return <ServicesCategoriesPage />;
+  return <ServicesListPage />;
 }
