@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { ApiRequestError, apiFetch } from "@/lib/auth-client";
 import "../../styles/business-setup.css";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -73,16 +74,11 @@ export function BusinessSetupPage() {
       setError("Invoice number prefix is required.");
       return;
     }
-    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!baseUrl) {
-      setStatus("Setup validated. Connect your backend to save and continue.");
-      return;
-    }
     void (async () => {
       try {
-        const response = await fetch(`${baseUrl}/api/v1/onboarding/business-setup`, {
+        setStatus("Saving business setup…");
+        await apiFetch("/api/v1/onboarding/business-setup", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             workingDays: [...days],
             opening,
@@ -98,9 +94,12 @@ export function BusinessSetupPage() {
             inventoryTracking: inventory,
           }),
         });
-        if (!response.ok) throw new Error("Unable to save business setup.");
         router.push("/onboarding/success");
       } catch (cause) {
+        if (cause instanceof ApiRequestError && cause.status === 401) {
+          router.push("/login");
+          return;
+        }
         setError(cause instanceof Error ? cause.message : "Unable to save setup.");
       }
     })();

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Calendar, MapPin, Phone, Mail, Scissors } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { ApiRequestError, apiFetch } from "@/lib/auth-client";
 import "../../styles/onboarding-step1.css";
 
 const SALON_TYPES = ["Unisex Salon", "Men's Salon", "Women's Salon", "Spa"];
@@ -80,17 +81,12 @@ export function OnboardingStep1Page() {
       setMessage(errors.join(" · "));
       return;
     }
-    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!baseUrl) {
-      setStatus("Setup validated. Connect your backend to save and continue.");
-      return;
-    }
     void (async () => {
       try {
         setSubmitting(true);
-        const response = await fetch(`${baseUrl}/api/v1/onboarding/salon-setup`, {
+        setStatus("Saving salon details…");
+        await apiFetch("/api/v1/onboarding/salon-setup", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             salonName: salonName.trim(),
             salonType,
@@ -110,9 +106,12 @@ export function OnboardingStep1Page() {
             closingTime: closeTime,
           }),
         });
-        if (!response.ok) throw new Error("Unable to create your salon.");
-        router.push("/onboarding/success");
+        router.push("/onboarding/business-setup");
       } catch (cause) {
+        if (cause instanceof ApiRequestError && cause.status === 401) {
+          router.push("/login");
+          return;
+        }
         setMessage(
           cause instanceof Error ? cause.message : "Unable to save setup.",
         );

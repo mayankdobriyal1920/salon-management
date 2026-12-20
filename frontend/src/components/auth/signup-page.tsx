@@ -17,6 +17,13 @@ import {
 } from "lucide-react";
 import { AuthShell } from "./auth-shell";
 import { GoogleGlyph } from "./google-glyph";
+import { OtpModal } from "./otp-modal";
+import {
+  publicFetch,
+  saveSession,
+  type AuthResponse,
+  type VerificationResponse,
+} from "@/lib/auth-client";
 
 type FieldErrors = {
   fullName?: string;
@@ -44,6 +51,10 @@ export function SignupPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [otp, setOtp] = useState<{
+    verificationToken: string;
+    email: string;
+  } | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,34 +73,29 @@ export function SignupPage() {
     setMessage("");
     if (Object.keys(nextErrors).length > 0) return;
 
-    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!baseUrl) {
-      setMessage(
-        "Registration service is not connected yet. Configure NEXT_PUBLIC_API_BASE_URL to enable sign up.",
-      );
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const response = await fetch(`${baseUrl}/api/v1/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: fullName.trim(),
-          salonName: salonName.trim(),
-          email: email.trim(),
-          password,
-          acceptedTerms: terms,
-        }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as
-          | { message?: string }
-          | null;
-        throw new Error(body?.message || "Unable to create your account.");
+      const body = await publicFetch<VerificationResponse | AuthResponse>(
+        "/api/v1/auth/register",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            fullName: fullName.trim(),
+            salonName: salonName.trim(),
+            email: email.trim(),
+            password,
+            acceptedTerms: terms,
+          }),
+        },
+      );
+      if ("verificationToken" in body) {
+        setOtp({ verificationToken: body.verificationToken, email: body.email });
+        setMessage("");
+      } else if (body.token) {
+        // Backwards compatibility with an API that skips verification.
+        saveSession(body);
+        router.push("/onboarding");
       }
-      router.push("/onboarding");
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Unable to sign up. Try again.",
@@ -100,6 +106,7 @@ export function SignupPage() {
   }
 
   return (
+    <>
     <AuthShell
       headlineBefore="The complete business platform"
       headlineAccent="for salons"
@@ -236,5 +243,17 @@ export function SignupPage() {
         Already have an account? <Link href="/login">Log in</Link>
       </p>
     </AuthShell>
+    {otp && (
+      <OtpModal
+        email={otp.email}
+        verificationToken={otp.verificationToken}
+        onClose={() => setOtp(null)}
+        onVerified={(session) => {
+          saveSession(session);
+          router.push("/onboarding");
+        }}
+      />
+    )}
+    </>
   );
 }

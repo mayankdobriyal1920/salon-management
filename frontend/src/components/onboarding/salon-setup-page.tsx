@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { ApiRequestError, apiFetch } from "@/lib/auth-client";
 import "../../styles/salon-setup.css";
 
 function Field({
@@ -108,21 +109,19 @@ export function SalonSetupPage() {
       return;
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!baseUrl) {
-      setStatus("Setup validated. Connect your backend to save and continue.");
-      return;
-    }
     void (async () => {
       try {
-        const response = await fetch(`${baseUrl}/api/v1/onboarding/salon`, {
+        setStatus("Saving salon details…");
+        await apiFetch("/api/v1/onboarding/salon", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...form, timezone: "Asia/Kolkata" }),
         });
-        if (!response.ok) throw new Error("Unable to create your salon.");
         router.push("/onboarding/business-setup");
       } catch (cause) {
+        if (cause instanceof ApiRequestError && cause.status === 401) {
+          router.push("/login");
+          return;
+        }
         setError(cause instanceof Error ? cause.message : "Unable to save salon.");
       }
     })();

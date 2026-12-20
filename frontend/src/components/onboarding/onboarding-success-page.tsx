@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Calendar, CreditCard, Grid, Package, Scissors, Users } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { ApiRequestError, apiFetch } from "@/lib/auth-client";
 import "../../styles/onboarding-success.css";
 
 interface Feature {
@@ -24,6 +25,26 @@ export function OnboardingSuccessPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogTitle, setDialogTitle] = useState("");
   const [dialogText, setDialogText] = useState("");
+  const [salonName, setSalonName] = useState("Your salon");
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const data = await apiFetch<{ salonName: string }>(
+          "/api/v1/onboarding/status",
+        );
+        if (active && data.salonName) setSalonName(data.salonName);
+      } catch (cause) {
+        if (cause instanceof ApiRequestError && cause.status === 401) {
+          router.push("/login");
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   function showInfo(title: string, text: string) {
     setDialogTitle(title);
@@ -83,7 +104,7 @@ export function OnboardingSuccessPage() {
             decoding="async"
           />
           <h2>Salon Created Successfully! &#127881;</h2>
-          <p>Elite Unisex Salon is now live on SalonDesk.</p>
+          <p>{salonName} is now live on SalonDesk.</p>
         </header>
 
         <section className="os-success-features" aria-label="Getting started features">

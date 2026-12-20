@@ -6,6 +6,14 @@ import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { AuthShell } from "./auth-shell";
 import { GoogleGlyph } from "./google-glyph";
+import { OtpModal } from "./otp-modal";
+import {
+  ApiRequestError,
+  publicFetch,
+  saveSession,
+  type AuthResponse,
+  type VerificationResponse,
+} from "@/lib/auth-client";
 
 type FieldErrors = { email?: string; password?: string };
 
@@ -17,6 +25,10 @@ export function LoginPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [otp, setOtp] = useState<{
+    verificationToken: string;
+    email: string;
+  } | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,29 +41,36 @@ export function LoginPage() {
     setMessage("");
     if (Object.keys(nextErrors).length > 0) return;
 
-    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!baseUrl) {
-      setMessage(
-        "Sign-in service is not connected yet. Configure NEXT_PUBLIC_API_BASE_URL to enable authentication.",
-      );
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as
-          | { message?: string }
-          | null;
-        throw new Error(body?.message || "Invalid email or password.");
+      const body = await publicFetch<AuthResponse | VerificationResponse>(
+        "/api/v1/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({ email: email.trim(), password }),
+        },
+      );
+      if ("verificationToken" in body) {
+        setOtp({
+          verificationToken: body.verificationToken,
+          email: body.email,
+        });
+        return;
       }
+      if (!body.token) throw new Error("Unable to sign in.");
+      saveSession(body);
       router.push("/");
     } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 403) {
+        const payload = error.body as Partial<VerificationResponse> | null;
+        if (payload?.verificationToken) {
+          setOtp({
+            verificationToken: payload.verificationToken,
+            email: payload.email || email.trim(),
+          });
+          return;
+        }
+      }
       setMessage(
         error instanceof Error ? error.message : "Unable to sign in. Try again.",
       );
@@ -61,6 +80,7 @@ export function LoginPage() {
   }
 
   return (
+    <>
     <AuthShell
       headlineBefore="Run your salon smarter with"
       headlineAccent="SalonDesk"
@@ -160,5 +180,17 @@ export function LoginPage() {
         New to SalonDesk? <Link href="/signup">Create an account</Link>
       </p>
     </AuthShell>
+    {otp && (
+      <OtpModal
+        email={otp.email}
+        verificationToken={otp.verificationToken}
+        onClose={() => setOtp(null)}
+        onVerified={(session) => {
+          saveSession(session);
+          router.push("/");
+        }}
+      />
+    )}
+    </>
   );
 }

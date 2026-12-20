@@ -1,0 +1,319 @@
+const bcrypt = require('bcryptjs');
+const config = require('../config');
+const { pool, query } = require('../db/pool');
+const ApiError = require('../utils/ApiError');
+const { signToken } = require('../utils/token');
+const { validateRegister, validateLogin } = require('../utils/validation');
+const { generateOtp, hashOtp, verifyOtp, isValidOtp } = require('../utils/otp');
+const {
+  signVerificationToken,
+  verifyVerificationToken,
+} = require('../utils/verificationToken');
+const { sendOtpEmail } = require('../utils/mailer');
+
+const SALT_ROUNDS = 12;
+// Compare against a real hash even when the email is unknown, to avoid a
+// timing oracle that reveals which accounts exist.
+const DUMMY_HASH = bcrypt.hashSync('salondesk-dummy-password', SALT_ROUNDS);
+
+function publicUser(user) {
+  return {
+    id: String(user.id),
+    salonId: String(user.salon_id),
+    salonName: user.salon_name,
+    fullName: user.full_name,
+    email: user.email,
+    role: user.role,
+    emailVerified: Boolean(user.email_verified_at),
+  };
+}
+
+function tokenResponse(user) {
+  return {
+    token: signToken(user),
+    tokenType: 'Bearer',
+    expiresIn: config.jwt.expiresIn,
+    user: publicUser(user),
+  };
+}
+
+function verificationResponse(user) {
+  return {
+    verificationToken: signVerificationToken(user),
+    email: user.email,
+    expiresIn: config.otp.expiresInMinutes,
+    message: `Verification code sent to ${user.email}.`,
+  };
+}
+
+// Generate, store (hashed) and email a fresh code. `executor` is a pg client
+// during registration and the shared pool for login/resend.
+async function issueOtp(userId, email, salonName, executor = query) {
+  const otp = generateOtp();
+  const otpHash = await hashOtp(otp);
+  const expiresAt = new Date(
+    Date.now() + config.otp.expiresInMinutes * 60_000
+  );
+
+  await executor('DELETE FROM email_otps WHERE user_id = $1', [userId]);
+  await executor(
+    `INSERT INTO email_otps (user_id, email, otp_hash, expires_at)
+     VALUES ($1, $2, $3, $4)`,
+    [userId, email, otpHash, expiresAt]
+  );
+  try {
+    await sendOtpEmail({
+      to: email,
+      otp,
+      salonName,
+      expiresInMinutes: config.otp.expiresInMinutes,
+    });
+  } catch (err) {
+    throw new ApiError(502, 'Unable to send the verification email.', {
+      code: 'MAIL_DELIVERY_FAILED',
+    });
+  }
+}
+
+async function assertResendAllowed(userId) {
+  const { rows } = await query(
+    'SELECT created_at FROM email_otps WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
+    [userId]
+  );
+  const last = rows[0];
+  if (
+    last &&
+    Date.now() - new Date(last.created_at).getTime() <
+      config.otp.resendCooldownSeconds * 1000
+  ) {
+    throw new ApiError(429, 'Please wait before requesting another code.', {
+      code: 'OTP_TOO_SOON',
+    });
+  }
+}
+
+async function findUserById(userId) {
+  const { rows } = await query(
+    `SELECT u.*, s.name AS salon_name
+       FROM users u JOIN salons s ON s.id = u.salon_id
+      WHERE u.id = $1`,
+    [userId]
+  );
+  return rows[0];
+}
+
+// GET /auth — legacy status probe kept for existing integrations.
+async function status(_req, res) {
+  res.json({
+    message: 'SalonDesk auth API',
+    endpoints: [
+      'POST /register',
+      'POST /verify-otp',
+      'POST /resend-otp',
+      'POST /login',
+      'GET /me',
+    ],
+  });
+}
+
+// POST /api/v1/auth/register
+// Creates the salon + owner atomically, emails an OTP, and returns a short-lived
+// verification token. An access JWT is issued only after verify-otp succeeds.
+async function register(req, res) {
+  const input = validateRegister(req.body);
+  const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+
+  const client = await pool.connect();
+  let user;
+  try {
+    await client.query('BEGIN');
+    const salonResult = await client.query(
+      'INSERT INTO salons (name) VALUES ($1) RETURNING id',
+      [input.salonName]
+    );
+    const salonId = salonResult.rows[0].id;
+    const userResult = await client.query(
+      `INSERT INTO users
+         (salon_id, full_name, email, password_hash, role, accepted_terms_at)
+       VALUES ($1, $2, $3, $4, 'owner', now())
+       RETURNING id, salon_id, full_name, email, role, email_verified_at`,
+      [salonId, input.fullName, input.email, passwordHash]
+    );
+    user = { ...userResult.rows[0], salon_name: input.salonName };
+    await issueOtp(user.id, user.email, input.salonName, (sql, params) =>
+      client.query(sql, params)
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.code === '23505') {
+      // Unique violation on lower(email): roll back also removes the salon.
+      throw new ApiError(409, 'An account with this email already exists.', {
+        code: 'EMAIL_IN_USE',
+        fieldErrors: { email: 'This email is already registered.' },
+      });
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  res.status(202).json(verificationResponse(user));
+}
+
+// POST /api/v1/auth/verify-otp
+async function verifyOtpCode(req, res) {
+  const { verificationToken, otp } = req.body || {};
+  if (!isValidOtp(otp)) {
+    throw new ApiError(400, 'Enter the 6-digit verification code.', {
+      code: 'INVALID_OTP_FORMAT',
+      fieldErrors: { otp: 'Enter the 6-digit verification code.' },
+    });
+  }
+  let payload;
+  try {
+    payload = verificationToken ? verifyVerificationToken(verificationToken) : null;
+  } catch (_err) {
+    payload = null;
+  }
+  if (!payload) {
+    throw new ApiError(400, 'Your verification session expired. Please sign up again.', {
+      code: 'INVALID_VERIFICATION_TOKEN',
+    });
+  }
+
+  const userId = Number(payload.sub);
+  const user = Number.isInteger(userId) ? await findUserById(userId) : null;
+  if (!user) {
+    throw new ApiError(404, 'Account not found.', { code: 'ACCOUNT_NOT_FOUND' });
+  }
+  // Idempotent: a verified user can exchange the token for an access JWT.
+  if (user.email_verified_at) {
+    return res.json(tokenResponse(user));
+  }
+
+  const { rows } = await query(
+    `SELECT * FROM email_otps
+      WHERE user_id = $1 AND consumed_at IS NULL
+      ORDER BY created_at DESC LIMIT 1`,
+    [userId]
+  );
+  const record = rows[0];
+  if (!record || new Date(record.expires_at).getTime() < Date.now()) {
+    throw new ApiError(400, 'This code has expired. Request a new one.', {
+      code: 'OTP_EXPIRED',
+      fieldErrors: { otp: 'This code has expired. Request a new one.' },
+    });
+  }
+  if (record.attempts >= config.otp.maxAttempts) {
+    throw new ApiError(429, 'Too many attempts. Request a new code.', {
+      code: 'OTP_ATTEMPTS_EXCEEDED',
+    });
+  }
+  if (!(await verifyOtp(otp, record.otp_hash))) {
+    await query('UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1', [
+      record.id,
+    ]);
+    throw new ApiError(400, 'Incorrect verification code.', {
+      code: 'OTP_MISMATCH',
+      fieldErrors: { otp: 'Incorrect verification code.' },
+    });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'UPDATE users SET email_verified_at = now() WHERE id = $1 AND email_verified_at IS NULL',
+      [userId]
+    );
+    await client.query('DELETE FROM email_otps WHERE user_id = $1', [userId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  user.email_verified_at = new Date();
+  res.json(tokenResponse(user));
+}
+
+// POST /api/v1/auth/resend-otp
+async function resendCode(req, res) {
+  let payload;
+  try {
+    payload = verifyVerificationToken(req.body?.verificationToken);
+  } catch (_err) {
+    throw new ApiError(400, 'Your verification session expired. Please sign up again.', {
+      code: 'INVALID_VERIFICATION_TOKEN',
+    });
+  }
+  const userId = Number(payload.sub);
+  const user = Number.isInteger(userId) ? await findUserById(userId) : null;
+  if (!user) {
+    throw new ApiError(404, 'Account not found.', { code: 'ACCOUNT_NOT_FOUND' });
+  }
+  if (user.email_verified_at) {
+    throw new ApiError(400, 'This email is already verified.', {
+      code: 'ALREADY_VERIFIED',
+    });
+  }
+
+  await assertResendAllowed(userId);
+  await issueOtp(userId, user.email, user.salon_name);
+  res.json({
+    message: `A new code was sent to ${user.email}.`,
+    expiresIn: config.otp.expiresInMinutes,
+  });
+}
+
+// POST /api/v1/auth/login
+async function login(req, res) {
+  const { email, password } = validateLogin(req.body);
+  const { rows } = await query(
+    `SELECT u.id, u.salon_id, u.full_name, u.email, u.password_hash, u.role,
+            u.email_verified_at, s.name AS salon_name
+       FROM users u
+       JOIN salons s ON s.id = u.salon_id
+      WHERE lower(u.email) = $1`,
+    [email]
+  );
+  const user = rows[0];
+  const passwordMatches = await bcrypt.compare(
+    password,
+    user ? user.password_hash : DUMMY_HASH
+  );
+  if (!user || !passwordMatches) {
+    throw new ApiError(401, 'Invalid email or password.', {
+      code: 'INVALID_CREDENTIALS',
+    });
+  }
+  if (!user.email_verified_at) {
+    await assertResendAllowed(user.id);
+    await issueOtp(user.id, user.email, user.salon_name);
+    return res.status(403).json({
+      code: 'EMAIL_NOT_VERIFIED',
+      message: 'Please verify your email to continue.',
+      ...verificationResponse(user),
+    });
+  }
+
+  await query('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]);
+  res.json(tokenResponse(user));
+}
+
+// GET /api/v1/auth/me — requires Bearer JWT.
+async function me(req, res) {
+  res.json({ user: publicUser(req.user) });
+}
+
+module.exports = {
+  status,
+  register,
+  verifyOtp: verifyOtpCode,
+  resendOtp: resendCode,
+  login,
+  me,
+};

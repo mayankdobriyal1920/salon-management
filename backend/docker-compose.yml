@@ -1,0 +1,59 @@
+name: salon-backend
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SALON_DB_USER:-salon}
+      POSTGRES_PASSWORD: ${SALON_DB_PASSWORD:-salon_dev_password}
+      POSTGRES_DB: ${SALON_DB_NAME:-salon_management}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SALON_DB_USER:-salon} -d ${SALON_DB_NAME:-salon_management}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    # Uncomment to reach PostgreSQL from the host at localhost:5433
+    # ports:
+    #   - "127.0.0.1:5433:5432"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_URL: postgresql://${SALON_DB_USER:-salon}:${SALON_DB_PASSWORD:-salon_dev_password}@postgres:5432/${SALON_DB_NAME:-salon_management}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in backend/.env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      MAIL_HOST: ${MAIL_HOST:-mail.caworld.org}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:?Set MAIL_USER in backend/.env}
+      MAIL_PASS: ${MAIL_PASS:?Set MAIL_PASS in backend/.env}
+      MAIL_FROM: "${MAIL_FROM:-SalonDesk <info@caworld.org>}"
+      MAIL_DEBUG: ${MAIL_DEBUG:-false}
+      OTP_EXPIRES_MINUTES: ${OTP_EXPIRES_MINUTES:-10}
+      OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
+      OTP_RESEND_COOLDOWN_SECONDS: ${OTP_RESEND_COOLDOWN_SECONDS:-60}
+    # Apply any pending SQL migrations, then start the API.
+    command: ["sh", "-c", "npm run migrate && node index.js"]
+    ports:
+      - "${BACKEND_PORT:-4006}:4000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  postgres_data:
