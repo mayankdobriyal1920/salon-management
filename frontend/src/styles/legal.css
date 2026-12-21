@@ -1,0 +1,78 @@
+/* Public legal pages — same lavender/purple language as the onboarding screens. */
+.lg-layout {
+  min-height: 100vh;
+  padding: 40px 20px 72px;
+  color: #130b25;
+  background: radial-gradient(ellipse at 10% 30%, #f7f2ff, #eee7fa);
+}
+.lg-header,
+.lg-card {
+  max-width: 880px;
+  margin: 0 auto;
+}
+.lg-header p {
+  margin-top: 6px;
+  color: #5c5470;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lg-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+.lg-brand-purple { color: #7621b7; }
+.lg-card {
+  margin-top: 28px;
+  padding: clamp(24px, 4vw, 48px);
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(19, 11, 37, 0.08);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.lg-card h1 {
+  font-size: clamp(26px, 3.4vw, 36px);
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1.2;
+}
+.lg-meta {
+  margin-top: 8px;
+  color: #5c5470;
+  font-size: 13px;
+}
+.lg-intro {
+  margin-top: 18px;
+  font-size: 16px;
+  color: #3b3350;
+}
+.lg-section { margin-top: 30px; }
+.lg-section h2 {
+  color: #7621b7;
+  font-size: 19px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.lg-section p { margin-top: 10px; }
+.lg-section ul {
+  margin: 10px 0 0 20px;
+  list-style: disc;
+}
+.lg-section li { margin-top: 6px; }
+.lg-section a { color: #7331b6; text-decoration: underline; }
+.lg-footer {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid #eee7fa;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #5c5470;
+  font-size: 13px;
+}
+.lg-footer a { color: #7331b6; font-weight: 600; }
