@@ -44,6 +44,9 @@ services:
       OTP_EXPIRES_MINUTES: ${OTP_EXPIRES_MINUTES:-10}
       OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
       OTP_RESEND_COOLDOWN_SECONDS: ${OTP_RESEND_COOLDOWN_SECONDS:-60}
+      PADDLE_API_KEY: ${PADDLE_API_KEY:-}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET:-}
+      PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:-production}
     # Apply any pending SQL migrations, then start the API.
     command: ["sh", "-c", "npm run migrate && node index.js"]
     ports:
