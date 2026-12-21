@@ -15,7 +15,7 @@ export type ServicesSubNavTab =
   | "All Services"
   | "Add-ons"
   | "Service Bundles"
-  | "Import/Export";
+  | "Export";
 
 const SUB_NAV_TABS: Array<{
   label: ServicesSubNavTab;
@@ -25,7 +25,7 @@ const SUB_NAV_TABS: Array<{
   { label: "All Services", icon: Scissors, href: "/services" },
   { label: "Add-ons", icon: Sparkles, href: "/services/addon" },
   { label: "Service Bundles", icon: Boxes, href: "/services/bundles" },
-  { label: "Import/Export", icon: Download, href: "/services/import-export" },
+  { label: "Export", icon: Download, href: "/services/export" },
 ];
 
 /**
