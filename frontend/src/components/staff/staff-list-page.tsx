@@ -1,5 +1,5 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- staff avatars are static assets / data URLs */
+/* eslint-disable @next/next/no-img-element -- staff avatars come from R2 / fallback initials */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -17,27 +17,22 @@ import {
 } from "lucide-react";
 import { StaffPageHeader } from "./staff-subnav";
 import AddStaffModal, { type NewStaffValues } from "./add-staff-modal";
-import {
-  avatarUrl,
-  buildStaff,
-  codeFor,
-  SHIFTS,
-  STAFF_ROLES,
-  STATUS_LABELS,
-  STORAGE_KEY,
-  type StaffMember,
-} from "./staff-overview-page";
+import { apiFetch } from "@/lib/auth-client";
+import { nextEmployeeCode, type ApiStaff } from "@/lib/staff";
+import { SHIFTS, STAFF_ROLES } from "./staff-overview-page";
 import "../../styles/staff-list.css";
 
 const ROWS_OPTIONS = [8, 12, 24];
 
 function StaffListPage() {
-  const [staff, setStaff] = useState<StaffMember[]>(buildStaff);
+  const [staff, setStaff] = useState<ApiStaff[]>([]);
+  const [serviceOptions, setServiceOptions] = useState<Array<{ id: string; name: string }>>([]);
+  const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("All Status");
   const [role, setRole] = useState("All Roles");
   const [shift, setShift] = useState("All Shifts");
   const [query, setQuery] = useState("");
-  const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [sortField, setSortField] = useState<"name" | "shift" | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
   const [page, setPage] = useState(1);
@@ -48,12 +43,22 @@ function StaffListPage() {
 
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => {
+    void (async () => {
       try {
-        const stored = window.localStorage.getItem(STORAGE_KEY);
-        const parsed = stored ? (JSON.parse(stored) as { staff: StaffMember[] }) : null;
-        if (active && parsed && Array.isArray(parsed.staff) && parsed.staff.length) setStaff(parsed.staff);
-      } catch { /* fall back to sample data */ }
+        const data = await apiFetch<{ staff: ApiStaff[] }>("/api/v1/staff");
+        if (active) setStaff(data.staff);
+      } catch (err) {
+        if (active) showToast(err instanceof Error ? err.message : "Could not load staff.");
+      } finally {
+        if (active) setLoading(false);
+      }
+      // Services power the Add Staff modal checkboxes; failure is non-fatal.
+      try {
+        const data = await apiFetch<{ services?: Array<{ id: string; name: string }> }>(
+          "/api/v1/onboarding/status",
+        );
+        if (active && Array.isArray(data.services)) setServiceOptions(data.services);
+      } catch { /* no services offered yet */ }
     });
     return () => { active = false; };
   }, []);
@@ -66,23 +71,18 @@ function StaffListPage() {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }
 
-  function persist(next: StaffMember[]) {
-    setStaff(next);
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ staff: next, selected: 1 })); } catch { /* storage unavailable */ }
-  }
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = staff.filter((member) =>
-      (status === "All Status" || STATUS_LABELS[member.status] === status) &&
+      (status === "All Status" || (status === "Active") === member.isActive) &&
       (role === "All Roles" || member.role === role) &&
-      (shift === "All Shifts" || SHIFTS[member.shift] === shift) &&
-      (!q || `${member.name} ${codeFor(member.id)} ${member.phone} ${member.role}`.toLowerCase().includes(q))
+      (shift === "All Shifts" || member.shift === shift) &&
+      (!q || `${member.name} ${member.employeeCode} ${member.phone} ${member.role}`.toLowerCase().includes(q))
     );
     if (!sortField) return list;
     return [...list].sort((a, b) => {
-      const av = sortField === "name" ? a.name.toLowerCase() : a.shift;
-      const bv = sortField === "name" ? b.name.toLowerCase() : b.shift;
+      const av = sortField === "name" ? a.name.toLowerCase() : (a.shift ?? "").toLowerCase();
+      const bv = sortField === "name" ? b.name.toLowerCase() : (b.shift ?? "").toLowerCase();
       if (av < bv) return sortAsc ? -1 : 1;
       if (av > bv) return sortAsc ? 1 : -1;
       return 0;
@@ -100,41 +100,54 @@ function StaffListPage() {
     else { setSortField(field); setSortAsc(true); }
   }
 
-  function addNewStaff(values: NewStaffValues) {
-    const id = Math.max(0, ...staff.map((member) => member.id)) + 1;
-    const entry: StaffMember = {
-      id,
-      name: values.name,
-      role: values.role,
-      phone: `${values.countryCode} ${values.mobile}`.trim(),
-      email: values.email,
-      joined: values.joiningDate,
-      commission: values.commission,
-      shift: Math.max(0, SHIFTS.indexOf(values.shift)),
-      status: 0,
-      active: values.active,
-      pic: -1,
-      avatar: values.photo,
-      plan: "DDDDDDO",
-      revenue: 0,
-      services: values.services.length,
-      rating: 4.5,
-    };
-    persist([...staff, entry]);
+  /** Creates the staff member via POST /api/v1/staff (multipart: fields + photo). */
+  async function addNewStaff(values: NewStaffValues) {
+    const form = new FormData();
+    form.set("name", values.name);
+    form.set("employeeCode", values.employeeId);
+    form.set("countryCode", values.countryCode);
+    form.set("mobile", values.mobile);
+    form.set("email", values.email);
+    form.set("gender", values.gender);
+    form.set("dob", values.dob);
+    form.set("joiningDate", values.joiningDate);
+    form.set("active", String(values.active));
+    form.set("staffType", values.staffType);
+    form.set("role", values.role);
+    form.set("permissions", JSON.stringify(values.permissions));
+    form.set("serviceIds", JSON.stringify(values.serviceIds));
+    form.set("shift", values.shift);
+    form.set("workingDays", JSON.stringify(values.workingDays));
+    form.set("commission", String(values.commission));
+    form.set("productCommission", String(values.productCommission));
+    form.set("target", String(values.target));
+    form.set("bonus", String(values.bonus));
+    if (values.photoFile) form.set("photo", values.photoFile);
+
+    const data = await apiFetch<{ staff: ApiStaff }>("/api/v1/staff", {
+      method: "POST",
+      body: form,
+    });
+    setStaff((prev) => [...prev, data.staff]);
     setModalOpen(false);
     showToast(`${values.name} added to Staff List.`);
   }
 
-  function remove(member: StaffMember) {
+  async function remove(member: ApiStaff) {
     if (!window.confirm(`Delete ${member.name} from the staff list?`)) return;
-    persist(staff.filter((item) => item.id !== member.id));
-    setChecked((prev) => { const next = new Set(prev); next.delete(member.id); return next; });
-    showToast(`${member.name} removed.`);
+    try {
+      await apiFetch(`/api/v1/staff/${member.id}`, { method: "DELETE" });
+      setStaff((prev) => prev.filter((item) => item.id !== member.id));
+      setChecked((prev) => { const next = new Set(prev); next.delete(member.id); return next; });
+      showToast(`${member.name} removed.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not delete staff member.");
+    }
   }
 
   function exportList() {
     const csv = ["Name,Employee ID,Role,Shift,Status,Commission", ...filtered.map((member) =>
-      [member.name, codeFor(member.id), member.role, SHIFTS[member.shift], STATUS_LABELS[member.status], `${member.commission}%`].join(",")
+      [member.name, member.employeeCode, member.role, member.shift ?? "", member.isActive ? "Active" : "Inactive", `${member.commission}%`].join(",")
     )].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const link = document.createElement("a");
@@ -164,7 +177,8 @@ function StaffListPage() {
           <div className="sl-toolbar">
             <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} aria-label="Filter by status">
               <option>All Status</option>
-              {STATUS_LABELS.map((label) => <option key={label}>{label}</option>)}
+              <option>Active</option>
+              <option>Inactive</option>
             </select>
             <select value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }} aria-label="Filter by role">
               <option>All Roles</option>
@@ -216,20 +230,20 @@ function StaffListPage() {
                   </td>
                   <td>
                     <span className="sl-person">
-                      {avatarUrl(member) ? <img src={avatarUrl(member)!} alt="" /> : <span className="sl-avatar-fallback">{member.name[0]}</span>}
+                      {member.photoUrl ? <img src={member.photoUrl} alt="" /> : <span className="sl-avatar-fallback">{member.name[0]}</span>}
                       <span><strong>{member.name}</strong><small>{member.phone || "—"}</small></span>
                     </span>
                   </td>
-                  <td className="sl-id">{codeFor(member.id)}</td>
+                  <td className="sl-id">{member.employeeCode}</td>
                   <td><span className="sl-role">{member.role}</span></td>
-                  <td>{SHIFTS[member.shift]}</td>
-                  <td className="sl-joined"><CalendarDays aria-hidden="true" /> {member.joined ? new Date(`${member.joined}T12:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
-                  <td><span className={`sl-status s${member.status}`}>{member.status === 0 || member.status === 3 ? <i /> : null}{STATUS_LABELS[member.status]}{member.status === 1 ? " (15m)" : ""}</span></td>
+                  <td>{member.shift || "—"}</td>
+                  <td className="sl-joined"><CalendarDays aria-hidden="true" /> {member.joiningDate ? new Date(`${member.joiningDate}T12:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
+                  <td><span className={`sl-status ${member.isActive ? "s0" : "s3"}`}><i />{member.isActive ? "Active" : "Inactive"}</span></td>
                   <td className="sl-commission">{member.commission}%</td>
                   <td>
                     <div className="sl-actions">
                       <button type="button" aria-label={`Edit ${member.name}`} onClick={() => showToast(`Editing ${member.name}`)}><Pencil aria-hidden="true" /></button>
-                      <button type="button" aria-label={`View ${member.name}`} onClick={() => showToast(`${member.name} · ${member.role} · ${codeFor(member.id)}`)}><Eye aria-hidden="true" /></button>
+                      <button type="button" aria-label={`View ${member.name}`} onClick={() => showToast(`${member.name} · ${member.role} · ${member.employeeCode}`)}><Eye aria-hidden="true" /></button>
                       <button type="button" className="danger" aria-label={`Delete ${member.name}`} onClick={() => remove(member)}><Trash2 aria-hidden="true" /></button>
                     </div>
                   </td>
@@ -237,7 +251,9 @@ function StaffListPage() {
               ))}
             </tbody>
           </table>
-          {paged.length === 0 && <div className="sl-empty">No staff found.</div>}
+          {paged.length === 0 && (
+            <div className="sl-empty">{loading ? "Loading staff…" : "No staff found."}</div>
+          )}
         </div>
 
         <footer className="sl-footer">
@@ -259,9 +275,9 @@ function StaffListPage() {
 
       {modalOpen && (
         <AddStaffModal
-          defaultEmployeeId={codeFor(Math.max(0, ...staff.map((member) => member.id)) + 1)}
+          defaultEmployeeId={nextEmployeeCode(staff)}
           roles={STAFF_ROLES}
-          services={["Haircut", "Hair Colour", "Beard Trim", "Facial", "Hair Spa", "Manicure", "Pedicure", "De-Tan Facial"]}
+          services={serviceOptions}
           shifts={SHIFTS}
           onClose={() => setModalOpen(false)}
           onSave={addNewStaff}

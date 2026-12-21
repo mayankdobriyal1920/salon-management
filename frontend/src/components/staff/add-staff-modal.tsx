@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Camera,
   Check,
-  FileText,
   Gift,
   Scissors,
   ShieldCheck,
@@ -15,7 +14,20 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { ApiRequestError } from "@/lib/auth-client";
 import "../../styles/add-staff-modal.css";
+
+/** Human-readable message from an API failure (field errors first). */
+function errorText(err: unknown): string {
+  if (err instanceof ApiRequestError && err.body && typeof err.body === "object") {
+    const fieldErrors = (err.body as { fieldErrors?: Record<string, string> }).fieldErrors;
+    const first = fieldErrors && Object.values(fieldErrors)[0];
+    if (first) return first;
+  }
+  return err instanceof Error && err.message
+    ? err.message
+    : "Could not save the staff member. Please try again.";
+}
 
 export interface NewStaffValues {
   name: string;
@@ -30,27 +42,26 @@ export interface NewStaffValues {
   staffType: string;
   role: string;
   permissions: string[];
-  services: string[];
+  serviceIds: string[];
   shift: string;
   workingDays: string[];
   commission: number;
   productCommission: number;
   target: number;
   bonus: number;
-  branch: string;
-  supervisor: string;
-  probation: string;
-  employmentEnd: string;
-  photo?: string;
+  /** Selected photo file — uploaded to the API (stored in Cloudflare R2). */
+  photoFile?: File;
 }
 
 export interface AddStaffModalProps {
   defaultEmployeeId?: string;
   roles: string[];
-  services: string[];
+  /** Salon services with ids, fetched from the API. */
+  services: Array<{ id: string; name: string }>;
   shifts: string[];
   onClose: () => void;
-  onSave: (values: NewStaffValues) => void;
+  /** Persists the new staff member; throws on API failure. */
+  onSave: (values: NewStaffValues) => Promise<void> | void;
 }
 
 const STEPS: Array<{ label: string; icon: LucideIcon }> = [
@@ -59,7 +70,6 @@ const STEPS: Array<{ label: string; icon: LucideIcon }> = [
   { label: "Services", icon: Scissors },
   { label: "Shift & Schedule", icon: UserRoundPlus },
   { label: "Commission & Incentives", icon: Gift },
-  { label: "Employment Details", icon: FileText },
 ];
 
 const COUNTRIES = ["+91", "+65", "+971", "+44", "+1"];
@@ -93,19 +103,17 @@ export function AddStaffModal({
   const [staffType, setStaffType] = useState("Full-time");
   const [role, setRole] = useState(roles[0] ?? "Stylist");
   const [permissions, setPermissions] = useState<string[]>(["View own calendar"]);
-  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [shift, setShift] = useState(shifts[0] ?? "9 AM – 6 PM");
   const [workingDays, setWorkingDays] = useState<string[]>(DAYS.slice(0, 6));
   const [commission, setCommission] = useState("0");
   const [productCommission, setProductCommission] = useState("0");
   const [target, setTarget] = useState("");
   const [bonus, setBonus] = useState("");
-  const [branch, setBranch] = useState("Main Branch, Pune");
-  const [supervisor, setSupervisor] = useState("Amit Sharma");
-  const [probation, setProbation] = useState("None");
-  const [employmentEnd, setEmploymentEnd] = useState("");
-  const [photo, setPhoto] = useState<string | undefined>();
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const dialogRef = useRef<HTMLFormElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -155,8 +163,10 @@ export function AddStaffModal({
   function onPhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    setPhotoFile(file);
+    // Data URL is only a local preview; the file itself is what gets uploaded.
     const reader = new FileReader();
-    reader.onload = () => setPhoto(String(reader.result));
+    reader.onload = () => setPhotoPreview(String(reader.result));
     reader.readAsDataURL(file);
   }
 
@@ -175,35 +185,40 @@ export function AddStaffModal({
     else setStep((current) => current - 1);
   }
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step < STEPS.length - 1) { next(); return; }
-    onSave({
-      name: name.trim(),
-      employeeId: employeeId.trim(),
-      countryCode,
-      mobile: mobile.trim(),
-      email: email.trim(),
-      gender,
-      dob,
-      joiningDate,
-      active,
-      staffType,
-      role,
-      permissions,
-      services: selectedServices,
-      shift,
-      workingDays,
-      commission: Number(commission) || 0,
-      productCommission: Number(productCommission) || 0,
-      target: Number(target) || 0,
-      bonus: Number(bonus) || 0,
-      branch,
-      supervisor,
-      probation,
-      employmentEnd,
-      photo,
-    });
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave({
+        name: name.trim(),
+        employeeId: employeeId.trim(),
+        countryCode,
+        mobile: mobile.trim(),
+        email: email.trim(),
+        gender,
+        dob,
+        joiningDate,
+        active,
+        staffType,
+        role,
+        permissions,
+        serviceIds: selectedServiceIds,
+        shift,
+        workingDays,
+        commission: Number(commission) || 0,
+        productCommission: Number(productCommission) || 0,
+        target: Number(target) || 0,
+        bonus: Number(bonus) || 0,
+        photoFile: photoFile ?? undefined,
+      });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
   }
 
   const summaryStep = step === STEPS.length - 1;
@@ -242,7 +257,7 @@ export function AddStaffModal({
                   <h2>Basic Details</h2>
                   <div className="ns-biography">
                     <div className="ns-photo">
-                      {photo ? <img src={photo} alt="Profile preview" /> : <span className="ns-photo-empty"><Users aria-hidden="true" /></span>}
+                      {photoPreview ? <img src={photoPreview} alt="Profile preview" /> : <span className="ns-photo-empty"><Users aria-hidden="true" /></span>}
                       <label className="ns-photo-btn" title="Choose profile photo">
                         <Camera aria-hidden="true" />
                         <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhotoChange} aria-label="Choose profile photo" />
@@ -328,9 +343,9 @@ export function AddStaffModal({
                 <p className="ns-note">Select the services this staff member can provide.</p>
                 <div className="ns-check-grid">
                   {services.map((service) => (
-                    <label className="ns-check" key={service}>
-                      <input type="checkbox" checked={selectedServices.includes(service)} onChange={() => toggle(selectedServices, service, setSelectedServices)} />
-                      {service}
+                    <label className="ns-check" key={service.id}>
+                      <input type="checkbox" checked={selectedServiceIds.includes(service.id)} onChange={() => toggle(selectedServiceIds, service.id, setSelectedServiceIds)} />
+                      {service.name}
                     </label>
                   ))}
                 </div>
@@ -364,24 +379,9 @@ export function AddStaffModal({
                   {field("Monthly sales target (₹)", <input type="number" min="0" step="0.01" value={target} onChange={(event) => setTarget(event.target.value)} />)}
                   {field("Target bonus (₹)", <input type="number" min="0" step="0.01" value={bonus} onChange={(event) => setBonus(event.target.value)} />)}
                 </div>
-              </div>
-            )}
-
-            {step === 5 && (
-              <div className="ns-card">
-                <h2>Employment Details</h2>
-                <div className="ns-two-grid">
-                  {field("Branch", <input value={branch} onChange={(event) => setBranch(event.target.value)} />)}
-                  {field("Reports to", <input value={supervisor} onChange={(event) => setSupervisor(event.target.value)} />)}
-                  {field("Probation period", <select value={probation} onChange={(event) => setProbation(event.target.value)}>
-                    <option>None</option><option>1 month</option><option>3 months</option><option>6 months</option>
-                  </select>)}
-                  {field("Employment end date", <input type="date" value={employmentEnd} onChange={(event) => setEmploymentEnd(event.target.value)} />)}
-                </div>
                 <div className="ns-summary">
-                  {[name, employeeId, role, staffType, `${selectedServices.length} services`].filter(Boolean).join(" · ")}
+                  {[name, employeeId, role, staffType, `${selectedServiceIds.length} services`].filter(Boolean).join(" · ")}
                 </div>
-                <p className="ns-note">This demo saves entries in this browser. Use sample information only.</p>
               </div>
             )}
 
@@ -390,9 +390,13 @@ export function AddStaffModal({
         </div>
 
         <footer className="ns-footer">
-          <button type="button" className="ns-back" onClick={back}>{step === 0 ? "Cancel" : "Back"}</button>
-          <button type="submit" className="ns-next">
-            {summaryStep ? <>Save Staff <Check aria-hidden="true" /></> : <>Next: {STEPS[step + 1].label} <ArrowRight aria-hidden="true" /></>}
+          <button type="button" className="ns-back" onClick={back} disabled={saving}>{step === 0 ? "Cancel" : "Back"}</button>
+          <button type="submit" className="ns-next" disabled={saving}>
+            {saving
+              ? "Saving…"
+              : summaryStep
+                ? <>Save Staff <Check aria-hidden="true" /></>
+                : <>Next: {STEPS[step + 1].label} <ArrowRight aria-hidden="true" /></>}
           </button>
         </footer>
       </form>

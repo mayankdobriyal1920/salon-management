@@ -5,6 +5,7 @@ const authRoute = require('./auth');
 const onboardingRoute = require('./onboarding');
 const subscriptionRoute = require('./subscriptions');
 const webhookRoute = require('./webhooks');
+const staffRoute = require('./staff');
 
 const router = Router();
 
@@ -15,6 +16,7 @@ router.use('/webhooks', webhookRoute);
 router.use('/api/v1/auth', authRoute);
 router.use('/api/v1/onboarding', onboardingRoute);
 router.use('/api/v1/subscriptions', subscriptionRoute);
+router.use('/api/v1/staff', staffRoute);
 // Kept for older integrations that call /auth directly.
 router.use('/auth', authRoute);
 

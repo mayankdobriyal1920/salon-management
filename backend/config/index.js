@@ -51,6 +51,21 @@ module.exports = {
     resendCooldownSeconds:
       parseInt(process.env.OTP_RESEND_COOLDOWN_SECONDS, 10) || 60,
   },
+  r2: {
+    // Cloudflare R2 object storage (S3-compatible). Credentials are only
+    // required for photo uploads; the rest of the API works without them.
+    endpoint:
+      process.env.R2_ENDPOINT ||
+      'https://607a46292cfb73d05f4dafea064b9cb2.r2.cloudflarestorage.com',
+    bucket: process.env.R2_BUCKET || 'salonstore',
+    // Public bucket URL used to build object URLs returned by the API.
+    publicUrl: (
+      process.env.R2_PUBLIC_URL ||
+      'https://pub-54fe99f92566458186f687ef2526949b.r2.dev'
+    ).replace(/\/+$/, ''),
+    accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
+  },
   paddle: {
     // Required only for paid checkouts / webhooks; the rest of the API works
     // without them so local development and tests stay self-contained.

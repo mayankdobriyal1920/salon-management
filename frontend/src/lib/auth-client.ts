@@ -94,7 +94,11 @@ async function request<T>(
   }
 
   const headers = new Headers(options.headers);
-  headers.set("Content-Type", "application/json");
+  // FormData (file uploads) must keep the browser-generated multipart
+  // boundary; only JSON bodies get an explicit content type.
+  if (!(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const response = await fetch(`${baseUrl}${path}`, { ...options, headers });

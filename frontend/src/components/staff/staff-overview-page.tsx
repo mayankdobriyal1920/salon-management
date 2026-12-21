@@ -30,7 +30,33 @@ import {
 } from "lucide-react";
 import { StaffPageHeader } from "./staff-subnav";
 import AddStaffModal, { type NewStaffValues } from "./add-staff-modal";
+import { apiFetch } from "@/lib/auth-client";
+import type { ApiStaff } from "@/lib/staff";
 import "../../styles/staff-overview.css";
+
+const WEEKDAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** Map an API staff row onto this page's display model. */
+function toStaffMember(row: ApiStaff): StaffMember {
+  return {
+    id: Number(row.id),
+    name: row.name,
+    role: row.role,
+    phone: `${row.countryCode} ${row.phone}`.trim(),
+    email: row.email ?? "",
+    joined: row.joiningDate,
+    commission: row.commission,
+    shift: Math.max(0, SHIFTS.indexOf(row.shift ?? "")),
+    status: 0,
+    active: row.isActive,
+    pic: -1,
+    // Weekly pattern preview: working days become "D", the rest "O".
+    plan: WEEKDAY_ORDER.map((day) => (row.workingDays.includes(day) ? "D" : "O")).join(""),
+    revenue: 0,
+    services: row.services.length,
+    rating: 4.5,
+  };
+}
 
 export interface StaffMember {
   id: number;
@@ -135,8 +161,23 @@ function StaffOverviewPage() {
   const [selectedId, setSelectedId] = useState(2);
   const [offset, setOffset] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
+  const [serviceOptions, setServiceOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Real salon services feed the Add Staff modal; failure is non-fatal.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const data = await apiFetch<{ services?: Array<{ id: string; name: string }> }>(
+          "/api/v1/onboarding/status",
+        );
+        if (active && Array.isArray(data.services)) setServiceOptions(data.services);
+      } catch { /* no services offered yet */ }
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -200,29 +241,37 @@ function StaffOverviewPage() {
     showToast("Shift updated for this slot.");
   }
 
-  function addNewStaff(values: NewStaffValues) {
-    const id = Math.max(0, ...staff.map((member) => member.id)) + 1;
-    const shiftIndex = Math.max(0, SHIFTS.indexOf(values.shift));
-    const entry: StaffMember = {
-      id,
-      name: values.name,
-      role: values.role,
-      phone: `${values.countryCode} ${values.mobile}`.trim(),
-      email: values.email,
-      joined: values.joiningDate,
-      commission: values.commission,
-      shift: shiftIndex,
-      status: 0,
-      active: values.active,
-      pic: -1,
-      avatar: values.photo,
-      plan: "DDDDDDO",
-      revenue: 0,
-      services: values.services.length,
-      rating: 4.5,
-    };
-    const next = [...staff, entry];
-    persist(next, id);
+  /** Creates the staff member via POST /api/v1/staff, then shows them here. */
+  async function addNewStaff(values: NewStaffValues) {
+    const form = new FormData();
+    form.set("name", values.name);
+    form.set("employeeCode", values.employeeId);
+    form.set("countryCode", values.countryCode);
+    form.set("mobile", values.mobile);
+    form.set("email", values.email);
+    form.set("gender", values.gender);
+    form.set("dob", values.dob);
+    form.set("joiningDate", values.joiningDate);
+    form.set("active", String(values.active));
+    form.set("staffType", values.staffType);
+    form.set("role", values.role);
+    form.set("permissions", JSON.stringify(values.permissions));
+    form.set("serviceIds", JSON.stringify(values.serviceIds));
+    form.set("shift", values.shift);
+    form.set("workingDays", JSON.stringify(values.workingDays));
+    form.set("commission", String(values.commission));
+    form.set("productCommission", String(values.productCommission));
+    form.set("target", String(values.target));
+    form.set("bonus", String(values.bonus));
+    if (values.photoFile) form.set("photo", values.photoFile);
+
+    const data = await apiFetch<{ staff: ApiStaff }>("/api/v1/staff", {
+      method: "POST",
+      body: form,
+    });
+    const entry = toStaffMember(data.staff);
+    const next = [...staff.filter((member) => member.id !== entry.id), entry];
+    persist(next, entry.id);
     setModalOpen(false);
     showToast(`${values.name} added to the team.`);
   }
@@ -442,7 +491,7 @@ function StaffOverviewPage() {
         <AddStaffModal
           defaultEmployeeId={codeFor(Math.max(0, ...staff.map((member) => member.id)) + 1)}
           roles={["Stylist", "Colourist", "Therapist", "Facialist", "Barber", "Receptionist", "Manager", "Assistant"]}
-          services={["Haircut", "Hair Colour", "Beard Trim", "Facial", "Hair Spa", "Manicure", "Pedicure", "De-Tan Facial"]}
+          services={serviceOptions}
           shifts={SHIFTS}
           onClose={() => setModalOpen(false)}
           onSave={addNewStaff}
