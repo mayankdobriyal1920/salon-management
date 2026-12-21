@@ -165,4 +165,5 @@ module.exports = {
   validateCreateService,
   validateUpdateService,
   CATEGORY_PRICE_KEYS,
+  fail,
 };
