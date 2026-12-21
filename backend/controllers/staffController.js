@@ -15,7 +15,7 @@ const STAFF_SELECT = `
          s.gender,
          to_char(s.dob, 'YYYY-MM-DD') AS dob,
          to_char(s.joining_date, 'YYYY-MM-DD') AS joining_date,
-         s.is_active, s.staff_type, s.role, s.permissions, s.shift,
+         s.is_active, s.staff_type, s.shift,
          s.working_days, s.commission_pct, s.product_commission_pct,
          s.sales_target, s.target_bonus, s.photo_url,
          COALESCE(
@@ -42,8 +42,6 @@ function serializeStaff(row) {
     joiningDate: row.joining_date,
     isActive: Boolean(row.is_active),
     staffType: row.staff_type,
-    role: row.role,
-    permissions: row.permissions,
     shift: row.shift,
     workingDays: row.working_days,
     // pg returns NUMERIC as string; the API exposes plain numbers.
@@ -105,16 +103,16 @@ async function create(req, res) {
     const { rows } = await client.query(
       `INSERT INTO staff
          (salon_id, name, employee_code, country_code, phone, email, gender,
-          dob, joining_date, is_active, staff_type, role, permissions, shift,
+          dob, joining_date, is_active, staff_type, shift,
           working_days, commission_pct, product_commission_pct, sales_target,
           target_bonus, photo_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-               $15, $16, $17, $18, $19, $20)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+               $13, $14, $15, $16, $17, $18)
        RETURNING id`,
       [
         id, input.name, input.employeeCode, input.countryCode, input.mobile,
         input.email, input.gender, input.dob, input.joiningDate,
-        input.isActive, input.staffType, input.role, input.permissions,
+        input.isActive, input.staffType,
         input.shift, input.workingDays, input.commission,
         input.productCommission, input.target, input.bonus, photoUrl,
       ]

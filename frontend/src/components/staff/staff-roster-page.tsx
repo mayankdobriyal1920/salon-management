@@ -287,7 +287,7 @@ function StaffRosterPage() {
                           return next;
                         })} aria-label={`Select ${member.name}`} />
                         {avatarUrl(member) && <img src={avatarUrl(member)!} alt="" />}
-                        <span><strong>{member.name}</strong><small>{member.role}</small></span>
+                        <span><strong>{member.name}</strong></span>
                       </span>
                     </td>
                     {dates.map((date, index) => {

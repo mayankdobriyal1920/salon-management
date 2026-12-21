@@ -8,7 +8,6 @@ import {
   Check,
   Gift,
   Scissors,
-  ShieldCheck,
   UserRoundPlus,
   Users,
   X,
@@ -40,8 +39,6 @@ export interface NewStaffValues {
   joiningDate: string;
   active: boolean;
   staffType: string;
-  role: string;
-  permissions: string[];
   serviceIds: string[];
   shift: string;
   workingDays: string[];
@@ -55,7 +52,6 @@ export interface NewStaffValues {
 
 export interface AddStaffModalProps {
   defaultEmployeeId?: string;
-  roles: string[];
   /** Salon services with ids, fetched from the API. */
   services: Array<{ id: string; name: string }>;
   shifts: string[];
@@ -66,7 +62,6 @@ export interface AddStaffModalProps {
 
 const STEPS: Array<{ label: string; icon: LucideIcon }> = [
   { label: "Basic Details", icon: Users },
-  { label: "Role & Permissions", icon: ShieldCheck },
   { label: "Services", icon: Scissors },
   { label: "Shift & Schedule", icon: UserRoundPlus },
   { label: "Commission & Incentives", icon: Gift },
@@ -75,7 +70,6 @@ const STEPS: Array<{ label: string; icon: LucideIcon }> = [
 const COUNTRIES = ["+91", "+65", "+971", "+44", "+1"];
 const GENDERS = ["Female", "Male", "Non-binary", "Prefer not to say"];
 const STAFF_TYPES = ["Full-time", "Part-time", "Freelancer", "Intern"];
-const PERMISSIONS = ["View own calendar", "Manage appointments", "View clients", "Billing", "Manage inventory", "View reports"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function field(label: ReactNode, control: ReactNode, className = "") {
@@ -84,7 +78,6 @@ function field(label: ReactNode, control: ReactNode, className = "") {
 
 export function AddStaffModal({
   defaultEmployeeId = "",
-  roles,
   services,
   shifts,
   onClose,
@@ -101,8 +94,6 @@ export function AddStaffModal({
   const [joiningDate, setJoiningDate] = useState("");
   const [active, setActive] = useState(true);
   const [staffType, setStaffType] = useState("Full-time");
-  const [role, setRole] = useState(roles[0] ?? "Stylist");
-  const [permissions, setPermissions] = useState<string[]>(["View own calendar"]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [shift, setShift] = useState(shifts[0] ?? "9 AM – 6 PM");
   const [workingDays, setWorkingDays] = useState<string[]>(DAYS.slice(0, 6));
@@ -203,8 +194,6 @@ export function AddStaffModal({
         joiningDate,
         active,
         staffType,
-        role,
-        permissions,
         serviceIds: selectedServiceIds,
         shift,
         workingDays,
@@ -321,24 +310,6 @@ export function AddStaffModal({
 
             {step === 1 && (
               <div className="ns-card">
-                <h2>Role &amp; Permissions</h2>
-                <p className="ns-note">Choose the staff member&apos;s role and permitted tasks.</p>
-                {field(<>Role <em>*</em></>, <select value={role} onChange={(event) => setRole(event.target.value)} required>
-                  {roles.map((option) => <option key={option}>{option}</option>)}
-                </select>, "ns-wide")}
-                <div className="ns-check-grid">
-                  {PERMISSIONS.map((permission) => (
-                    <label className="ns-check" key={permission}>
-                      <input type="checkbox" checked={permissions.includes(permission)} onChange={() => toggle(permissions, permission, setPermissions)} />
-                      {permission}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {step === 2 && (
-              <div className="ns-card">
                 <h2>Services</h2>
                 <p className="ns-note">Select the services this staff member can provide.</p>
                 <div className="ns-check-grid">
@@ -352,7 +323,7 @@ export function AddStaffModal({
               </div>
             )}
 
-            {step === 3 && (
+            {step === 2 && (
               <div className="ns-card">
                 <h2>Shift &amp; Schedule</h2>
                 {field("Default shift", <select value={shift} onChange={(event) => setShift(event.target.value)}>
@@ -370,7 +341,7 @@ export function AddStaffModal({
               </div>
             )}
 
-            {step === 4 && (
+            {step === 3 && (
               <div className="ns-card">
                 <h2>Commission &amp; Incentives</h2>
                 <div className="ns-four-grid">
@@ -380,7 +351,7 @@ export function AddStaffModal({
                   {field("Target bonus (₹)", <input type="number" min="0" step="0.01" value={bonus} onChange={(event) => setBonus(event.target.value)} />)}
                 </div>
                 <div className="ns-summary">
-                  {[name, employeeId, role, staffType, `${selectedServiceIds.length} services`].filter(Boolean).join(" · ")}
+                  {[name, employeeId, staffType, `${selectedServiceIds.length} services`].filter(Boolean).join(" · ")}
                 </div>
               </div>
             )}

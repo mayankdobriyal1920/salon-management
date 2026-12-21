@@ -95,7 +95,7 @@ function StaffCommissionPage() {
   const [achieved, setAchieved] = useState("39000");
   const [tab, setTab] = useState<EarningsTab>("Staff Earnings");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<"name" | "role" | null>(null);
+  const [sort, setSort] = useState<"name" | null>(null);
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [checked, setChecked] = useState<Set<number>>(new Set());
@@ -168,9 +168,8 @@ function StaffCommissionPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const rows = staff.map((member, index) => ({ member, earning: earnings[index] }))
-      .filter(({ member }) => !q || `${member.name} ${member.role}`.toLowerCase().includes(q));
+      .filter(({ member }) => !q || member.name.toLowerCase().includes(q));
     if (sort === "name") rows.sort((a, b) => a.member.name.localeCompare(b.member.name));
-    if (sort === "role") rows.sort((a, b) => a.member.role.localeCompare(b.member.role));
     return rows;
   }, [staff, earnings, query, sort]);
 
@@ -204,7 +203,6 @@ function StaffCommissionPage() {
         </div>
         <div className="sc-head-controls">
           <label className="sc-date"><CalendarDays aria-hidden="true" /> 01 Dec 2026 – 15 Dec 2026</label>
-          <select aria-label="Filter staff"><option>All Staff</option>{[...new Set(staff.map((s) => s.role))].map((role) => <option key={role}>{role}</option>)}</select>
         </div>
       </div>
 
@@ -302,7 +300,6 @@ function StaffCommissionPage() {
                   <thead><tr>
                     <th className="sc-check"><input type="checkbox" aria-label="Select page" checked={paged.length > 0 && paged.every(({ member }) => checked.has(member.id))} onChange={(event) => setChecked(event.target.checked ? new Set(paged.map(({ member }) => member.id)) : new Set())} /></th>
                     <th><button type="button" className="sc-sort" onClick={() => setSort(sort === "name" ? null : "name")}>Staff <ArrowUpDown aria-hidden="true" /></button></th>
-                    <th><button type="button" className="sc-sort" onClick={() => setSort(sort === "role" ? null : "role")}>Role <ArrowUpDown aria-hidden="true" /></button></th>
                     <th>Services (₹)</th><th>Products (₹)</th><th>Packages (₹)</th><th>Commission (₹)</th><th>Incentive (₹)</th><th>Total Earning (₹)</th><th>Actions</th>
                   </tr></thead>
                   <tbody>
@@ -310,7 +307,6 @@ function StaffCommissionPage() {
                       <tr key={member.id}>
                         <td className="sc-check"><input type="checkbox" checked={checked.has(member.id)} aria-label={`Select ${member.name}`} onChange={() => setChecked((prev) => { const next = new Set(prev); if (next.has(member.id)) next.delete(member.id); else next.add(member.id); return next; })} /></td>
                         <td><span className="sc-person">{avatarUrl(member) && <img src={avatarUrl(member)!} alt="" />}<strong>{member.name}</strong></span></td>
-                        <td><span className="sc-role">{member.role}</span></td>
                         <td>{earning.services.toLocaleString("en-IN")}</td>
                         <td>{earning.products.toLocaleString("en-IN")}</td>
                         <td>{earning.packages.toLocaleString("en-IN")}</td>

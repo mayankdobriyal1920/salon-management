@@ -80,7 +80,6 @@ function StaffAttendancePage() {
   const [date, setDate] = useState(BASE_DATE);
   const [view, setView] = useState<AttendanceView>("Daily Attendance");
   const [status, setStatus] = useState("All Status");
-  const [role, setRole] = useState("All Roles");
   const [shift, setShift] = useState("All Shifts");
   const [query, setQuery] = useState("");
   const [checked, setChecked] = useState<Set<number>>(new Set());
@@ -143,7 +142,6 @@ function StaffAttendancePage() {
     const list = staff.filter((member) => {
       const entry = logFor(member);
       return (status === "All Status" || STATUS_LABELS[entry.state] === status) &&
-        (role === "All Roles" || member.role === role) &&
         (shift === "All Shifts" || SHIFTS[member.shift] === shift) &&
         (!q || `${member.name} ${codeFor(member.id)}`.toLowerCase().includes(q));
     });
@@ -155,9 +153,8 @@ function StaffAttendancePage() {
       if (av > bv) return sortAsc ? 1 : -1;
       return 0;
     });
-  }, [staff, logs, date, status, role, shift, query, sortField, sortAsc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [staff, logs, date, status, shift, query, sortField, sortAsc]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const roles = useMemo(() => [...new Set(staff.map((member) => member.role))].sort(), [staff]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
   const paged = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
@@ -187,9 +184,9 @@ function StaffAttendancePage() {
   }
 
   function exportAttendance() {
-    const csv = ["Name,Employee ID,Role,Shift,Check In,Check Out,Work Hours,Status,Remarks", ...filtered.map((member) => {
+    const csv = ["Name,Employee ID,Shift,Check In,Check Out,Work Hours,Status,Remarks", ...filtered.map((member) => {
       const entry = logFor(member);
-      return [member.name, codeFor(member.id), member.role, SHIFTS[member.shift], entry.start || "—", entry.end || "—", "—", STATUS_LABELS[entry.state], entry.note || "—"].join(",");
+      return [member.name, codeFor(member.id), SHIFTS[member.shift], entry.start || "—", entry.end || "—", "—", STATUS_LABELS[entry.state], entry.note || "—"].join(",");
     })].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const link = document.createElement("a");
@@ -249,10 +246,6 @@ function StaffAttendancePage() {
               <option>All Status</option>
               {STATUS_LABELS.map((label) => <option key={label}>{label}</option>)}
             </select>
-            <select value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }} aria-label="Filter by role">
-              <option>All Roles</option>
-              {roles.map((label) => <option key={label}>{label}</option>)}
-            </select>
             <select value={shift} onChange={(event) => { setShift(event.target.value); setPage(1); }} aria-label="Filter by shift">
               <option>All Shifts</option>
               {SHIFTS.map((label) => <option key={label}>{label}</option>)}
@@ -273,7 +266,6 @@ function StaffAttendancePage() {
                   </th>
                   <th><button type="button" className="sa-sort" onClick={() => toggleSort("name")}>Staff <ArrowUpDown aria-hidden="true" /></button></th>
                   <th>Employee ID</th>
-                  <th>Role</th>
                   <th><button type="button" className="sa-sort" onClick={() => toggleSort("shift")}>Shift <ArrowUpDown aria-hidden="true" /></button></th>
                   <th>Check In</th>
                   <th>Check Out</th>
@@ -303,7 +295,6 @@ function StaffAttendancePage() {
                         </span>
                       </td>
                       <td className="sa-id">{codeFor(member.id)}</td>
-                      <td><span className="sa-role">{member.role}</span></td>
                       <td>{SHIFTS[member.shift]}</td>
                       <td className={entry.start ? (entry.state === 1 ? "sa-late" : "sa-ontime") : "sa-dash"}>{entry.start || "—"}</td>
                       <td className={entry.end ? "" : "sa-dash"}>{entry.end || "—"}</td>
@@ -356,7 +347,7 @@ function StaffAttendancePage() {
           <h2>Leave Requests</h2>
           {staff.filter((member) => logFor(member).state === 2).map((member) => (
             <div className="sa-leave-row" key={member.id}>
-              <strong>{member.name}</strong><span>{member.role}</span><span>{logFor(member).note || "Leave"}</span>
+              <strong>{member.name}</strong><span>{logFor(member).note || "Leave"}</span>
             </div>
           ))}
           {counts.leave === 0 && <p>No leave requests for this date.</p>}

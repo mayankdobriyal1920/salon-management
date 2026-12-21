@@ -41,7 +41,6 @@ function toStaffMember(row: ApiStaff): StaffMember {
   return {
     id: Number(row.id),
     name: row.name,
-    role: row.role,
     phone: `${row.countryCode} ${row.phone}`.trim(),
     email: row.email ?? "",
     joined: row.joiningDate,
@@ -61,7 +60,6 @@ function toStaffMember(row: ApiStaff): StaffMember {
 export interface StaffMember {
   id: number;
   name: string;
-  role: string;
   phone: string;
   email: string;
   joined: string;
@@ -79,8 +77,6 @@ export interface StaffMember {
 
 export const STORAGE_KEY = "salondesk.staff.v1";
 const NAMES = "Aman Verma|Neha Sharma|Raj Mehta|Pooja Singh|Karan Mehta|Sneha Gupta|Aditya Roy|Ritika Malhotra|Priya Sharma|Arjun Rao|Asha Nair|Meera Patel|Rahul Joshi|Nisha Shah|Maya Das|Kunal Roy|Anjali Rao|Riya Jain".split("|");
-const ROLES = ["Stylist", "Colourist", "Stylist", "Therapist", "Stylist", "Facialist", "Barber", "Therapist"];
-export const STAFF_ROLES = ["Stylist", "Colourist", "Therapist", "Facialist", "Barber", "Receptionist", "Manager", "Assistant"];
 export const SHIFTS = ["9 AM – 6 PM", "10 AM – 7 PM", "2 PM – 10 PM", "Half Day", "Off"];
 export const STATUS_LABELS = ["Present", "Late", "On Leave", "Absent"];
 const SEEDS = ["DDDDDHO", "DDDDDDO", "DDEEDDO", "DDDDDHO", "DEEDDDO"];
@@ -123,7 +119,6 @@ export function buildStaff(): StaffMember[] {
     return {
       id: index + 1,
       name,
-      role: ROLES[index] ?? ROLES[index % ROLES.length],
       phone: index === 1 ? "+91 98987 65432" : "",
       email: index === 1 ? "neha.sharma@salondesk.in" : "",
       joined: index === 1 ? "2024-01-10" : "",
@@ -254,8 +249,6 @@ function StaffOverviewPage() {
     form.set("joiningDate", values.joiningDate);
     form.set("active", String(values.active));
     form.set("staffType", values.staffType);
-    form.set("role", values.role);
-    form.set("permissions", JSON.stringify(values.permissions));
     form.set("serviceIds", JSON.stringify(values.serviceIds));
     form.set("shift", values.shift);
     form.set("workingDays", JSON.stringify(values.workingDays));
@@ -277,8 +270,8 @@ function StaffOverviewPage() {
   }
 
   function exportList() {
-    const csv = ["Name,Role,Status,Shift,Commission", ...activeStaff.map((member) =>
-      [member.name, member.role, STATUS_LABELS[member.status], SHIFTS[member.shift], `${member.commission}%`].join(",")
+    const csv = ["Name,Status,Shift,Commission", ...activeStaff.map((member) =>
+      [member.name, STATUS_LABELS[member.status], SHIFTS[member.shift], `${member.commission}%`].join(",")
     )].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const link = document.createElement("a");
@@ -319,7 +312,7 @@ function StaffOverviewPage() {
           </header>
           <div className="st-table-wrap">
             <table className="st-table">
-              <thead><tr><th>Staff Name</th><th>Role</th><th>Shift</th><th>Status</th></tr></thead>
+              <thead><tr><th>Staff Name</th><th>Shift</th><th>Status</th></tr></thead>
               <tbody>
                 {activeStaff.slice(0, 8).map((member) => (
                   <tr key={member.id} onClick={() => selectPerson(member.id)}>
@@ -329,7 +322,6 @@ function StaffOverviewPage() {
                         <span>{member.name}</span>
                       </span>
                     </td>
-                    <td className="st-muted">{member.role}</td>
                     <td className="st-muted">{SHIFTS[member.shift]}</td>
                     <td>
                       <span className={`st-status s${member.status}`}>
@@ -397,7 +389,6 @@ function StaffOverviewPage() {
             {avatarUrl(selected) ? <img src={avatarUrl(selected)!} alt="" /> : <span className="st-avatar-fallback large">{selected.name[0]}</span>}
             <div>
               <strong>{selected.name}</strong>
-              <small>{selected.role}</small>
             </div>
             <span className={`st-status s${selected.active ? 0 : 3}`}>{selected.active ? "Active" : "Inactive"}</span>
           </div>
@@ -408,7 +399,6 @@ function StaffOverviewPage() {
           <dl className="st-profile-list">
             <div><dt>Employee ID</dt><dd>{codeFor(selected.id)}</dd></div>
             <div><dt>Joining Date</dt><dd>{selected.joined ? dateLabel(new Date(`${selected.joined}T12:00:00`)) : "—"}</dd></div>
-            <div><dt>Role</dt><dd>{selected.role}</dd></div>
             <div><dt>Shift</dt><dd>{selected.shift === 0 ? `Day (${SHIFTS[selected.shift]})` : SHIFTS[selected.shift]}</dd></div>
             <div><dt>Commission</dt><dd>{selected.commission}%</dd></div>
             <div><dt>Status</dt><dd><span className={`st-status s${selected.active ? 0 : 3}`}>{selected.active ? "Active" : "Inactive"}</span></dd></div>
@@ -433,7 +423,7 @@ function StaffOverviewPage() {
               <button type="button" className="st-perf-row" key={member.id} onClick={() => selectPerson(member.id)}>
                 <span className={`st-rank r${index + 1}`}>{index + 1}</span>
                 {avatarUrl(member) ? <img src={avatarUrl(member)!} alt="" /> : <span className="st-avatar-fallback">{member.name[0]}</span>}
-                <span className="st-perf-name"><strong>{member.name}</strong><small>{member.role}</small></span>
+                <span className="st-perf-name"><strong>{member.name}</strong></span>
                 <span className="st-perf-value">₹{member.revenue.toLocaleString("en-IN")}</span>
                 <span className="st-perf-value">{member.services}</span>
                 <span className="st-rating"><Star aria-hidden="true" /> {member.rating}</span>
@@ -490,7 +480,6 @@ function StaffOverviewPage() {
       {modalOpen && (
         <AddStaffModal
           defaultEmployeeId={codeFor(Math.max(0, ...staff.map((member) => member.id)) + 1)}
-          roles={["Stylist", "Colourist", "Therapist", "Facialist", "Barber", "Receptionist", "Manager", "Assistant"]}
           services={serviceOptions}
           shifts={SHIFTS}
           onClose={() => setModalOpen(false)}

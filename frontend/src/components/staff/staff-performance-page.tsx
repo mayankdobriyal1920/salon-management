@@ -109,7 +109,7 @@ function StaffPerformancePage() {
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = staff.map((member, index) => ({ member, perf: performance[index] }))
-      .filter(({ member }) => !q || `${member.name} ${member.role}`.toLowerCase().includes(q));
+      .filter(({ member }) => !q || member.name.toLowerCase().includes(q));
     if (sort === "name") list.sort((a, b) => a.member.name.localeCompare(b.member.name));
     if (sort === "revenue") list.sort((a, b) => b.perf.revenue - a.perf.revenue);
     if (sort === "services") list.sort((a, b) => b.perf.services - a.perf.services);
@@ -123,8 +123,8 @@ function StaffPerformancePage() {
   const paged = rows.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
   function exportRows() {
-    const csv = ["Staff,Role,Total Revenue,Services,Packages,Avg Ticket,Performance Score,Target,Achievement,Rating", ...rows.map(({ member, perf }) => [
-      member.name, member.role, perf.revenue, perf.services, perf.packages,
+    const csv = ["Staff,Total Revenue,Services,Packages,Avg Ticket,Performance Score,Target,Achievement,Rating", ...rows.map(({ member, perf }) => [
+      member.name, perf.revenue, perf.services, perf.packages,
       Math.round(perf.revenue / perf.services), `${perf.score}/100`, perf.target,
       `${Math.round(perf.revenue / perf.target * 100)}%`, perf.rating,
     ].join(","))].join("\n");
@@ -156,7 +156,6 @@ function StaffPerformancePage() {
         </div>
         <div className="spf-head-controls">
           <label className="spf-date"><CalendarDays aria-hidden="true" /> 01 Dec 2026 – 15 Dec 2026</label>
-          <select aria-label="Filter staff"><option>All Staff</option>{[...new Set(staff.map((member) => member.role))].sort().map((role) => <option key={role}>{role}</option>)}</select>
         </div>
       </div>
 
@@ -213,7 +212,7 @@ function StaffPerformancePage() {
               <div className="spf-top-row" key={member.id}>
                 <span className={`spf-rank r${index + 1}`}>{index + 1}</span>
                 {avatarUrl(member) && <img src={avatarUrl(member)!} alt="" />}
-                <span><strong>{member.name}</strong><small>{member.role}</small></span>
+                <span><strong>{member.name}</strong></span>
                 <b>{money(perf.revenue)}</b>
               </div>
             ))}
@@ -236,7 +235,6 @@ function StaffPerformancePage() {
                 <thead><tr>
                   <th className="spf-check"><input type="checkbox" aria-label="Select page" checked={paged.length > 0 && paged.every(({ member }) => checked.has(member.id))} onChange={(event) => setChecked(event.target.checked ? new Set(paged.map(({ member }) => member.id)) : new Set())} /></th>
                   <th><button type="button" className="spf-sort" onClick={() => toggleSort("name")}>Staff <ArrowUpDown aria-hidden="true" /></button></th>
-                  <th>Role</th>
                   <th><button type="button" className="spf-sort" onClick={() => toggleSort("revenue")}>Total Revenue <ArrowUpDown aria-hidden="true" /></button></th>
                   <th><button type="button" className="spf-sort" onClick={() => toggleSort("services")}>Services <ArrowUpDown aria-hidden="true" /></button></th>
                   <th><button type="button" className="spf-sort" onClick={() => toggleSort("packages")}>Packages <ArrowUpDown aria-hidden="true" /></button></th>
@@ -252,7 +250,6 @@ function StaffPerformancePage() {
                     <tr key={member.id}>
                       <td className="spf-check"><input type="checkbox" checked={checked.has(member.id)} aria-label={`Select ${member.name}`} onChange={() => setChecked((prev) => { const next = new Set(prev); if (next.has(member.id)) next.delete(member.id); else next.add(member.id); return next; })} /></td>
                       <td><span className="spf-person">{avatarUrl(member) && <img src={avatarUrl(member)!} alt="" />}<strong>{member.name}</strong></span></td>
-                      <td><span className="spf-role">{member.role}</span></td>
                       <td className="spf-revenue">{money(perf.revenue)}</td>
                       <td>{perf.services}</td>
                       <td>{perf.packages}</td>

@@ -19,7 +19,7 @@ import { StaffPageHeader } from "./staff-subnav";
 import AddStaffModal, { type NewStaffValues } from "./add-staff-modal";
 import { apiFetch } from "@/lib/auth-client";
 import { nextEmployeeCode, type ApiStaff } from "@/lib/staff";
-import { SHIFTS, STAFF_ROLES } from "./staff-overview-page";
+import { SHIFTS } from "./staff-overview-page";
 import "../../styles/staff-list.css";
 
 const ROWS_OPTIONS = [8, 12, 24];
@@ -29,7 +29,6 @@ function StaffListPage() {
   const [serviceOptions, setServiceOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("All Status");
-  const [role, setRole] = useState("All Roles");
   const [shift, setShift] = useState("All Shifts");
   const [query, setQuery] = useState("");
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -75,9 +74,8 @@ function StaffListPage() {
     const q = query.trim().toLowerCase();
     const list = staff.filter((member) =>
       (status === "All Status" || (status === "Active") === member.isActive) &&
-      (role === "All Roles" || member.role === role) &&
       (shift === "All Shifts" || member.shift === shift) &&
-      (!q || `${member.name} ${member.employeeCode} ${member.phone} ${member.role}`.toLowerCase().includes(q))
+      (!q || `${member.name} ${member.employeeCode} ${member.phone}`.toLowerCase().includes(q))
     );
     if (!sortField) return list;
     return [...list].sort((a, b) => {
@@ -87,9 +85,8 @@ function StaffListPage() {
       if (av > bv) return sortAsc ? 1 : -1;
       return 0;
     });
-  }, [staff, status, role, shift, query, sortField, sortAsc]);
+  }, [staff, status, shift, query, sortField, sortAsc]);
 
-  const roles = useMemo(() => [...new Set(staff.map((member) => member.role))].sort(), [staff]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
   const paged = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
@@ -113,8 +110,6 @@ function StaffListPage() {
     form.set("joiningDate", values.joiningDate);
     form.set("active", String(values.active));
     form.set("staffType", values.staffType);
-    form.set("role", values.role);
-    form.set("permissions", JSON.stringify(values.permissions));
     form.set("serviceIds", JSON.stringify(values.serviceIds));
     form.set("shift", values.shift);
     form.set("workingDays", JSON.stringify(values.workingDays));
@@ -146,8 +141,8 @@ function StaffListPage() {
   }
 
   function exportList() {
-    const csv = ["Name,Employee ID,Role,Shift,Status,Commission", ...filtered.map((member) =>
-      [member.name, member.employeeCode, member.role, member.shift ?? "", member.isActive ? "Active" : "Inactive", `${member.commission}%`].join(",")
+    const csv = ["Name,Employee ID,Shift,Status,Commission", ...filtered.map((member) =>
+      [member.name, member.employeeCode, member.shift ?? "", member.isActive ? "Active" : "Inactive", `${member.commission}%`].join(",")
     )].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const link = document.createElement("a");
@@ -180,10 +175,6 @@ function StaffListPage() {
               <option>Active</option>
               <option>Inactive</option>
             </select>
-            <select value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }} aria-label="Filter by role">
-              <option>All Roles</option>
-              {roles.map((label) => <option key={label}>{label}</option>)}
-            </select>
             <select value={shift} onChange={(event) => { setShift(event.target.value); setPage(1); }} aria-label="Filter by shift">
               <option>All Shifts</option>
               {SHIFTS.map((label) => <option key={label}>{label}</option>)}
@@ -204,7 +195,6 @@ function StaffListPage() {
                 </th>
                 <th><button type="button" className="sl-sort" onClick={() => toggleSort("name")}>Staff <ArrowUpDown aria-hidden="true" /></button></th>
                 <th>Employee ID</th>
-                <th>Role</th>
                 <th><button type="button" className="sl-sort" onClick={() => toggleSort("shift")}>Shift <ArrowUpDown aria-hidden="true" /></button></th>
                 <th>Joining Date</th>
                 <th>Status</th>
@@ -235,7 +225,6 @@ function StaffListPage() {
                     </span>
                   </td>
                   <td className="sl-id">{member.employeeCode}</td>
-                  <td><span className="sl-role">{member.role}</span></td>
                   <td>{member.shift || "—"}</td>
                   <td className="sl-joined"><CalendarDays aria-hidden="true" /> {member.joiningDate ? new Date(`${member.joiningDate}T12:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
                   <td><span className={`sl-status ${member.isActive ? "s0" : "s3"}`}><i />{member.isActive ? "Active" : "Inactive"}</span></td>
@@ -243,7 +232,7 @@ function StaffListPage() {
                   <td>
                     <div className="sl-actions">
                       <button type="button" aria-label={`Edit ${member.name}`} onClick={() => showToast(`Editing ${member.name}`)}><Pencil aria-hidden="true" /></button>
-                      <button type="button" aria-label={`View ${member.name}`} onClick={() => showToast(`${member.name} · ${member.role} · ${member.employeeCode}`)}><Eye aria-hidden="true" /></button>
+                      <button type="button" aria-label={`View ${member.name}`} onClick={() => showToast(`${member.name} · ${member.employeeCode}`)}><Eye aria-hidden="true" /></button>
                       <button type="button" className="danger" aria-label={`Delete ${member.name}`} onClick={() => remove(member)}><Trash2 aria-hidden="true" /></button>
                     </div>
                   </td>
@@ -276,7 +265,6 @@ function StaffListPage() {
       {modalOpen && (
         <AddStaffModal
           defaultEmployeeId={nextEmployeeCode(staff)}
-          roles={STAFF_ROLES}
           services={serviceOptions}
           shifts={SHIFTS}
           onClose={() => setModalOpen(false)}

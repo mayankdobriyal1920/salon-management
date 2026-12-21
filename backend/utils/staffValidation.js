@@ -91,18 +91,6 @@ function validateCreateStaff(body = {}) {
     fieldErrors.staffType = 'Choose a staff type.';
   }
 
-  const role = str(body, 'role');
-  if (!role || role.length > 60) {
-    fieldErrors.role = 'Choose a role.';
-  }
-
-  const permissions = parseList(body, 'permissions', {
-    label: 'permissions',
-    item: (entry) =>
-      typeof entry === 'string' && entry.length <= 60 ? entry : null,
-  });
-  if (permissions === null) fieldErrors.permissions = 'Invalid permissions.';
-
   const serviceIds = parseList(body, 'serviceIds', {
     label: 'services',
     item: (entry) => {
@@ -150,8 +138,6 @@ function validateCreateStaff(body = {}) {
     joiningDate,
     isActive,
     staffType,
-    role,
-    permissions: permissions || [],
     serviceIds: serviceIds || [],
     shift: shift || null,
     workingDays: workingDays || [],
