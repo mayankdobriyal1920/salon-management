@@ -19,13 +19,112 @@ import {
 } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
 import AddServiceModal, { type NewServiceValues } from "./add-service-modal";
-import {
-  CATEGORIES,
-  INITIAL_SERVICES,
-  STORAGE_KEY,
-  type Service,
-} from "./services-list-page";
 import "../../styles/services-price.css";
+
+/* ------------------------------------------------------------------ */
+/* Demo catalog local to this page. The real service catalog lives     */
+/* behind GET /api/v1/services (see services-list-page).               */
+/* ------------------------------------------------------------------ */
+
+interface Variation {
+  name: string;
+  duration: number;
+  price: number;
+  popular: boolean;
+  active: boolean;
+}
+
+interface Service {
+  id: number;
+  name: string;
+  category: number;
+  duration: number;
+  price: number;
+  active: boolean;
+  type: "Single Service" | "Add-on" | "Package";
+  description: string;
+  photo: string;
+  media: string[];
+  variants: Variation[];
+  /** online booking, customer app, staff assignment, membership */
+  settings: [boolean, boolean, boolean, boolean];
+  code?: string;
+  staff?: string;
+  resource?: string;
+  buffer?: number;
+  notice?: number;
+  seo?: string;
+  keywords?: string;
+  /** price display: online booking, customer app, includes tax, custom price at POS */
+  priceSettings?: [boolean, boolean, boolean, boolean];
+  taxRate?: number;
+}
+
+const STORAGE_KEY = "salondesk-services-v1";
+const CATEGORIES = [
+  "All Services", "Hair Services", "Skin & Beauty", "Spa & Wellness",
+  "Nail Services", "Men's Grooming", "Packages", "Add-ons",
+];
+
+const photo = (index: number) => `/services/photo-${index}.png`;
+
+function variant(name: string, duration: number, price: number, popular = false): Variation {
+  return { name, duration, price, popular, active: true };
+}
+
+function makeService(
+  id: number, name: string, category: number, duration: number, price: number, photoIndex: number,
+  variants: Variation[] = [], media: number[] = [], description = ""
+): Service {
+  return {
+    id, name, category, duration, price, active: true,
+    type: category === 7 ? "Add-on" : category === 6 ? "Package" : "Single Service",
+    description, photo: photo(photoIndex),
+    media: media.map(photo),
+    variants,
+    settings: [true, true, false, false],
+  };
+}
+
+function buildInitialServices(): Service[] {
+  const list: Service[] = [
+    makeService(1, "Haircut", 1, 30, 499, 3, [
+      variant("Men's Haircut", 30, 499, true),
+      variant("Women's Haircut", 45, 699),
+      variant("Kid's Haircut (Below 12)", 20, 399),
+    ], [3, 11, 12], "Professional haircut with consultation\nand styling."),
+    makeService(2, "Hair Colour", 1, 90, 2499, 4),
+    makeService(3, "Beard Trim", 5, 20, 299, 5),
+    makeService(4, "Facial", 2, 60, 1899, 6),
+    makeService(5, "Hair Spa", 1, 60, 1499, 7),
+    makeService(6, "Manicure", 4, 45, 699, 8),
+    makeService(7, "Pedicure", 4, 60, 899, 9),
+    makeService(8, "De-Tan Facial", 2, 45, 1299, 10),
+  ];
+  const extras: Array<[string, number, number, number]> = [
+    ["Blow Dry", 1, 45, 699], ["Root Touch Up", 1, 45, 1299], ["Highlights", 1, 120, 3499],
+    ["Balayage", 1, 150, 4999], ["Keratin Treatment", 1, 120, 4999], ["Hair Smoothening", 1, 120, 3999],
+    ["Hair Wash", 1, 30, 399], ["Hair Styling", 1, 45, 799], ["Deep Conditioning", 1, 45, 999],
+    ["Clean Up", 2, 30, 699], ["Eyebrow Threading", 2, 15, 199], ["Face Wax", 2, 30, 499],
+    ["Hydrating Facial", 2, 60, 1799], ["Brightening Facial", 2, 60, 1999],
+    ["Party Makeup", 2, 60, 2499], ["Bridal Makeup", 2, 120, 6999],
+    ["Head Massage", 3, 30, 899], ["Foot Reflexology", 3, 45, 1199], ["Body Scrub", 3, 45, 1299],
+    ["Back Massage", 3, 30, 999], ["Aromatherapy", 3, 45, 1999], ["Scalp Massage", 3, 30, 899],
+    ["Gel Polish", 4, 45, 899], ["Nail Art", 4, 30, 499], ["Nail Extensions", 4, 60, 1499],
+    ["Beard Styling", 5, 20, 299], ["Beard Colour", 5, 30, 499], ["Grooming Ritual", 5, 45, 899],
+    ["Men's Facial", 5, 45, 1299], ["Hot Towel Shave", 5, 45, 799], ["Classic Shave Deluxe", 5, 40, 699],
+    ["Bridal Package", 6, 180, 9999], ["Hair & Spa Combo", 6, 120, 3999],
+    ["Wedding Grooming", 6, 150, 7999], ["Nail Care Bundle", 6, 90, 2499],
+    ["Extra Wash", 7, 10, 199], ["Hair Serum", 7, 10, 299], ["Scalp Mask", 7, 15, 399],
+    ["Nail Polish Removal", 7, 15, 199], ["Extra Massage", 7, 15, 499],
+  ];
+  extras.forEach(([name, category, duration, price], index) => {
+    list.push(makeService(list.length + 1, name, category, duration, price, 3 + (index % 8)));
+  });
+  return list;
+}
+
+const INITIAL_SERVICES = buildInitialServices();
 
 const TABS = ["Pricing & Variations", "Taxes & Charges", "Branch Pricing", "More Settings"] as const;
 type PriceTab = (typeof TABS)[number];
@@ -154,16 +253,16 @@ function ServicesPricePage() {
     const entry: Service = {
       id,
       name: values.name,
-      category: values.category,
+      category: 1,
       duration: values.duration,
       price: values.price,
       active: values.active,
-      type: values.type,
+      type: "Single Service",
       description: values.description,
-      photo: values.photo,
-      media: values.media,
-      variants: values.variants.map((value) => ({ ...value })),
-      settings: [...values.settings] as Service["settings"],
+      photo: photo(3),
+      media: [],
+      variants: [],
+      settings: [true, true, false, false],
       priceSettings: defaultPriceSettings(),
       taxRate: 18,
     };
@@ -503,7 +602,6 @@ function ServicesPricePage() {
 
       {modalOpen && (
         <AddServiceModal
-          defaultCode={`SERV-${String(Math.max(0, ...services.map((s) => s.id)) + 1).padStart(3, "0")}`}
           onClose={() => setModalOpen(false)}
           onSave={saveNewService}
         />

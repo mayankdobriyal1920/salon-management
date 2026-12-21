@@ -68,7 +68,7 @@ export interface ServicesPageHeaderProps {
 /** Shared page head (title, subtitle, primary action) + the common inner menu. */
 export function ServicesPageHeader({
   title = "Services & Pricing",
-  subtitle = "Create, organize and manage salon services, pricing, duration and staff assignment.",
+  subtitle = "Create and manage salon services with pricing, duration and photos.",
   actionLabel = "Add Service",
   onAction,
 }: ServicesPageHeaderProps) {

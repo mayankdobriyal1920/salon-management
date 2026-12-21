@@ -41,10 +41,10 @@ function isConfigured() {
 }
 
 /**
- * Upload a staff photo and return its public URL.
- * Key layout: staff/{salonId}/{uuid}{ext} — one folder per salon.
+ * Upload an image and return its public URL.
+ * Key layout: {folder}/{salonId}/{uuid}{ext} — one folder per salon+feature.
  */
-async function uploadStaffPhoto({ salonId, buffer, mimeType }) {
+async function uploadImage({ folder, salonId, buffer, mimeType }) {
   const extension = ALLOWED_TYPES[mimeType];
   if (!extension) {
     throw new ApiError(400, 'Photo must be a JPEG, PNG or WebP image.', {
@@ -60,7 +60,7 @@ async function uploadStaffPhoto({ salonId, buffer, mimeType }) {
     });
   }
 
-  const key = `staff/${salonId}/${randomUUID()}${extension}`;
+  const key = `${folder}/${salonId}/${randomUUID()}${extension}`;
   await getClient().send(
     new PutObjectCommand({
       Bucket: config.r2.bucket,
@@ -75,4 +75,4 @@ async function uploadStaffPhoto({ salonId, buffer, mimeType }) {
   return `${config.r2.publicUrl}/${key}`;
 }
 
-module.exports = { isConfigured, uploadStaffPhoto, MAX_PHOTO_BYTES };
+module.exports = { isConfigured, uploadImage, MAX_PHOTO_BYTES };

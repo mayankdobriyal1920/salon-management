@@ -1,7 +1,7 @@
 const { pool, query } = require('../db/pool');
 const ApiError = require('../utils/ApiError');
 const { validateCreateStaff } = require('../utils/staffValidation');
-const { uploadStaffPhoto } = require('../utils/storage');
+const { uploadImage } = require('../utils/storage');
 
 // Tenant id always comes from the verified JWT, never from the request body.
 function salonId(req) {
@@ -75,7 +75,8 @@ async function create(req, res) {
 
   let photoUrl = null;
   if (req.file) {
-    photoUrl = await uploadStaffPhoto({
+    photoUrl = await uploadImage({
+      folder: 'staff',
       salonId: id,
       buffer: req.file.buffer,
       mimeType: req.file.mimetype,
