@@ -55,4 +55,59 @@ function validateCreateService(body = {}) {
   };
 }
 
-module.exports = { validateCreateService };
+function has(body, key) {
+  return Object.prototype.hasOwnProperty.call(body, key);
+}
+
+/** Validate a partial update; absent fields are left untouched. */
+function validateUpdateService(body = {}) {
+  const fieldErrors = {};
+  const patch = {};
+
+  if (has(body, 'name')) {
+    patch.name = str(body, 'name');
+    if (patch.name.length < 1 || patch.name.length > 120) {
+      fieldErrors.name = 'Enter the service name (1–120 characters).';
+    }
+  }
+
+  if (has(body, 'price')) {
+    const raw = str(body, 'price');
+    patch.price = Number(raw);
+    if (!raw || !Number.isFinite(patch.price) || patch.price < 0) {
+      fieldErrors.price = 'Enter a valid price (0 or more).';
+    }
+  }
+
+  if (has(body, 'durationMinutes')) {
+    patch.durationMinutes = Number(str(body, 'durationMinutes'));
+    if (
+      !Number.isInteger(patch.durationMinutes) ||
+      patch.durationMinutes < 1 ||
+      patch.durationMinutes > 1440
+    ) {
+      fieldErrors.durationMinutes =
+        'Enter a duration between 1 and 1440 minutes.';
+    }
+  }
+
+  if (has(body, 'description')) {
+    patch.description = str(body, 'description') || null;
+    if ((patch.description || '').length > 250) {
+      fieldErrors.description = 'Description must be 250 characters or fewer.';
+    }
+  }
+
+  if (has(body, 'active')) {
+    patch.isActive = str(body, 'active') === 'true';
+  }
+  if (has(body, 'removeImage')) {
+    patch.removeImage = str(body, 'removeImage') === 'true';
+  }
+
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+
+  return patch;
+}
+
+module.exports = { validateCreateService, validateUpdateService };

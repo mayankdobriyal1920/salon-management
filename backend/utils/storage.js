@@ -1,6 +1,10 @@
 // Cloudflare R2 (S3-compatible) object storage for staff photos.
 // The bucket is publicly readable, so uploads return the plain public URL.
-const { PutObjectCommand, S3Client } = require('@aws-sdk/client-s3');
+const {
+  DeleteObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} = require('@aws-sdk/client-s3');
 const { randomUUID } = require('crypto');
 const config = require('../config');
 const ApiError = require('./ApiError');
@@ -75,4 +79,34 @@ async function uploadImage({ folder, salonId, buffer, mimeType }) {
   return `${config.r2.publicUrl}/${key}`;
 }
 
-module.exports = { isConfigured, uploadImage, MAX_PHOTO_BYTES };
+/**
+ * Remove an object that was uploaded via `uploadImage`.
+ * Best-effort: a cleanup failure never blocks a DB update/delete.
+ */
+async function deleteImageByUrl(url) {
+  if (!url || typeof url !== 'string') return;
+  const prefix = `${config.r2.publicUrl}/`;
+  if (!url.startsWith(prefix)) return;
+  let key;
+  try {
+    key = decodeURIComponent(url.slice(prefix.length));
+  } catch (_err) {
+    key = url.slice(prefix.length);
+  }
+  if (!key || key.includes('..')) return;
+  if (!isConfigured()) return;
+  try {
+    await getClient().send(
+      new DeleteObjectCommand({ Bucket: config.r2.bucket, Key: key })
+    );
+  } catch (err) {
+    console.error('[r2] could not delete object:', key, err.message);
+  }
+}
+
+module.exports = {
+  isConfigured,
+  uploadImage,
+  deleteImageByUrl,
+  MAX_PHOTO_BYTES,
+};

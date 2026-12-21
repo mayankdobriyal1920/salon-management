@@ -1,7 +1,10 @@
 const { query } = require('../db/pool');
 const ApiError = require('../utils/ApiError');
-const { validateCreateService } = require('../utils/servicesValidation');
-const { uploadImage } = require('../utils/storage');
+const {
+  validateCreateService,
+  validateUpdateService,
+} = require('../utils/servicesValidation');
+const { deleteImageByUrl, uploadImage } = require('../utils/storage');
 
 // Tenant id always comes from the verified JWT, never from the request body.
 function salonId(req) {
@@ -72,20 +75,99 @@ async function create(req, res) {
   }
 }
 
+// PATCH /api/v1/services/:id — partial edit (multipart: fields + optional
+// `image`). A new image replaces the old one in R2; `removeImage=true`
+// clears it. Absent fields keep their current values.
+async function update(req, res) {
+  const serviceId = Number(req.params.id);
+  if (!Number.isInteger(serviceId) || serviceId <= 0) {
+    throw new ApiError(400, 'Invalid service id.', { code: 'INVALID_SERVICE_ID' });
+  }
+  const id = salonId(req);
+  const patch = validateUpdateService(req.body);
+
+  const { rows: existingRows } = await query(
+    'SELECT * FROM services WHERE id = $1 AND salon_id = $2',
+    [serviceId, id]
+  );
+  const existing = existingRows[0];
+  if (!existing) {
+    throw new ApiError(404, 'Service not found.', { code: 'SERVICE_NOT_FOUND' });
+  }
+
+  const sets = [];
+  const values = [];
+  const set = (column, value) => {
+    values.push(value);
+    sets.push(`${column} = $${values.length}`);
+  };
+
+  if ('name' in patch) set('name', patch.name);
+  if ('price' in patch) set('price', patch.price);
+  if ('durationMinutes' in patch) set('duration_minutes', patch.durationMinutes);
+  if ('description' in patch) set('description', patch.description);
+  if ('isActive' in patch) set('is_active', patch.isActive);
+
+  let imageChanged = false;
+  if (req.file) {
+    const url = await uploadImage({
+      folder: 'services',
+      salonId: id,
+      buffer: req.file.buffer,
+      mimeType: req.file.mimetype,
+    });
+    set('image_url', url);
+    imageChanged = true;
+  } else if (patch.removeImage && existing.image_url) {
+    set('image_url', null);
+    imageChanged = true;
+  }
+
+  if (!sets.length) {
+    return res.json({ service: serializeService(existing) });
+  }
+
+  values.push(serviceId, id);
+  try {
+    const { rows } = await query(
+      `UPDATE services SET ${sets.join(', ')}
+        WHERE id = $${values.length - 1} AND salon_id = $${values.length}
+        RETURNING ${SERVICE_COLUMNS}`,
+      values
+    );
+    if (imageChanged) await deleteImageByUrl(existing.image_url);
+    res.json({ service: serializeService(rows[0]) });
+  } catch (err) {
+    if (err.code === '23505') {
+      throw new ApiError(409, 'A service with this name already exists.', {
+        code: 'SERVICE_NAME_IN_USE',
+        fieldErrors: { name: 'A service with this name already exists.' },
+      });
+    }
+    throw err;
+  }
+}
+
 // DELETE /api/v1/services/:id — removes the service (staff links cascade).
 async function remove(req, res) {
   const serviceId = Number(req.params.id);
   if (!Number.isInteger(serviceId) || serviceId <= 0) {
     throw new ApiError(400, 'Invalid service id.', { code: 'INVALID_SERVICE_ID' });
   }
-  const { rowCount } = await query(
-    'DELETE FROM services WHERE id = $1 AND salon_id = $2',
-    [serviceId, salonId(req)]
+  const id = salonId(req);
+  const { rows } = await query(
+    `SELECT image_url FROM services WHERE id = $1 AND salon_id = $2`,
+    [serviceId, id]
   );
-  if (!rowCount) {
+  if (!rows[0]) {
     throw new ApiError(404, 'Service not found.', { code: 'SERVICE_NOT_FOUND' });
   }
+  await query('DELETE FROM services WHERE id = $1 AND salon_id = $2', [
+    serviceId,
+    id,
+  ]);
+  await deleteImageByUrl(rows[0].image_url);
   res.json({ message: 'Service deleted.' });
 }
 
-module.exports = { list, create, remove };
+module.exports = { list, create, update, remove };

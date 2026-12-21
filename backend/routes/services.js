@@ -14,6 +14,12 @@ router.post(
   imageUpload('image'),
   asyncHandler(serviceController.create)
 );
+router.patch(
+  '/:id',
+  requireAuth,
+  imageUpload('image'),
+  asyncHandler(serviceController.update)
+);
 router.delete(
   '/:id',
   requireAuth,
