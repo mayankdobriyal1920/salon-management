@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Pencil,
   Plus,
   RefreshCw,
   Scissors,
@@ -13,9 +14,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
-import AddServiceModal, { type NewServiceValues } from "./add-service-modal";
+import AddServiceModal, {
+  type NewServiceValues,
+  type ServiceInitialValues,
+} from "./add-service-modal";
 import { apiFetch } from "@/lib/auth-client";
 import { useServicesStore, type ApiService } from "@/store/servicesStore";
+import { confirm } from "@/store/confirmStore";
 import "../../styles/services-list.css";
 
 const ROWS_OPTIONS = [8, 12, 24];
@@ -32,6 +37,24 @@ function formatDuration(minutes: number): string {
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
 
+/** Fallback avatar letter for services without a photo (same idea as the
+ *  staff/customer lists). The circle CSS centers it. */
+function initial(name: string): string {
+  return (name.trim()[0] || "?").toUpperCase();
+}
+
+/** API row → edit-modal prefill values. */
+function toInitialValues(service: ApiService): ServiceInitialValues {
+  return {
+    name: service.name,
+    price: service.price,
+    duration: service.durationMinutes,
+    description: service.description ?? "",
+    active: service.isActive,
+    imageUrl: service.imageUrl,
+  };
+}
+
 function ServicesListPage() {
   // The catalog lives in the Zustand store; the page loads it on mount.
   const services = useServicesStore((state) => state.services);
@@ -39,6 +62,7 @@ function ServicesListPage() {
   const error = useServicesStore((state) => state.error);
   const fetchServices = useServicesStore((state) => state.fetchServices);
   const addService = useServicesStore((state) => state.addService);
+  const updateService = useServicesStore((state) => state.updateService);
   const removeService = useServicesStore((state) => state.removeService);
 
   const [query, setQuery] = useState("");
@@ -46,6 +70,8 @@ function ServicesListPage() {
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(8);
   const [modalOpen, setModalOpen] = useState(false);
+  // null → the modal creates a new service; set → it edits this one.
+  const [editing, setEditing] = useState<ApiService | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -89,12 +115,50 @@ function ServicesListPage() {
       body: form,
     });
     addService(data.service);
-    setModalOpen(false);
+    closeServiceModal();
     showToast(`${values.name} added.`);
   }
 
+  /** Updates the edited service via PATCH /api/v1/services/:id (multipart). */
+  async function updateExistingService(service: ApiService, values: NewServiceValues) {
+    const form = new FormData();
+    form.set("name", values.name);
+    form.set("price", String(values.price));
+    form.set("durationMinutes", String(values.duration));
+    form.set("description", values.description);
+    form.set("active", String(values.active));
+    if (values.imageFile) form.set("image", values.imageFile);
+    if (values.removeImage) form.set("removeImage", "true");
+
+    const data = await apiFetch<{ service: ApiService }>(
+      `/api/v1/services/${service.id}`,
+      { method: "PATCH", body: form },
+    );
+    updateService(data.service);
+    closeServiceModal();
+    showToast(`${values.name} updated.`);
+  }
+
+  /** The modal both creates and edits; route to the right handler. */
+  async function saveService(values: NewServiceValues) {
+    if (editing) await updateExistingService(editing, values);
+    else await addNewService(values);
+  }
+
+  function closeServiceModal() {
+    setModalOpen(false);
+    setEditing(null);
+  }
+
+  /** Deletes via the global custom confirm popup (never window.confirm). */
   async function remove(service: ApiService) {
-    if (!window.confirm(`Delete service ${service.name}?`)) return;
+    const confirmed = await confirm({
+      title: "Delete service?",
+      message: `${service.name} will be permanently removed from your service list. This action cannot be undone.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     try {
       await apiFetch(`/api/v1/services/${service.id}`, { method: "DELETE" });
       removeService(service.id);
@@ -113,7 +177,7 @@ function ServicesListPage() {
         title="Services & Pricing"
         subtitle="Create and manage salon services with their price, duration and photo."
         actionLabel="Add Service"
-        onAction={() => setModalOpen(true)}
+        onAction={() => { setEditing(null); setModalOpen(true); }}
       />
 
       <section className="sl-card">
@@ -168,7 +232,7 @@ function ServicesListPage() {
                         <span className="sl-person">
                           {service.imageUrl
                             ? <img src={service.imageUrl} alt="" />
-                            : <span className="sl-avatar-fallback"><Scissors aria-hidden="true" /></span>}
+                            : <span className="sl-avatar-fallback" aria-hidden="true">{initial(service.name)}</span>}
                           <span>
                             <strong>{service.name}</strong>
                             {service.description && <small>{service.description}</small>}
@@ -184,6 +248,9 @@ function ServicesListPage() {
                       </td>
                       <td>
                         <div className="sl-actions">
+                          <button type="button" aria-label={`Edit ${service.name}`} onClick={() => { setEditing(service); setModalOpen(true); }}>
+                            <Pencil aria-hidden="true" />
+                          </button>
                           <button type="button" className="danger" aria-label={`Delete ${service.name}`} onClick={() => remove(service)}>
                             <Trash2 aria-hidden="true" />
                           </button>
@@ -232,8 +299,9 @@ function ServicesListPage() {
 
       {modalOpen && (
         <AddServiceModal
-          onClose={() => setModalOpen(false)}
-          onSave={addNewService}
+          initial={editing ? toInitialValues(editing) : undefined}
+          onClose={closeServiceModal}
+          onSave={saveService}
         />
       )}
       {toast && <div className="sl-toast" role="status">{toast}</div>}

@@ -21,12 +21,28 @@ export interface NewServiceValues {
   active: boolean;
   /** Selected photo file — uploaded to the API (stored in Cloudflare R2). */
   imageFile?: File;
+  /** Edit mode: true when the existing photo was removed (no new file). */
+  removeImage?: boolean;
+}
+
+/** Pre-filled values for editing an existing service. */
+export interface ServiceInitialValues {
+  name: string;
+  price: number;
+  /** Duration in minutes. */
+  duration: number;
+  description: string;
+  active: boolean;
+  /** Current photo URL (R2), if any — shown as the initial preview. */
+  imageUrl?: string | null;
 }
 
 export interface AddServiceModalProps {
   onClose: () => void;
-  /** Persists the new service; throws on API failure. */
+  /** Persists the service (create or update); throws on API failure. */
   onSave: (values: NewServiceValues) => Promise<void> | void;
+  /** Omit to create a new service; pass to edit an existing one. */
+  initial?: ServiceInitialValues;
 }
 
 /** Human-readable message from an API failure (field errors first). */
@@ -41,14 +57,22 @@ function errorText(err: unknown): string {
     : "Could not save the service. Please try again.";
 }
 
-export function AddServiceModal({ onClose, onSave }: AddServiceModalProps) {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [duration, setDuration] = useState("30");
-  const [description, setDescription] = useState("");
-  const [active, setActive] = useState(true);
+export function AddServiceModal({ onClose, onSave, initial }: AddServiceModalProps) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [price, setPrice] = useState(
+    initial ? String(initial.price) : "",
+  );
+  const [duration, setDuration] = useState(
+    initial ? String(initial.duration) : "30",
+  );
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [active, setActive] = useState(initial?.active ?? true);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | undefined>();
+  const [imagePreview, setImagePreview] = useState<string | undefined>(
+    initial?.imageUrl ?? undefined,
+  );
+  // Edit mode: the existing photo was removed and no new file was chosen.
+  const [existingImageRemoved, setExistingImageRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -106,6 +130,8 @@ export function AddServiceModal({ onClose, onSave }: AddServiceModalProps) {
   function removeImage() {
     setImageFile(null);
     setImagePreview(undefined);
+    // Editing with an existing photo: flag it so the API clears it.
+    if (initial?.imageUrl) setExistingImageRemoved(true);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -133,6 +159,7 @@ export function AddServiceModal({ onClose, onSave }: AddServiceModalProps) {
         description: description.trim(),
         active,
         imageFile: imageFile ?? undefined,
+        removeImage: !imageFile && existingImageRemoved,
       });
     } catch (err) {
       setError(errorText(err));
@@ -147,8 +174,12 @@ export function AddServiceModal({ onClose, onSave }: AddServiceModalProps) {
         <header className="as-header">
           <span className="as-header-icon" aria-hidden="true"><Scissors /></span>
           <div className="as-heading">
-            <h1 id="as-title">Add New Service</h1>
-            <p>Create a salon service with its price and duration.</p>
+            <h1 id="as-title">{initial ? "Edit Service" : "Add New Service"}</h1>
+            <p>
+              {initial
+                ? "Update this service's details, price and photo."
+                : "Create a salon service with its price and duration."}
+            </p>
           </div>
           <button type="button" className="as-close" aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>
         </header>
@@ -182,10 +213,10 @@ export function AddServiceModal({ onClose, onSave }: AddServiceModalProps) {
             </span>
             <div className="as-photo-actions">
               <label className="as-photo-btn" title="Choose service photo">
-                <Camera aria-hidden="true" /> {imageFile ? "Change Photo" : "Add Photo"}
+                <Camera aria-hidden="true" /> {imageFile || (initial?.imageUrl && !existingImageRemoved) ? "Change Photo" : "Add Photo"}
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onImageChange} aria-label="Choose service photo" />
               </label>
-              {imageFile && (
+              {(imageFile || (initial?.imageUrl && !existingImageRemoved)) && (
                 <button type="button" className="as-photo-remove" onClick={removeImage}>
                   <X aria-hidden="true" /> Remove
                 </button>
@@ -213,7 +244,7 @@ export function AddServiceModal({ onClose, onSave }: AddServiceModalProps) {
 
         <footer className="as-footer">
           <button type="button" className="as-cancel" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="submit" className="as-save" disabled={saving}>{saving ? "Saving…" : "Save Service"}</button>
+          <button type="submit" className="as-save" disabled={saving}>{saving ? "Saving…" : initial ? "Save Changes" : "Save Service"}</button>
         </footer>
       </form>
     </div>

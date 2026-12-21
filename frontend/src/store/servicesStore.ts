@@ -29,6 +29,8 @@ type ServicesState = {
   fetchServices: () => Promise<void>;
   /** Merge a freshly created service into the catalog. */
   addService: (service: ApiService) => void;
+  /** Replace a service in the catalog after a successful edit. */
+  updateService: (service: ApiService) => void;
   /** Drop a deleted service from the catalog. */
   removeService: (id: string) => void;
 };
@@ -62,6 +64,12 @@ export const useServicesStore = create<ServicesState>()((set, get) => ({
   },
   addService: (service) =>
     set((state) => ({ services: [...state.services, service] })),
+  updateService: (service) =>
+    set((state) => ({
+      services: state.services.map((item) =>
+        item.id === service.id ? service : item,
+      ),
+    })),
   removeService: (id) =>
     set((state) => ({
       services: state.services.filter((service) => service.id !== id),

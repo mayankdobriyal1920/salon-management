@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Noto_Sans_Devanagari } from "next/font/google";
 import { Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import "../styles/theme.scss";
 import "./globals.css";
 import "../styles/dashboard.css";
@@ -54,6 +55,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<div className="p-6 text-sm text-muted">Loading…</div>}>
           <AppShell>{children}</AppShell>
         </Suspense>
+        {/* Global confirm popup — call confirm({...}) from any component. */}
+        <ConfirmDialog />
       </body>
     </html>
   );
