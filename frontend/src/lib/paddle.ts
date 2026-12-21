@@ -6,6 +6,7 @@ import {
   type Paddle,
   type PaddleEventData,
 } from "@paddle/paddle-js";
+import { apiFetch } from "@/lib/auth-client";
 
 // Paddle.js is loaded from its CDN once and reused for every checkout.
 // Handlers are swappable so the plan page can react to the active checkout.
@@ -53,4 +54,73 @@ export function getPaddleInstance(): Promise<Paddle | undefined> {
     });
   }
   return instancePromise;
+}
+
+/** Create a server-bound transaction, open the overlay, and wait until our
+ *  signed webhook has actually provisioned the new plan. Resolves on success;
+ *  rejects if the user closes checkout, Paddle errors, or confirmation times
+ *  out. Callers stay on their page and refresh their own state afterwards. */
+export function checkoutAndWait(
+  planCode: string,
+  onMessage: (message: string) => void,
+): Promise<void> {
+  return (async () => {
+    const { transactionId } = await apiFetch<{ transactionId: string }>(
+      "/api/v1/subscriptions/checkout",
+      {
+        method: "POST",
+        body: JSON.stringify({ planCode }),
+      },
+    );
+    const paddle = await getPaddleInstance();
+    if (!paddle) throw new Error("Unable to load the payment checkout.");
+
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = (action: () => void) => {
+        if (settled) return;
+        settled = true;
+        setCheckoutHandlers({});
+        action();
+      };
+
+      setCheckoutHandlers({
+        onCompleted: () => {
+          onMessage("Payment received — confirming your plan…");
+          void (async () => {
+            for (let attempt = 0; attempt < 20; attempt += 1) {
+              await new Promise<void>((wait) => window.setTimeout(wait, 1500));
+              try {
+                const { subscription } = await apiFetch<{
+                  subscription: unknown;
+                }>("/api/v1/subscriptions/current");
+                if (subscription) {
+                  finish(() => resolve());
+                  return;
+                }
+              } catch {
+                // Transient errors are not failed payments — keep polling.
+              }
+            }
+            finish(() =>
+              reject(
+                new Error(
+                  "Payment received. We're still confirming — please refresh shortly.",
+                ),
+              ),
+            );
+          })();
+        },
+        onClosed: () =>
+          finish(() => reject(new Error("Checkout was closed before payment."))),
+        onError: (message) => finish(() => reject(new Error(message))),
+      });
+
+      onMessage("Complete your payment in the checkout window…");
+      paddle.Checkout.open({
+        transactionId,
+        settings: { variant: "one-page" },
+      });
+    });
+  })();
 }

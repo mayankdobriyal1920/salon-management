@@ -100,6 +100,22 @@ async function subscribe(req, res) {
       });
     }
 
+    // The free plan is a one-month, once-per-salon trial. Any historical row
+    // (even expired/cancelled) means it has already been used.
+    const { rows: usedRows } = await client.query(
+      `SELECT 1
+         FROM subscriptions s
+         JOIN plans p ON p.id = s.plan_id
+        WHERE s.salon_id = $1 AND lower(p.code) = 'free'
+        LIMIT 1`,
+      [id]
+    );
+    if (usedRows[0]) {
+      throw new ApiError(409, 'The free plan can only be used once.', {
+        code: 'FREE_PLAN_ALREADY_USED',
+      });
+    }
+
     // Close out the current active term; history is preserved.
     await client.query(
       `UPDATE subscriptions SET status = 'expired'
@@ -133,21 +149,34 @@ async function current(req, res) {
   const id = salonId(req);
   await query(LAZY_EXPIRE_SQL, [id]);
 
-  const { rows } = await query(
-    `SELECT s.id, s.status, s.starts_at, s.expires_at, s.auto_renew, s.amount_paid,
-            p.code, p.name, p.price, p.currency, p.billing_cycle,
-            p.duration_months, p.features
-       FROM subscriptions s
-       JOIN plans p ON p.id = s.plan_id
-      WHERE s.salon_id = $1 AND s.status = 'active'
-      ORDER BY s.expires_at DESC
-      LIMIT 1`,
-    [id]
-  );
+  const [subscriptionResult, freeResult] = await Promise.all([
+    query(
+      `SELECT s.id, s.status, s.starts_at, s.expires_at, s.auto_renew, s.amount_paid,
+              p.code, p.name, p.price, p.currency, p.billing_cycle,
+              p.duration_months, p.features
+         FROM subscriptions s
+         JOIN plans p ON p.id = s.plan_id
+        WHERE s.salon_id = $1 AND s.status = 'active'
+        ORDER BY s.expires_at DESC
+        LIMIT 1`,
+      [id]
+    ),
+    // Free is a once-per-salon trial — expose eligibility to the manage UI.
+    query(
+      `SELECT 1
+         FROM subscriptions s
+         JOIN plans p ON p.id = s.plan_id
+        WHERE s.salon_id = $1 AND lower(p.code) = 'free'
+        LIMIT 1`,
+      [id]
+    ),
+  ]);
+  const { rows } = subscriptionResult;
 
   // The joined row carries both subscription and plan columns.
   res.json({
     subscription: rows[0] ? serializeSubscription(rows[0], rows[0]) : null,
+    freeUsed: Boolean(freeResult.rows[0]),
   });
 }
 

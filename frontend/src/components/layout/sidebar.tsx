@@ -245,7 +245,7 @@ export function Sidebar({
                 : "Choose a plan to continue"}
             </p>
             <Link
-              href="/subscription"
+              href="/manage-subscription"
               onClick={onNavigate}
               className="mt-2 inline-flex text-xs font-semibold text-primary hover:underline"
             >

@@ -11,32 +11,12 @@ import {
   publicFetch,
 } from "@/lib/auth-client";
 import { formatINR } from "@/lib/format";
-import { getPaddleInstance, setCheckoutHandlers } from "@/lib/paddle";
+import { checkoutAndWait } from "@/lib/paddle";
+import {
+  FEATURE_LABELS,
+  type Plan,
+} from "@/lib/subscriptions";
 import "../../styles/subscription-plans.css";
-
-type Plan = {
-  id: string;
-  code: string;
-  name: string;
-  price: number;
-  currency: string;
-  billingCycle: string;
-  durationMonths: number;
-  features: Record<string, boolean>;
-};
-
-// Display order for the feature gates; the API sends camelCase keys.
-const FEATURE_LABELS: ReadonlyArray<readonly [string, string]> = [
-  ["dashboard", "Dashboard"],
-  ["appointments", "Appointments"],
-  ["customers", "Customer Management"],
-  ["services", "Services"],
-  ["staff", "Staff Management"],
-  ["billing", "Billing & POS"],
-  ["inventory", "Inventory"],
-  ["reportsAnalytics", "Reports & Analytics"],
-  ["marketingDashboard", "Marketing Dashboard"],
-];
 
 function priceLabel(plan: Plan): string {
   if (plan.price <= 0) return "Free";
@@ -120,65 +100,11 @@ export function SubscriptionPlansPage() {
         return;
       }
 
-      // Paid plans: the server creates a Paddle transaction bound to this
-      // salon; the client only opens it, it never chooses a price itself.
-      const { transactionId } = await apiFetch<{ transactionId: string }>(
-        "/api/v1/subscriptions/checkout",
-        {
-          method: "POST",
-          body: JSON.stringify({ planCode: plan.code }),
-        },
-      );
-      const paddle = await getPaddleInstance();
-      if (!paddle) throw new Error("Unable to load the payment checkout.");
-
-      // Paddle's client-side event fires before our signed webhook has
-      // provisioned the plan, so poll /current until it appears.
-      setCheckoutHandlers({
-        onCompleted: () => {
-          setPaymentMessage("Payment received — confirming your plan…");
-          void (async () => {
-            for (let attempt = 0; attempt < 20; attempt += 1) {
-              await new Promise<void>((resolve) =>
-                window.setTimeout(resolve, 1500),
-              );
-              try {
-                const { subscription } = await apiFetch<{
-                  subscription: unknown;
-                }>("/api/v1/subscriptions/current");
-                if (subscription) {
-                  setCheckoutHandlers({});
-                  router.push("/dashboard");
-                  return;
-                }
-              } catch {
-                // Keep polling; a transient error is not a failed payment.
-              }
-            }
-            setPaymentMessage(
-              "Payment received. We're still confirming — please refresh shortly.",
-            );
-            setSubmittingCode(null);
-          })();
-        },
-        onClosed: () => {
-          setCheckoutHandlers({});
-          setSubmittingCode(null);
-        },
-        onError: (message) => {
-          setCheckoutHandlers({});
-          setChooseError(message);
-          setSubmittingCode(null);
-        },
-      });
-
-      setPaymentMessage("Complete your payment in the checkout window…");
-      paddle.Checkout.open({
-        transactionId,
-        settings: { variant: "one-page" },
-      });
+      // Paid plans: server-bound transaction + overlay checkout. The helper
+      // waits for the signed webhook to provision the plan before returning.
+      await checkoutAndWait(plan.code, setPaymentMessage);
+      router.push("/dashboard");
     } catch (cause) {
-      setCheckoutHandlers({});
       if (cause instanceof ApiRequestError && cause.status === 401) {
         router.replace("/login");
         return;

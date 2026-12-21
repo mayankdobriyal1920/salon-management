@@ -1,0 +1,87 @@
+/* Manage Subscription — switch plans from inside the app shell. */
+.ms-layout {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.ms-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ms-back:hover { text-decoration: underline; }
+.ms-head { margin: 18px 0 24px; }
+.ms-head h1 {
+  font-size: clamp(24px, 2.6vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: var(--foreground);
+}
+.ms-head p {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ms-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: var(--primary-soft);
+}
+.ms-current-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.ms-current h2 {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--foreground);
+}
+.ms-current-meta {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ms-current-price {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.ms-current-price span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ms-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ms-current-badge {
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ms-note {
+  margin: 20px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ms-layout .sp-cards { margin-top: 28px; }
