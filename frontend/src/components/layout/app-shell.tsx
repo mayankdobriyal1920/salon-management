@@ -11,8 +11,10 @@ import {
 } from "@/lib/auth-client";
 import { useAuthStore } from "@/store/authStore";
 import { useSubscriptionStore } from "@/store/subscriptionStore";
+import { Logo } from "@/components/ui/logo";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
+import "../../styles/app-shell.css";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
@@ -82,12 +84,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (isFullscreenRoute) return <>{children}</>;
   if (subscriptionStatus !== "ready" || !user) {
     // Profile/subscription not confirmed yet — never flash app content.
+    // The official logo spins (with a soft pulsing halo) while the check
+    // runs; the text stays screen-reader-only.
     return (
       <div
         className="flex h-dvh items-center justify-center bg-background"
         role="status"
+        aria-label="Checking your plan"
       >
-        <span className="text-sm text-muted">Checking your plan…</span>
+        <div className="relative flex size-28 items-center justify-center">
+          <div
+            className="absolute inset-0 animate-pulse rounded-full bg-primary/10"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-3 rounded-full border border-primary/15"
+            aria-hidden="true"
+          />
+          <Logo width={72} height={72} className="app-boot-mark" />
+        </div>
+        <span className="sr-only">Checking your plan…</span>
       </div>
     );
   }

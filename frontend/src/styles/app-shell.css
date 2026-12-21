@@ -1,0 +1,14 @@
+/* App boot loader — the official logo spins while the salon's plan is
+   confirmed. The global prefers-reduced-motion guard in globals.css already
+   disables this animation for users who ask for reduced motion. */
+
+.app-boot-mark {
+  animation: app-boot-rotate 2.8s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes app-boot-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
