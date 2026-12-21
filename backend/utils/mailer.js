@@ -43,4 +43,31 @@ async function sendOtpEmail({ to, otp, salonName, expiresInMinutes }) {
   });
 }
 
-module.exports = { transporter, setMailSender, sendOtpEmail };
+async function sendResetPasswordEmail({ to, otp, expiresInMinutes }) {
+  await send({
+    from: config.mail.from,
+    to,
+    subject: 'Reset your SalonDesk password',
+    text:
+      `Your SalonDesk password reset code is ${otp}.\n` +
+      `It expires in ${expiresInMinutes} minutes. ` +
+      'If you did not request this, you can ignore this email.',
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#140d25;max-width:520px">
+        <h2 style="color:#7730bb">Reset your password</h2>
+        <p>Your SalonDesk password reset code is:</p>
+        <div style="font-size:32px;letter-spacing:8px;font-weight:700;margin:18px 0">${otp}</div>
+        <p style="color:#48495c">This code expires in ${expiresInMinutes} minutes.</p>
+        <p style="color:#48495c">Enter this code on the reset screen, then choose a new password.</p>
+        <p style="color:#48495c;font-size:12px">If you did not request this, you can ignore this email.</p>
+      </div>
+    `,
+  });
+}
+
+module.exports = {
+  transporter,
+  setMailSender,
+  sendOtpEmail,
+  sendResetPasswordEmail,
+};

@@ -137,3 +137,34 @@ export function resendOtpCode(
     { method: "POST", body: JSON.stringify({ verificationToken }) },
   );
 }
+
+export type ForgotPasswordResponse = {
+  message: string;
+  email: string;
+};
+
+export type ResetPasswordRequest = {
+  email: string;
+  otp: string;
+  newPassword: string;
+};
+
+export function forgotPassword(
+  email: string,
+): Promise<ForgotPasswordResponse> {
+  return publicFetch<ForgotPasswordResponse>("/api/v1/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim() }),
+  });
+}
+
+export function resetPassword(
+  email: string,
+  otp: string,
+  newPassword: string,
+): Promise<AuthResponse> {
+  return publicFetch<AuthResponse>("/api/v1/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ email, otp, newPassword }),
+  });
+}

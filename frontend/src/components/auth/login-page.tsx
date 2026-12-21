@@ -157,7 +157,7 @@ export function LoginPage() {
         </label>
 
         <div className="auth-forgot">
-          <Link href="/reset-password">Forgot password?</Link>
+          <Link href="/forgot-password">Forgot password?</Link>
         </div>
 
         <button className="auth-primary" type="submit" disabled={submitting}>
