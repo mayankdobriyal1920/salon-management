@@ -19,6 +19,7 @@ import AddServiceModal, {
   type ServiceInitialValues,
 } from "./add-service-modal";
 import { apiFetch } from "@/lib/auth-client";
+import { avatarColor } from "@/lib/avatarColor";
 import { useServicesStore, type ApiService } from "@/store/servicesStore";
 import { confirm } from "@/store/confirmStore";
 import "../../styles/services-list.css";
@@ -35,28 +36,6 @@ function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
-}
-
-/** Fallback avatar palette — services without a photo get a solid colour
- *  circle. The colour is hashed from the service id, so it is stable across
- *  renders/pages (no jumping around on re-fetch) but looks random. */
-const AVATAR_COLORS = [
-  "#7C3AED", // violet
-  "#2563EB", // blue
-  "#0D9488", // teal
-  "#16A34A", // green
-  "#D97706", // amber
-  "#E11D48", // rose
-  "#DB2777", // pink
-  "#4F46E5", // indigo
-];
-
-function avatarColor(seed: string): string {
-  let hash = 5381;
-  for (let i = 0; i < seed.length; i++) {
-    hash = ((hash << 5) + hash + seed.charCodeAt(i)) >>> 0;
-  }
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 }
 
 /** API row → edit-modal prefill values. */
