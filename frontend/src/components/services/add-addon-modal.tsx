@@ -1,75 +1,90 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- media previews are static assets / data URLs */
+/* eslint-disable @next/next/no-img-element -- photo preview is a data URL */
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import {
-  Check,
-  Info,
-  Plus,
-  Scissors,
-  Settings2,
-  Sparkles,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { Camera, Sparkles, X } from "lucide-react";
+import { ApiRequestError } from "@/lib/auth-client";
+import { ADDON_CATEGORIES } from "@/store/addonsStore";
 import "../../styles/add-addon-modal.css";
 
 export interface NewAddonValues {
   name: string;
-  code: string;
-  category: number;
+  category: string;
   price: number;
+  /** Duration in minutes. */
   duration: number;
-  active: boolean;
   description: string;
-  media: string[];
-  /** online booking, customer app, popular, multiple services */
-  settings: [boolean, boolean, boolean, boolean];
-  links: number[];
+  active: boolean;
+  /** Selected photo file — uploaded to the API (stored in Cloudflare R2). */
+  imageFile?: File;
+  /** Edit mode: true when the existing photo was removed (no new file). */
+  removeImage?: boolean;
+}
+
+/** Pre-filled values for editing an existing add-on. */
+export interface AddonInitialValues {
+  name: string;
+  category: string;
+  price: number;
+  /** Duration in minutes. */
+  duration: number;
+  description: string;
+  active: boolean;
+  /** Current photo URL (R2), if any — shown as the initial preview. */
+  imageUrl?: string | null;
 }
 
 export interface AddAddonModalProps {
-  categories: string[];
-  services: string[];
-  defaultCode?: string;
   onClose: () => void;
-  onSave: (values: NewAddonValues) => void;
+  /** Persists the add-on (create or update); throws on API failure. */
+  onSave: (values: NewAddonValues) => Promise<void> | void;
+  /** Omit to create a new add-on; pass to edit an existing one. */
+  initial?: AddonInitialValues;
 }
 
-const SECTIONS: Array<{ label: string; icon: LucideIcon }> = [
-  { label: "Basic Details", icon: Settings2 },
-  { label: "Applicable Services", icon: Scissors },
-  { label: "More Settings", icon: Users },
-];
+/** Human-readable message from an API failure (field errors first). */
+function errorText(err: unknown): string {
+  if (err instanceof ApiRequestError && err.body && typeof err.body === "object") {
+    const fieldErrors = (err.body as { fieldErrors?: Record<string, string> }).fieldErrors;
+    const first = fieldErrors && Object.values(fieldErrors)[0];
+    if (first) return first;
+  }
+  return err instanceof Error && err.message
+    ? err.message
+    : "Could not save the add-on. Please try again.";
+}
 
-const SETTING_LABELS = [
-  "Show in online booking",
-  "Show in customer app",
-  "Mark as popular",
-  "Allow with multiple services",
-];
-
-export function AddAddonModal({
-  categories,
-  services,
-  defaultCode = "",
-  onClose,
-  onSave,
-}: AddAddonModalProps) {
-  const [section, setSection] = useState(0);
-  const [name, setName] = useState("");
-  const [code, setCode] = useState(defaultCode);
-  const [category, setCategory] = useState(0);
-  const [price, setPrice] = useState("0");
-  const [duration, setDuration] = useState("15");
-  const [unit, setUnit] = useState("1");
-  const [active, setActive] = useState(true);
-  const [description, setDescription] = useState("");
-  const [media, setMedia] = useState<string[]>([]);
-  const [settings, setSettings] = useState<[boolean, boolean, boolean, boolean]>([true, true, false, true]);
-  const [links, setLinks] = useState<number[]>([]);
+export function AddAddonModal({ onClose, onSave, initial }: AddAddonModalProps) {
+  const [name, setName] = useState(initial?.name ?? "");
+  // A stored category outside the fixed list stays selectable while editing.
+  const [categoryOptions] = useState<string[]>(() => {
+    const options: string[] = [...ADDON_CATEGORIES];
+    if (initial?.category && !options.includes(initial.category)) {
+      options.push(initial.category);
+    }
+    return options;
+  });
+  const [category, setCategory] = useState(initial?.category ?? categoryOptions[0]);
+  const [price, setPrice] = useState(initial ? String(initial.price) : "");
+  const [duration, setDuration] = useState(
+    initial ? String(initial.duration) : "15",
+  );
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [active, setActive] = useState(initial?.active ?? true);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | undefined>(
+    initial?.imageUrl ?? undefined,
+  );
+  // Edit mode: the existing photo was removed and no new file was chosen.
+  const [existingImageRemoved, setExistingImageRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const dialogRef = useRef<HTMLFormElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -78,7 +93,7 @@ export function AddAddonModal({
     restoreFocusRef.current = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    dialogRef.current?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea")?.focus();
+    dialogRef.current?.querySelector<HTMLElement>("input:not([type=hidden])")?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -89,7 +104,7 @@ export function AddAddonModal({
       if (event.key !== "Tab" || !dialogRef.current) return;
       const focusable = Array.from(
         dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )
       ).filter((element) => element.offsetParent !== null);
       if (!focusable.length) return;
@@ -112,98 +127,57 @@ export function AddAddonModal({
     };
   }, [onClose]);
 
-  function toggleSetting(index: number) {
-    setSettings((current) => {
-      const next = [...current] as [boolean, boolean, boolean, boolean];
-      next[index] = !next[index];
-      return next;
-    });
+  function onImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setImageFile(file);
+    // Data URL is only a local preview; the file itself is what gets uploaded.
+    const reader = new FileReader();
+    reader.onload = () => setImagePreview(String(reader.result));
+    reader.readAsDataURL(file);
   }
 
-  function toggleLink(index: number) {
-    setLinks((current) => current.includes(index) ? current.filter((value) => value !== index) : [...current, index]);
+  function removeImage() {
+    setImageFile(null);
+    setImagePreview(undefined);
+    // Editing with an existing photo: flag it so the API clears it.
+    if (initial?.imageUrl) setExistingImageRemoved(true);
   }
 
-  function onMediaChange(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []).slice(0, 5 - media.length);
-    files.forEach((file) => {
-      if (!file.type.startsWith("image/")) return;
-      const reader = new FileReader();
-      reader.onload = () => setMedia((current) => (current.length < 5 ? [...current, String(reader.result)] : current));
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const minutes = Number(duration) * Number(unit);
+    if (saving) return;
     if (!name.trim()) {
       setError("Enter an add-on name.");
-      setSection(0);
       return;
     }
-    if (!(minutes > 0)) {
-      setError("Enter a duration of at least one minute.");
-      setSection(0);
-      return;
-    }
-    if (!(Number(price) >= 0)) {
+    if (price.trim() === "" || !(Number(price) >= 0)) {
       setError("Enter a valid price.");
-      setSection(0);
       return;
     }
-    onSave({
-      name: name.trim(),
-      code: code.trim(),
-      category,
-      price: Number(price),
-      duration: Math.round(minutes),
-      active,
-      description: description.trim(),
-      media,
-      settings,
-      links,
-    });
+    if (!(Number(duration) > 0)) {
+      setError("Enter a duration of at least one minute.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave({
+        name: name.trim(),
+        category,
+        price: Number(price),
+        duration: Math.round(Number(duration)),
+        description: description.trim(),
+        active,
+        imageFile: imageFile ?? undefined,
+        removeImage: !imageFile && existingImageRemoved,
+      });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
   }
-
-  function field(label: ReactNode, control: ReactNode, className = "") {
-    return <label className={`ad-field ${className}`}><span>{label}</span>{control}</label>;
-  }
-
-  const mediaCard = (
-    <div className="ad-card">
-      <h3 className="ad-with-info">Add-on Media <Info aria-hidden="true" /></h3>
-      <div className="ad-media-list">
-        {media.map((src, index) => (
-          <span className="ad-media-item" key={`${src}-${index}`}>
-            <img src={src} alt="" />
-            <button type="button" aria-label="Remove image" onClick={() => setMedia((current) => current.filter((_, i) => i !== index))}>
-              <X aria-hidden="true" />
-            </button>
-          </span>
-        ))}
-        {media.length < 5 && (
-          <label className="ad-add-media">
-            <Plus aria-hidden="true" />
-            <span>Add Image<small>(Up to 5)</small></span>
-            <input type="file" accept="image/*" multiple onChange={onMediaChange} aria-label="Add images" />
-          </label>
-        )}
-      </div>
-    </div>
-  );
-
-  const settingsCard = (
-    <div className="ad-card">
-      <h3>Add-on Settings</h3>
-      {SETTING_LABELS.map((label, index) => (
-        <label className="ad-setting" key={label}>
-          <input type="checkbox" checked={settings[index]} onChange={() => toggleSetting(index)} />
-          <span>{label}</span><Info aria-hidden="true" />
-        </label>
-      ))}
-    </div>
-  );
 
   return (
     <div className="ad-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -211,115 +185,81 @@ export function AddAddonModal({
         <header className="ad-header">
           <span className="ad-header-icon" aria-hidden="true"><Sparkles /></span>
           <div className="ad-heading">
-            <h1 id="ad-title">Add New Add-on</h1>
-            <p>Create an add-on service with pricing, duration and booking options.</p>
+            <h1 id="ad-title">{initial ? "Edit Add-on" : "Add New Add-on"}</h1>
+            <p>
+              {initial
+                ? "Update this add-on's details and pricing."
+                : "Create an add-on service with its price and duration."}
+            </p>
           </div>
           <button type="button" className="ad-close" aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>
         </header>
 
         <div className="ad-body">
-          <nav className="ad-menu" aria-label="New add-on sections">
-            {SECTIONS.map(({ label, icon: Icon }, index) => (
-              <button
-                key={label}
-                type="button"
-                className={section === index ? "active" : ""}
-                aria-pressed={section === index}
-                onClick={() => { setSection(index); setError(null); }}
-              >
-                <Icon aria-hidden="true" /> {label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="ad-content">
-            <h2>{SECTIONS[section].label}</h2>
-
-            {section === 0 && (
-              <>
-                <div className="ad-grid">
-                  {field(<>Add-on Name <em>*</em></>, <input value={name} onChange={(event) => { setName(event.target.value); setError(null); }} placeholder="e.g. Hair Serum" maxLength={70} required />)}
-                  {field("Add-on Code (Optional)", <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Auto-generated" maxLength={32} />)}
-                  {field(<>Category <em>*</em></>, (
-                    <span className="ad-select-wrap">
-                      <Scissors aria-hidden="true" />
-                      <select value={category} onChange={(event) => setCategory(Number(event.target.value))}>
-                        {categories.map((label, index) => <option key={label} value={index}>{label} Add-on</option>)}
-                      </select>
-                    </span>
-                  ))}
-                  {field(<>Price (₹) <em>*</em></>, <input type="number" min="0" value={price} onChange={(event) => setPrice(event.target.value)} required />)}
-                  <div className="ad-field">
-                    <span>Duration <em>*</em></span>
-                    <span className="ad-duration">
-                      <input type="number" min="0" step="any" value={duration} onChange={(event) => setDuration(event.target.value)} required />
-                      <select value={unit} onChange={(event) => setUnit(event.target.value)} aria-label="Duration unit">
-                        <option value="1">Minutes</option>
-                        <option value="60">Hours</option>
-                      </select>
-                    </span>
-                  </div>
-                  <div className="ad-field">
-                    <span>Status</span>
-                    <span className="ad-status">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={active}
-                        aria-label="Add-on status"
-                        className={`ad-switch ${active ? "on" : ""}`}
-                        onClick={() => setActive(!active)}
-                      ><span /></button>
-                      <strong>{active ? "Active (Visible to customers)" : "Inactive (Hidden from customers)"}</strong>
-                    </span>
-                  </div>
-                  <label className="ad-field ad-description">
-                    <span>Description</span>
-                    <textarea maxLength={250} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe this add-on…" />
-                    <small className="ad-counter">{description.length}/250</small>
-                  </label>
-                </div>
-                <div className="ad-cards">{mediaCard}{settingsCard}</div>
-              </>
-            )}
-
-            {section === 1 && (
-              <div className="ad-card">
-                <h3>Applicable Services</h3>
-                <p className="ad-note">Select the main services this add-on can be offered with.</p>
-                <div className="ad-links">
-                  {services.map((label, index) => (
-                    <label className="ad-setting" key={label}>
-                      <input type="checkbox" checked={links.includes(index)} onChange={() => toggleLink(index)} />
-                      <span>{label}</span>
-                      <Check aria-hidden="true" />
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {section === 2 && (
-              <div className="ad-stack">
-                {settingsCard}
-                <div className="ad-card">
-                  <h3>Status</h3>
-                  <label className="ad-setting">
-                    <input type="checkbox" checked={active} onChange={() => setActive(!active)} />
-                    <span>Active (visible to customers)</span><Info aria-hidden="true" />
-                  </label>
-                  <p className="ad-note">Add-on code: {code || "Auto-generated"}</p>
-                </div>
-              </div>
-            )}
-
-            {error && <p className="ad-error" role="alert">{error}</p>}
+          <div className="ad-grid">
+            <label className="ad-field ad-wide">
+              <span>Add-on Name <em>*</em></span>
+              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Hair Serum" maxLength={120} required />
+            </label>
+            <label className="ad-field">
+              <span>Category <em>*</em></span>
+              <select value={category} onChange={(event) => setCategory(event.target.value)} required>
+                {categoryOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+            </label>
+            <label className="ad-field">
+              <span>Price (₹) <em>*</em></span>
+              <input type="number" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="0" required />
+            </label>
+            <label className="ad-field">
+              <span>Duration (minutes) <em>*</em></span>
+              <input type="number" min="1" max="1440" step="1" value={duration} onChange={(event) => setDuration(event.target.value)} required />
+            </label>
+            <label className="ad-field ad-wide">
+              <span>Description <span className="ad-optional">(Optional)</span></span>
+              <textarea maxLength={250} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Briefly describe this add-on…" />
+              <small className="ad-counter">{description.length}/250</small>
+            </label>
           </div>
+
+          <div className="ad-photo-row">
+            <span className="ad-photo">
+              {imagePreview
+                ? <img src={imagePreview} alt="Add-on photo preview" />
+                : <span className="ad-photo-empty"><Sparkles aria-hidden="true" /></span>}
+            </span>
+            <div className="ad-photo-actions">
+              <label className="ad-photo-btn" title="Choose add-on photo">
+                <Camera aria-hidden="true" /> {imageFile || (initial?.imageUrl && !existingImageRemoved) ? "Change Photo" : "Add Photo"}
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onImageChange} aria-label="Choose add-on photo" />
+              </label>
+              {(imageFile || (initial?.imageUrl && !existingImageRemoved)) && (
+                <button type="button" className="ad-photo-remove" onClick={removeImage}>
+                  <X aria-hidden="true" /> Remove
+                </button>
+              )}
+              <small>Optional · JPEG, PNG or WebP · up to 5 MB</small>
+            </div>
+          </div>
+
+          <div className="ad-status-row">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={active}
+              aria-label="Add-on status"
+              className={`ad-switch ${active ? "on" : ""}`}
+              onClick={() => setActive(!active)}
+            ><span /></button>
+            <strong>{active ? "Active (Visible to customers)" : "Inactive (Hidden from customers)"}</strong>
+          </div>
+
+          {error && <p className="ad-error" role="alert">{error}</p>}
         </div>
 
         <footer className="ad-footer">
-          <button type="button" className="ad-cancel" onClick={onClose}>Cancel</button>
-          <button type="submit" className="ad-save"><Plus aria-hidden="true" /> Add Add-on</button>
+          <button type="button" className="ad-cancel" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="submit" className="ad-save" disabled={saving}>{saving ? "Saving…" : initial ? "Save Changes" : "Add Add-on"}</button>
         </footer>
       </form>
     </div>
