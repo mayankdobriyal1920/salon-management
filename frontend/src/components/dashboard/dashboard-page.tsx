@@ -8,10 +8,8 @@ import {
   Scissors as ScissorsIcon,
   IndianRupee as RupeeIcon,
   Users as UsersIcon2,
-  Activity,
   BarChart3,
   Receipt,
-  ShieldCheck,
   Wallet,
   Zap,
 } from "lucide-react";
@@ -45,13 +43,6 @@ const RECENT_BILLS = [
   { no: "SD-1026", customer: "Vikas Jain", amount: "₹1,200", payment: "Card", time: "10:55 AM" },
   { no: "SD-1025", customer: "Rohit Verma", amount: "₹350", payment: "UPI", time: "10:30 AM" },
   { no: "SD-1024", customer: "Priya Sharma", amount: "₹2,200", payment: "Card", time: "10:05 AM" },
-];
-
-const LIVE_SALON = [
-  { label: "Waiting", count: 3, color: "yellow", icon: UsersIcon },
-  { label: "In Service", count: 4, color: "lavender", icon: ScissorsIcon },
-  { label: "Ready to Bill", count: 2, color: "blue", icon: Receipt },
-  { label: "Completed", count: 18, color: "mint", icon: ShieldCheck },
 ];
 
 function DashboardPage() {
@@ -113,33 +104,8 @@ function DashboardPage() {
         </div>
       </div>
 
-      {/* Split: Live Salon + Revenue Trend */}
-      <div className="dashboard-split">
-        {/* Live Salon */}
-        <section className="dashboard-card">
-          <div className="dashboard-spread">
-            <div className="dashboard-section-title">
-              <Activity width={20} height={20} aria-hidden="true" />
-              Live Salon
-              <span className="dashboard-pill live">● Salon Open</span>
-            </div>
-            <button className="dashboard-link" onClick={() => router.push("/live-salon")}>
-              View Full Activity →
-            </button>
-          </div>
-          <div className="dashboard-live-grid">
-            {LIVE_SALON.map((item) => (
-              <div key={item.label} className={`dashboard-live-item ${item.color}`}>
-                <item.icon width={28} height={28} aria-hidden="true" />
-                <b style={{ fontSize: "0.9em" }}>{item.label}</b>
-                <strong>{item.count}</strong>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Revenue Trend */}
-        <section className="dashboard-card">
+      {/* Revenue Trend */}
+      <section className="dashboard-card">
           <div className="dashboard-spread">
             <div className="dashboard-section-title">
               <BarChart3 width={20} height={20} aria-hidden="true" />
@@ -187,8 +153,7 @@ function DashboardPage() {
               ))}
             </svg>
           </div>
-        </section>
-      </div>
+      </section>
 
       {/* Second split: Today's Appointments + Recent Bills */}
       <div className="dashboard-split" style={{ gridTemplateColumns: "1.24fr 1fr" }}>
