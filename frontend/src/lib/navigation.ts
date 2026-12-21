@@ -46,9 +46,29 @@ export const ROLE_LABELS: Record<Role, string> = {
   superAdmin: "Super Admin",
 };
 
+/**
+ * Maps a backend `users.role` value (DB check: owner | admin | receptionist |
+ * staff | super_admin) onto the frontend Role used for nav + labels.
+ */
+export function toNavRole(apiRole: string): Role {
+  switch (apiRole) {
+    case "owner":
+      return "owner";
+    case "admin":
+      return "manager";
+    case "receptionist":
+      return "receptionist";
+    case "staff":
+      return "staff";
+    case "super_admin":
+      return "superAdmin";
+    default:
+      return "owner";
+  }
+}
+
 const ownerNav: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Live Salon", href: "/live-salon", icon: Activity, statusDot: true },
   { label: "Appointments", href: "/appointments", icon: CalendarDays },
   { label: "Customers", href: "/customers", icon: Users },
   { label: "Services & Pricing", href: "/services", icon: Scissors },
@@ -117,7 +137,6 @@ const ownerNav: NavItem[] = [
 ];
 
 const receptionistNav: NavItem[] = [
-  { label: "Live Salon", href: "/live-salon", icon: Activity, statusDot: true },
   { label: "Appointments", href: "/appointments", icon: CalendarDays },
   { label: "Customers", href: "/customers", icon: Users },
   {

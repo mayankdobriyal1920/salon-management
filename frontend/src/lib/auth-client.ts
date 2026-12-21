@@ -21,6 +21,11 @@ export type AuthResponse = {
   user: SessionUser;
 };
 
+/** Response of GET /api/v1/auth/me. */
+export type MeResponse = {
+  user: SessionUser;
+};
+
 export function saveSession(session: AuthResponse): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(TOKEN_KEY, session.token);

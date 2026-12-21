@@ -3,14 +3,23 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, CalendarDays, ChevronDown, CircleHelp, Menu, Search } from "lucide-react";
-import { Logo } from "@/components/ui/logo";
-import { ROLE_LABELS, type Role } from "@/lib/navigation";
+import { Bell, ChevronDown, Menu, Search } from "lucide-react";
+import type { SessionUser } from "@/lib/auth-client";
+import { ROLE_LABELS, toNavRole } from "@/lib/navigation";
 
 interface TopbarProps {
-  role: Role;
-  onRoleChange: (role: Role) => void;
+  /** Logged-in user from GET /api/v1/auth/me. */
+  user: SessionUser;
   onMenuClick: () => void;
+}
+
+/** "Amit Sharma" → "AS" for the avatar bubble. */
+function initialsOf(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0][0] ?? "";
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "";
+  return (first + last).toUpperCase();
 }
 
 function Popover({
@@ -69,9 +78,12 @@ function Popover({
   );
 }
 
-export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
+export function Topbar({ user, onMenuClick }: TopbarProps) {
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
+  // One salon per profile — the name comes from the API session, not storage.
+  const salonName = user.salonName ?? "SalonDesk";
+  const roleLabel = ROLE_LABELS[toNavRole(user.role)];
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -99,46 +111,12 @@ export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
         <Menu className="size-5" />
       </button>
 
-      <Popover
-        label="Select salon and branch"
-        align="left"
-        trigger={
-          <>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full">
-              <Logo width={36} height={36} />
-            </span>
-            <span className="hidden min-w-0 text-left sm:block">
-              <span className="block truncate text-sm font-semibold leading-tight text-foreground">
-                Elite Unisex Salon
-              </span>
-              <span className="block truncate text-xs leading-tight text-muted">
-                Main Branch
-              </span>
-            </span>
-            <ChevronDown className="size-4 shrink-0 text-muted" />
-          </>
-        }
+      <span
+        className="hidden min-w-0 truncate text-sm font-semibold text-foreground sm:block"
+        title={salonName}
       >
-        {(close) => (
-          <>
-            <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
-              Branches
-            </p>
-            {["Main Branch", "Kothrud Branch"].map((branch) => (
-              <button
-                key={branch}
-                type="button"
-                role="menuitem"
-                onClick={close}
-                className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-left text-sm text-foreground hover:bg-primary-soft"
-              >
-                <span className="size-2 rounded-full bg-success" />
-                {branch}
-              </button>
-            ))}
-          </>
-        )}
-      </Popover>
+        {salonName}
+      </span>
 
       <form
         className="relative ml-auto hidden min-w-0 flex-1 justify-center md:flex lg:max-w-sm"
@@ -172,15 +150,6 @@ export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
         </span>
         <button
           type="button"
-          className="hidden h-10 items-center gap-2 rounded-control px-2 text-sm text-secondary hover:bg-primary-soft hover:text-primary sm:flex"
-          aria-label="Choose date: Tue, 15 Dec 2026"
-        >
-          <CalendarDays className="size-4" />
-          <span className="hidden lg:inline">Tue, 15 Dec 2026</span>
-          <ChevronDown className="size-4" />
-        </button>
-        <button
-          type="button"
           aria-label="Notifications, 1 unread"
           className="relative flex size-10 items-center justify-center rounded-control text-secondary hover:bg-primary-soft hover:text-primary"
         >
@@ -189,28 +158,19 @@ export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
             1
           </span>
         </button>
-        <button
-          type="button"
-          aria-label="Help"
-          title="Help"
-          className="hidden size-10 items-center justify-center rounded-control text-secondary hover:bg-primary-soft hover:text-primary sm:flex"
-        >
-          <CircleHelp className="size-5" />
-        </button>
-
         <Popover
-          label="Account and role preview"
+          label="Account"
           trigger={
             <>
               <span className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
-                AS
+                {initialsOf(user.fullName)}
               </span>
               <span className="hidden min-w-0 text-left lg:block">
                 <span className="block truncate text-sm font-semibold leading-tight text-foreground">
-                  Amit Sharma
+                  {user.fullName}
                 </span>
                 <span className="block truncate text-xs leading-tight text-muted">
-                  {ROLE_LABELS[role]}
+                  {roleLabel}
                 </span>
               </span>
               <ChevronDown className="hidden size-4 text-muted lg:block" />
@@ -221,32 +181,10 @@ export function Topbar({ role, onRoleChange, onMenuClick }: TopbarProps) {
             <>
               <div className="border-b border-border-soft px-2 pb-2">
                 <p className="text-sm font-semibold text-foreground">
-                  Amit Sharma
+                  {user.fullName}
                 </p>
-                <p className="text-xs text-muted">amit.sharma@salondesk.in</p>
+                <p className="text-xs text-muted">{user.email}</p>
               </div>
-              <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
-                Preview role (demo)
-              </p>
-              {(Object.keys(ROLE_LABELS) as Role[]).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onRoleChange(item);
-                    close();
-                  }}
-                  className={`flex w-full items-center justify-between rounded-control px-2 py-2 text-left text-sm hover:bg-primary-soft ${
-                    item === role
-                      ? "font-semibold text-primary"
-                      : "text-foreground"
-                  }`}
-                >
-                  {ROLE_LABELS[item]}
-                  {item === role && <span aria-hidden="true">✓</span>}
-                </button>
-              ))}
               <Link
                 href="/settings"
                 role="menuitem"

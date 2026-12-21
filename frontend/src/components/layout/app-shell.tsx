@@ -3,8 +3,14 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { NAV_BY_ROLE, type Role } from "@/lib/navigation";
-import { ApiRequestError, apiFetch, getToken } from "@/lib/auth-client";
+import { NAV_BY_ROLE, toNavRole } from "@/lib/navigation";
+import {
+  ApiRequestError,
+  apiFetch,
+  getToken,
+  type MeResponse,
+  type SessionUser,
+} from "@/lib/auth-client";
 import type { CurrentSubscription } from "@/lib/subscriptions";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
@@ -12,9 +18,11 @@ import { Topbar } from "./topbar";
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
-  const [role, setRole] = useState<Role>("owner");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Logged-in user from GET /api/v1/auth/me — drives the header profile and,
+  // via its role, the sidebar navigation set.
+  const [me, setMe] = useState<SessionUser | null>(null);
   // Access gate for app pages: the salon must hold an active subscription
   // (even the free plan has to be chosen on /subscription) before any
   // dashboard/app screen is rendered. The same response feeds the sidebar's
@@ -46,12 +54,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     let active = true;
     void (async () => {
       try {
-        const data = await apiFetch<{ subscription: CurrentSubscription | null }>(
-          "/api/v1/subscriptions/current",
-        );
+        const [meResponse, subResponse] = await Promise.all([
+          apiFetch<MeResponse>("/api/v1/auth/me"),
+          apiFetch<{ subscription: CurrentSubscription | null }>(
+            "/api/v1/subscriptions/current",
+          ),
+        ]);
         if (!active) return;
-        if (data.subscription) {
-          setSubscription(data.subscription);
+        setMe(meResponse.user);
+        if (subResponse.subscription) {
+          setSubscription(subResponse.subscription);
           setSubscriptionOk(true);
         } else {
           router.replace("/subscription");
@@ -74,8 +86,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname, isFullscreenRoute, router]);
 
   if (isFullscreenRoute) return <>{children}</>;
-  if (!subscriptionOk) {
-    // Subscription not confirmed yet — never flash app content.
+  if (!subscriptionOk || !me) {
+    // Profile/subscription not confirmed yet — never flash app content.
     return (
       <div
         className="flex h-dvh items-center justify-center bg-background"
@@ -86,6 +98,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  // Sidebar nav + header labels follow the role the API reports for this user.
+  const role = toNavRole(me.role);
   const items = NAV_BY_ROLE[role];
 
   return (
@@ -131,11 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar
-          role={role}
-          onRoleChange={setRole}
-          onMenuClick={() => setMobileNavOpen(true)}
-        />
+        <Topbar user={me} onMenuClick={() => setMobileNavOpen(true)} />
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
           {children}
         </main>
