@@ -4,10 +4,13 @@ const healthRoute = require('./health');
 const authRoute = require('./auth');
 const onboardingRoute = require('./onboarding');
 const subscriptionRoute = require('./subscriptions');
+const webhookRoute = require('./webhooks');
 
 const router = Router();
 
 router.use('/health', healthRoute);
+// Webhook alias matching the URL configured in Paddle Dashboard.
+router.use('/webhooks', webhookRoute);
 // Canonical versioned API (matches the frontend's NEXT_PUBLIC_API_BASE_URL).
 router.use('/api/v1/auth', authRoute);
 router.use('/api/v1/onboarding', onboardingRoute);

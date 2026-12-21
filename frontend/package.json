@@ -10,6 +10,7 @@
     "check:contrast": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
+    "@paddle/paddle-js": "^1.6.6",
     "lucide-react": "^1.92.0",
     "next": "16.5.1",
     "react": "19.3.1",

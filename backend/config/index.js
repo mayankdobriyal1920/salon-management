@@ -51,4 +51,13 @@ module.exports = {
     resendCooldownSeconds:
       parseInt(process.env.OTP_RESEND_COOLDOWN_SECONDS, 10) || 60,
   },
+  paddle: {
+    // Required only for paid checkouts / webhooks; the rest of the API works
+    // without them so local development and tests stay self-contained.
+    apiKey: process.env.PADDLE_API_KEY || '',
+    webhookSecret: process.env.PADDLE_WEBHOOK_SECRET || '',
+    environment:
+      process.env.PADDLE_ENVIRONMENT ||
+      (isProduction ? 'production' : 'sandbox'),
+  },
 };

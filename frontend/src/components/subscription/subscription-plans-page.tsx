@@ -11,6 +11,7 @@ import {
   publicFetch,
 } from "@/lib/auth-client";
 import { formatINR } from "@/lib/format";
+import { getPaddleInstance, setCheckoutHandlers } from "@/lib/paddle";
 import "../../styles/subscription-plans.css";
 
 type Plan = {
@@ -59,6 +60,7 @@ export function SubscriptionPlansPage() {
   const [loadError, setLoadError] = useState("");
   const [submittingCode, setSubmittingCode] = useState<string | null>(null);
   const [chooseError, setChooseError] = useState("");
+  const [paymentMessage, setPaymentMessage] = useState("");
   // Bumping this re-runs the load effect (Try Again button).
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -105,13 +107,78 @@ export function SubscriptionPlansPage() {
     if (submittingCode) return;
     setSubmittingCode(plan.code);
     setChooseError("");
+    setPaymentMessage("");
+
     try {
-      await apiFetch("/api/v1/subscriptions/subscribe", {
-        method: "POST",
-        body: JSON.stringify({ planCode: plan.code }),
+      if (plan.code === "free") {
+        // No payment — activate directly through the API.
+        await apiFetch("/api/v1/subscriptions/subscribe", {
+          method: "POST",
+          body: JSON.stringify({ planCode: plan.code }),
+        });
+        router.push("/dashboard");
+        return;
+      }
+
+      // Paid plans: the server creates a Paddle transaction bound to this
+      // salon; the client only opens it, it never chooses a price itself.
+      const { transactionId } = await apiFetch<{ transactionId: string }>(
+        "/api/v1/subscriptions/checkout",
+        {
+          method: "POST",
+          body: JSON.stringify({ planCode: plan.code }),
+        },
+      );
+      const paddle = await getPaddleInstance();
+      if (!paddle) throw new Error("Unable to load the payment checkout.");
+
+      // Paddle's client-side event fires before our signed webhook has
+      // provisioned the plan, so poll /current until it appears.
+      setCheckoutHandlers({
+        onCompleted: () => {
+          setPaymentMessage("Payment received — confirming your plan…");
+          void (async () => {
+            for (let attempt = 0; attempt < 20; attempt += 1) {
+              await new Promise<void>((resolve) =>
+                window.setTimeout(resolve, 1500),
+              );
+              try {
+                const { subscription } = await apiFetch<{
+                  subscription: unknown;
+                }>("/api/v1/subscriptions/current");
+                if (subscription) {
+                  setCheckoutHandlers({});
+                  router.push("/dashboard");
+                  return;
+                }
+              } catch {
+                // Keep polling; a transient error is not a failed payment.
+              }
+            }
+            setPaymentMessage(
+              "Payment received. We're still confirming — please refresh shortly.",
+            );
+            setSubmittingCode(null);
+          })();
+        },
+        onClosed: () => {
+          setCheckoutHandlers({});
+          setSubmittingCode(null);
+        },
+        onError: (message) => {
+          setCheckoutHandlers({});
+          setChooseError(message);
+          setSubmittingCode(null);
+        },
       });
-      router.push("/dashboard");
+
+      setPaymentMessage("Complete your payment in the checkout window…");
+      paddle.Checkout.open({
+        transactionId,
+        settings: { variant: "one-page" },
+      });
     } catch (cause) {
+      setCheckoutHandlers({});
       if (cause instanceof ApiRequestError && cause.status === 401) {
         router.replace("/login");
         return;
@@ -119,7 +186,7 @@ export function SubscriptionPlansPage() {
       setChooseError(
         cause instanceof ApiRequestError
           ? cause.message
-          : "Unable to activate the plan. Please try again.",
+          : "Unable to start checkout. Please try again.",
       );
       setSubmittingCode(null);
     }
@@ -145,6 +212,12 @@ export function SubscriptionPlansPage() {
       {chooseError && (
         <p className="sp-alert" role="alert">
           {chooseError}
+        </p>
+      )}
+      {paymentMessage && (
+        <p className="sp-notice" role="status">
+          <Loader2 size={17} className="sp-spin" aria-hidden="true" />
+          {paymentMessage}
         </p>
       )}
 

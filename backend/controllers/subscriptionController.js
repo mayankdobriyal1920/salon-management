@@ -72,13 +72,9 @@ async function getPlans(_req, res) {
   res.json({ plans: rows.map(serializePlan) });
 }
 
-// POST /api/v1/subscriptions/subscribe — activates a plan for the logged-in
-// salon. The previous active subscription (if any) is closed out as 'expired'
-// so it stays in history; the new row is the only active one.
-//
-// NOTE: no payment gateway is integrated yet — activation is immediate and
-// amount_paid snapshots the plan price. Wire the gateway around this handler
-// before going live.
+// POST /api/v1/subscriptions/subscribe — activates the FREE plan only.
+// Paid plans must go through /checkout (Paddle) and are provisioned by the
+// verified webhook, so no one can self-grant a paid plan with a direct POST.
 async function subscribe(req, res) {
   const input = validateSubscribe(req.body);
   const id = salonId(req);
@@ -97,6 +93,11 @@ async function subscribe(req, res) {
     const plan = planRows[0];
     if (!plan) {
       throw new ApiError(404, 'Plan not found.', { code: 'PLAN_NOT_FOUND' });
+    }
+    if (plan.code !== 'free') {
+      throw new ApiError(403, 'Paid plans must be purchased through Paddle checkout.', {
+        code: 'PAID_PLAN_REQUIRES_CHECKOUT',
+      });
     }
 
     // Close out the current active term; history is preserved.

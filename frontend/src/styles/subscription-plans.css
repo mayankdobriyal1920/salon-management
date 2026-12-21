@@ -45,6 +45,18 @@
   font-size: 14px;
   font-weight: 600;
 }
+.sp-notice {
+  margin-top: 20px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: #f4edff;
+  color: #62299c;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .sp-status {
   margin-top: 56px;
   display: flex;
