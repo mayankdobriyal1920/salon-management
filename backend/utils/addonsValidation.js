@@ -39,17 +39,12 @@ function validateCreateAddon(body = {}) {
     fieldErrors.description = 'Description must be 250 characters or fewer.';
   }
 
-  const category = str(body, 'category');
-  if (category.length < 1 || category.length > 40) {
-    fieldErrors.category = 'Choose a category (1–40 characters).';
-  }
-
   const active = str(body, 'active');
   const isActive = active === '' ? true : active === 'true';
 
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
 
-  return { name, price, durationMinutes, description: description || null, category, isActive };
+  return { name, price, durationMinutes, description: description || null, isActive };
 }
 
 /** Validate a partial update; absent fields are left untouched. */
@@ -88,13 +83,6 @@ function validateUpdateAddon(body = {}) {
     patch.description = str(body, 'description') || null;
     if ((patch.description || '').length > 250) {
       fieldErrors.description = 'Description must be 250 characters or fewer.';
-    }
-  }
-
-  if (has(body, 'category')) {
-    patch.category = str(body, 'category');
-    if (patch.category.length < 1 || patch.category.length > 40) {
-      fieldErrors.category = 'Choose a category (1–40 characters).';
     }
   }
 

@@ -12,7 +12,7 @@ function salonId(req) {
 }
 
 const ADDON_COLUMNS = `id, name, price, duration_minutes, description,
-                          category, is_active, image_url`;
+                          is_active, image_url`;
 
 function serializeAddon(row) {
   return {
@@ -22,7 +22,6 @@ function serializeAddon(row) {
     price: Number(row.price),
     durationMinutes: row.duration_minutes,
     description: row.description,
-    category: row.category,
     isActive: Boolean(row.is_active),
     imageUrl: row.image_url,
   };
@@ -56,13 +55,13 @@ async function create(req, res) {
   try {
     const { rows } = await query(
       `INSERT INTO service_addons
-         (salon_id, name, price, duration_minutes, description, category,
+         (salon_id, name, price, duration_minutes, description,
           is_active, image_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING ${ADDON_COLUMNS}`,
       [
         id, input.name, input.price, input.durationMinutes,
-        input.description, input.category, input.isActive, imageUrl,
+        input.description, input.isActive, imageUrl,
       ]
     );
     res.status(201).json({ addon: serializeAddon(rows[0]) });
@@ -108,7 +107,6 @@ async function update(req, res) {
   if ('price' in patch) set('price', patch.price);
   if ('durationMinutes' in patch) set('duration_minutes', patch.durationMinutes);
   if ('description' in patch) set('description', patch.description);
-  if ('category' in patch) set('category', patch.category);
   if ('isActive' in patch) set('is_active', patch.isActive);
 
   let imageChanged = false;

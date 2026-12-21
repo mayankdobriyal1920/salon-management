@@ -5,13 +5,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  Filter,
   Grid2X2,
   List,
   Pencil,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
@@ -21,11 +19,7 @@ import AddAddonModal, {
 } from "./add-addon-modal";
 import { apiFetch } from "@/lib/auth-client";
 import { avatarColor } from "@/lib/avatarColor";
-import {
-  ADDON_CATEGORIES,
-  useAddonsStore,
-  type ApiAddon,
-} from "@/store/addonsStore";
+import { useAddonsStore, type ApiAddon } from "@/store/addonsStore";
 import { confirm } from "@/store/confirmStore";
 import "../../styles/services-addons.css";
 
@@ -39,7 +33,6 @@ function money(value: number): string {
 function toInitialValues(addon: ApiAddon): AddonInitialValues {
   return {
     name: addon.name,
-    category: addon.category,
     price: addon.price,
     duration: addon.durationMinutes,
     description: addon.description ?? "",
@@ -58,8 +51,6 @@ function ServicesAddonsPage() {
   const updateAddon = useAddonsStore((state) => state.updateAddon);
   const removeAddon = useAddonsStore((state) => state.removeAddon);
 
-  // "" = every category; otherwise one of ADDON_CATEGORIES.
-  const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(8);
@@ -91,10 +82,9 @@ function ServicesAddonsPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return addons.filter((addon) =>
-      (category === "" || addon.category === category) &&
-      (!q || `${addon.name} ${addon.description ?? ""}`.toLowerCase().includes(q))
+      !q || `${addon.name} ${addon.description ?? ""}`.toLowerCase().includes(q)
     );
-  }, [addons, category, query]);
+  }, [addons, query]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
@@ -104,7 +94,6 @@ function ServicesAddonsPage() {
   async function saveAddon(values: NewAddonValues) {
     const form = new FormData();
     form.set("name", values.name);
-    form.set("category", values.category);
     form.set("price", String(values.price));
     form.set("durationMinutes", String(values.duration));
     form.set("description", values.description);
@@ -154,7 +143,6 @@ function ServicesAddonsPage() {
 
   const firstLoad = status === "loading" && addons.length === 0;
   const loadFailed = status === "error" && addons.length === 0;
-  const listTitle = category ? `${category} Add-ons` : "All Add-ons";
 
   return (
     <div className="services-page">
@@ -166,46 +154,16 @@ function ServicesAddonsPage() {
       />
 
       <div className="sa-workspace">
-        {/* Category rail ------------------------------------------------ */}
-        <nav className="sa-rail" aria-label="Add-on categories">
-          <button
-            type="button"
-            className={category === "" ? "active" : ""}
-            onClick={() => { setCategory(""); setPage(1); }}
-          >
-            <Grid2X2 aria-hidden="true" />
-            All Add-ons ({addons.length})
-          </button>
-          {ADDON_CATEGORIES.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className={category === name ? "active" : ""}
-              onClick={() => { setCategory(name); setPage(1); }}
-            >
-              <Sparkles aria-hidden="true" />
-              {name} Add-ons ({addons.filter((addon) => addon.category === name).length})
-            </button>
-          ))}
-        </nav>
-
         {/* List --------------------------------------------------------- */}
         <section className="sa-list">
           <div className="sa-list-head">
             <div>
-              <h2>{listTitle} ({filtered.length})</h2>
+              <h2>Add-ons ({filtered.length})</h2>
               <p>Create and manage add-on services that can be offered with main services.</p>
             </div>
           </div>
 
           <div className="sa-toolbar">
-            <label className="sa-filter">
-              <Filter aria-hidden="true" />
-              <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }} aria-label="Category">
-                <option value="">All Categories</option>
-                {ADDON_CATEGORIES.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </label>
             <label className="sa-search">
               <Search aria-hidden="true" />
               <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search add-ons..." aria-label="Search add-ons" />
@@ -235,7 +193,6 @@ function ServicesAddonsPage() {
                 <thead>
                   <tr>
                     <th>Add-on Name</th>
-                    <th>Category</th>
                     <th>Price (₹)</th>
                     <th>Duration</th>
                     <th>Status</th>
@@ -252,7 +209,6 @@ function ServicesAddonsPage() {
                           <strong>{addon.name}</strong>
                         </div>
                       </td>
-                      <td><span className="sa-category">{addon.category}</span></td>
                       <td className="sa-price">{money(addon.price)}</td>
                       <td>{addon.durationMinutes} min</td>
                       <td><span className={`sa-status ${addon.isActive ? "" : "inactive"}`}>{addon.isActive ? "Active" : "Inactive"}</span></td>
@@ -268,7 +224,6 @@ function ServicesAddonsPage() {
                       ? <img src={addon.imageUrl} alt="" />
                       : <span className="sa-icon-fallback" aria-hidden="true" style={{ backgroundColor: avatarColor(addon.id) }} />}
                     <strong>{addon.name}</strong>
-                    <small>{addon.category}</small>
                     <span>{money(addon.price)} · {addon.durationMinutes} min</span>
                   </button>
                 ))}
@@ -313,7 +268,7 @@ function ServicesAddonsPage() {
                     <h2>{selected.name}</h2>
                     <span className={`sa-status ${selected.isActive ? "" : "inactive"}`}>{selected.isActive ? "Active" : "Inactive"}</span>
                   </div>
-                  <p>{selected.category} <span aria-hidden="true">•</span> Add-on ID: {selected.id}</p>
+                  <p>Add-on ID: {selected.id}</p>
                 </div>
                 <div className="sa-detail-actions">
                   <button type="button" className="sa-edit" onClick={() => { setEditing(selected); setModalOpen(true); }}>

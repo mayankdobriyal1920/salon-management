@@ -22,29 +22,10 @@
 
 .sa-workspace {
   display: grid;
-  grid-template-columns: 11.5em minmax(0, 1fr) minmax(0, 1.05fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: 0.9375em;
   align-items: stretch;
 }
-
-/* Category rail --------------------------------------------------------- */
-.sa-rail {
-  display: flex; flex-direction: column; gap: 0.25em;
-  padding: 0.9375em 0.625em;
-  border: 1px solid var(--border); border-radius: var(--radius-card);
-  background: var(--surface); box-shadow: 0 0.3125em 0.75em #57338e10;
-}
-.sa-rail button {
-  justify-content: flex-start; gap: 0.625em;
-  width: 100%; min-height: 2.375em; padding: 0.375em 0.5em;
-  border: 0; border-radius: var(--radius-control); background: transparent;
-  color: var(--muted); font-size: 0.8125em; font-weight: 600; text-align: left;
-  white-space: normal; line-height: 1.25;
-}
-.sa-rail button:hover { background: var(--surface-muted); color: var(--foreground); }
-.sa-rail button.active { background: var(--primary-soft); color: var(--primary-strong); }
-.sa-rail button span { display: grid; place-items: center; width: 1.5em; height: 1.5em; flex-shrink: 0; color: var(--primary); }
-.sa-rail button svg { width: 1.125em; height: 1.125em; }
 
 /* List ------------------------------------------------------------------ */
 .sa-list {
@@ -56,13 +37,6 @@
 .sa-list-head h2 { margin: 0; font-size: 1.25em; font-weight: 800; }
 .sa-list-head p { margin: 0.25em 0 0.9375em; color: var(--muted); font-size: 0.8125em; }
 .sa-toolbar { display: flex; align-items: center; gap: 0.5em; margin-bottom: 0.75em; }
-.sa-filter {
-  display: flex; align-items: center; gap: 0.375em; flex-shrink: 0;
-  height: 2.25em; padding: 0 0.5em;
-  border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted);
-}
-.sa-filter svg { width: 1em; height: 1em; color: var(--primary); }
-.sa-filter select { border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; font-size: 0.8125em; font-weight: 600; }
 .sa-search {
   display: flex; align-items: center; gap: 0.4375em;
   height: 2.25em; min-width: 0; flex: 1; padding: 0 0.5625em;
@@ -94,7 +68,6 @@
 .sa-icon-fallback.large { width: 4em; height: 4em; border-radius: 0.625em; }
 .sa-icon-fallback.large svg { width: 2em; height: 2em; }
 .sa-person strong { font-weight: 700; }
-.sa-category { display: inline-block; padding: 0.125em 0.5em; border-radius: 1em; background: var(--primary-soft); color: var(--primary); font-size: 0.85em; font-weight: 600; }
 .sa-price { font-weight: 700; }
 .sa-status { display: inline-flex; align-items: center; gap: 0.375em; padding: 0.1875em 0.5em; border-radius: 1.25em; background: var(--success-soft); color: var(--success-text); font-size: 0.75em; font-weight: 700; }
 .sa-status.inactive { background: var(--surface-muted); color: var(--muted); }
@@ -102,7 +75,7 @@
 .sa-grid-view button { flex-direction: column; padding: 0.625em; text-align: center; }
 .sa-grid-view button.selected { border-color: var(--primary); background: var(--primary-soft); }
 .sa-grid-view img, .sa-grid-view .sa-icon-fallback { width: 100%; height: 3.75em; }
-.sa-grid-view small, .sa-grid-view span { color: var(--muted); font-size: 0.75em; font-weight: 400; }
+.sa-grid-view span { color: var(--muted); font-size: 0.75em; font-weight: 400; }
 .sa-empty { padding: 2.5em; text-align: center; color: var(--muted); }
 
 .sa-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.625em; flex-wrap: wrap; padding: 0.9375em 0.3125em 0; color: var(--muted); font-size: 0.8125em; }
@@ -151,13 +124,9 @@
 
 .sa-toast { position: fixed; bottom: 1.25em; left: 50%; transform: translateX(-50%); z-index: 60; padding: 0.75em 1.25em; border-radius: var(--radius-control); background: var(--foreground); color: var(--text-inverse); box-shadow: var(--shadow-overlay); font-size: 0.875em; white-space: nowrap; }
 
-@media (max-width: 1400px) {
-  .sa-workspace { grid-template-columns: 10.5em minmax(0, 1fr); }
-  .sa-detail { grid-column: 1 / -1; }
-}
 @media (max-width: 1250px) { .sa-workspace { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
   .sa-toolbar { flex-wrap: wrap; }
-  .sa-search { min-width: 100%; order: 3; }
+  .sa-search { min-width: 100%; }
   .sa-detail-head { flex-wrap: wrap; }
 }

@@ -10,12 +10,10 @@ import {
 } from "react";
 import { Camera, Sparkles, X } from "lucide-react";
 import { ApiRequestError } from "@/lib/auth-client";
-import { ADDON_CATEGORIES } from "@/store/addonsStore";
 import "../../styles/add-addon-modal.css";
 
 export interface NewAddonValues {
   name: string;
-  category: string;
   price: number;
   /** Duration in minutes. */
   duration: number;
@@ -30,7 +28,6 @@ export interface NewAddonValues {
 /** Pre-filled values for editing an existing add-on. */
 export interface AddonInitialValues {
   name: string;
-  category: string;
   price: number;
   /** Duration in minutes. */
   duration: number;
@@ -62,15 +59,6 @@ function errorText(err: unknown): string {
 
 export function AddAddonModal({ onClose, onSave, initial }: AddAddonModalProps) {
   const [name, setName] = useState(initial?.name ?? "");
-  // A stored category outside the fixed list stays selectable while editing.
-  const [categoryOptions] = useState<string[]>(() => {
-    const options: string[] = [...ADDON_CATEGORIES];
-    if (initial?.category && !options.includes(initial.category)) {
-      options.push(initial.category);
-    }
-    return options;
-  });
-  const [category, setCategory] = useState(initial?.category ?? categoryOptions[0]);
   const [price, setPrice] = useState(initial ? String(initial.price) : "");
   const [duration, setDuration] = useState(
     initial ? String(initial.duration) : "15",
@@ -164,7 +152,6 @@ export function AddAddonModal({ onClose, onSave, initial }: AddAddonModalProps) 
     try {
       await onSave({
         name: name.trim(),
-        category,
         price: Number(price),
         duration: Math.round(Number(duration)),
         description: description.trim(),
@@ -200,12 +187,6 @@ export function AddAddonModal({ onClose, onSave, initial }: AddAddonModalProps) 
             <label className="ad-field ad-wide">
               <span>Add-on Name <em>*</em></span>
               <input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Hair Serum" maxLength={120} required />
-            </label>
-            <label className="ad-field">
-              <span>Category <em>*</em></span>
-              <select value={category} onChange={(event) => setCategory(event.target.value)} required>
-                {categoryOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-              </select>
             </label>
             <label className="ad-field">
               <span>Price (₹) <em>*</em></span>

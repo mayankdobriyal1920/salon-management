@@ -7,14 +7,10 @@
 import { create } from "zustand";
 import { apiFetch } from "@/lib/auth-client";
 
-/** Add-on categories offered by the form; the page rail filters on these. */
-export const ADDON_CATEGORIES = ["Hair", "Skin", "Nail", "Spa"] as const;
-
 /** One add-on row as returned by the API. */
 export type ApiAddon = {
   id: string;
   name: string;
-  category: string;
   price: number;
   durationMinutes: number;
   description: string | null;
