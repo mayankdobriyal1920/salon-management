@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Plus,
+  RefreshCw,
   Scissors,
   Search,
   Trash2,
@@ -13,20 +15,10 @@ import {
 import { ServicesPageHeader } from "./services-subnav";
 import AddServiceModal, { type NewServiceValues } from "./add-service-modal";
 import { apiFetch } from "@/lib/auth-client";
+import { useServicesStore, type ApiService } from "@/store/servicesStore";
 import "../../styles/services-list.css";
 
 const ROWS_OPTIONS = [8, 12, 24];
-
-/** One service row as returned by GET /api/v1/services. */
-export interface ApiService {
-  id: string;
-  name: string;
-  price: number;
-  durationMinutes: number;
-  description: string | null;
-  isActive: boolean;
-  imageUrl: string | null;
-}
 
 function money(value: number): string {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
@@ -41,30 +33,26 @@ function formatDuration(minutes: number): string {
 }
 
 function ServicesListPage() {
-  const [services, setServices] = useState<ApiService[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState("All Status");
+  // The catalog lives in the Zustand store; the page loads it on mount.
+  const services = useServicesStore((state) => state.services);
+  const status = useServicesStore((state) => state.status);
+  const error = useServicesStore((state) => state.error);
+  const fetchServices = useServicesStore((state) => state.fetchServices);
+  const addService = useServicesStore((state) => state.addService);
+  const removeService = useServicesStore((state) => state.removeService);
+
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All Status");
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(8);
   const [modalOpen, setModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Call the API on page load (and again whenever we navigate back here).
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const data = await apiFetch<{ services: ApiService[] }>("/api/v1/services");
-        if (active) setServices(data.services);
-      } catch (err) {
-        if (active) showToast(err instanceof Error ? err.message : "Could not load services.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    });
-    return () => { active = false; };
-  }, []);
+    void fetchServices();
+  }, [fetchServices]);
 
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
@@ -76,11 +64,11 @@ function ServicesListPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return services.filter((service) =>
-      (status === "All Status" || (status === "Active") === service.isActive) &&
+    return services.filter((service: ApiService) =>
+      (statusFilter === "All Status" || (statusFilter === "Active") === service.isActive) &&
       (!q || `${service.name} ${service.description ?? ""}`.toLowerCase().includes(q))
     );
-  }, [services, status, query]);
+  }, [services, statusFilter, query]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
@@ -100,7 +88,7 @@ function ServicesListPage() {
       method: "POST",
       body: form,
     });
-    setServices((prev) => [...prev, data.service]);
+    addService(data.service);
     setModalOpen(false);
     showToast(`${values.name} added.`);
   }
@@ -109,12 +97,15 @@ function ServicesListPage() {
     if (!window.confirm(`Delete service ${service.name}?`)) return;
     try {
       await apiFetch(`/api/v1/services/${service.id}`, { method: "DELETE" });
-      setServices((prev) => prev.filter((item) => item.id !== service.id));
+      removeService(service.id);
       showToast(`${service.name} deleted.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not delete the service.");
     }
   }
+
+  const firstLoad = status === "loading" && services.length === 0;
+  const loadFailed = status === "error" && services.length === 0;
 
   return (
     <div className="services-page">
@@ -132,7 +123,7 @@ function ServicesListPage() {
             <p>View, manage and update all salon services.</p>
           </div>
           <div className="sl-toolbar">
-            <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} aria-label="Filter by status">
+            <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} aria-label="Filter by status">
               <option>All Status</option>
               <option>Active</option>
               <option>Inactive</option>
@@ -145,50 +136,80 @@ function ServicesListPage() {
         </div>
 
         <div className="sl-table-wrap">
-          <table className="sl-table">
-            <thead>
-              <tr>
-                <th>Service</th>
-                <th>Price</th>
-                <th>Duration</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.map((service) => (
-                <tr key={service.id}>
-                  <td>
-                    <span className="sl-person">
-                      {service.imageUrl
-                        ? <img src={service.imageUrl} alt="" />
-                        : <span className="sl-avatar-fallback"><Scissors aria-hidden="true" /></span>}
-                      <span>
-                        <strong>{service.name}</strong>
-                        {service.description && <small>{service.description}</small>}
-                      </span>
-                    </span>
-                  </td>
-                  <td className="sl-price">{money(service.price)}</td>
-                  <td className="sl-duration"><Clock aria-hidden="true" /> {formatDuration(service.durationMinutes)}</td>
-                  <td>
-                    <span className={`sl-status ${service.isActive ? "s0" : "s3"}`}>
-                      <i />{service.isActive ? "Active" : "Inactive"}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="sl-actions">
-                      <button type="button" className="danger" aria-label={`Delete ${service.name}`} onClick={() => remove(service)}>
-                        <Trash2 aria-hidden="true" />
+          {firstLoad || loadFailed ? (
+            <div className="sl-empty">
+              {firstLoad ? (
+                <p>Loading services…</p>
+              ) : (
+                <>
+                  <p>{error ?? "Could not load services."}</p>
+                  <button type="button" className="sl-retry" onClick={() => void fetchServices()}>
+                    <RefreshCw aria-hidden="true" /> Retry
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <table className="sl-table">
+                <thead>
+                  <tr>
+                    <th>Service</th>
+                    <th>Price</th>
+                    <th>Duration</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paged.map((service) => (
+                    <tr key={service.id}>
+                      <td>
+                        <span className="sl-person">
+                          {service.imageUrl
+                            ? <img src={service.imageUrl} alt="" />
+                            : <span className="sl-avatar-fallback"><Scissors aria-hidden="true" /></span>}
+                          <span>
+                            <strong>{service.name}</strong>
+                            {service.description && <small>{service.description}</small>}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="sl-price">{money(service.price)}</td>
+                      <td className="sl-duration"><Clock aria-hidden="true" /> {formatDuration(service.durationMinutes)}</td>
+                      <td>
+                        <span className={`sl-status ${service.isActive ? "s0" : "s3"}`}>
+                          <i />{service.isActive ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="sl-actions">
+                          <button type="button" className="danger" aria-label={`Delete ${service.name}`} onClick={() => remove(service)}>
+                            <Trash2 aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {paged.length === 0 && (
+                <div className="sl-empty">
+                  {services.length === 0 ? (
+                    <>
+                      <span className="sl-empty-icon" aria-hidden="true"><Scissors /></span>
+                      <p className="sl-empty-title">No services added yet</p>
+                      <p>Create your first service to start taking appointments.</p>
+                      <button type="button" className="sl-empty-action" onClick={() => setModalOpen(true)}>
+                        <Plus aria-hidden="true" /> Add Service
                       </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {paged.length === 0 && (
-            <div className="sl-empty">{loading ? "Loading services…" : "No services found."}</div>
+                    </>
+                  ) : (
+                    <p>No services match your filters.</p>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
 

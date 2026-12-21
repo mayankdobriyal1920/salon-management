@@ -7,11 +7,10 @@ import { NAV_BY_ROLE, toNavRole } from "@/lib/navigation";
 import {
   ApiRequestError,
   apiFetch,
-  getToken,
   type MeResponse,
-  type SessionUser,
 } from "@/lib/auth-client";
-import type { CurrentSubscription } from "@/lib/subscriptions";
+import { useAuthStore } from "@/store/authStore";
+import { useSubscriptionStore } from "@/store/subscriptionStore";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 
@@ -20,17 +19,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  // Logged-in user from GET /api/v1/auth/me — drives the header profile and,
-  // via its role, the sidebar navigation set.
-  const [me, setMe] = useState<SessionUser | null>(null);
-  // Access gate for app pages: the salon must hold an active subscription
-  // (even the free plan has to be chosen on /subscription) before any
-  // dashboard/app screen is rendered. The same response feeds the sidebar's
-  // plan card, so no extra API call is needed there.
-  const [subscriptionOk, setSubscriptionOk] = useState(false);
-  const [subscription, setSubscription] = useState<CurrentSubscription | null>(
-    null
-  );
+
+  // Client-side state lives in the Zustand stores (src/store):
+  // - authStore: JWT + logged-in user (persisted; refreshed from
+  //   GET /api/v1/auth/me below so role/name changes land everywhere)
+  // - subscriptionStore: the salon's active plan (never persisted — a stale
+  //   plan must not gate the app). "ready" is the access gate for app pages.
+  const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
+  const setUser = useAuthStore((state) => state.setUser);
+  const subscription = useSubscriptionStore((state) => state.subscription);
+  const subscriptionStatus = useSubscriptionStore((state) => state.status);
+  const fetchSubscription = useSubscriptionStore((state) => state.fetchCurrent);
 
   // Auth/onboarding/subscription screens use the root layout only — no shared
   // sidebar or top bar. Every other page (dashboard, appointments, …) shares
@@ -45,7 +45,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isFullscreenRoute) return;
 
-    const token = getToken();
     if (!token) {
       router.replace("/login");
       return;
@@ -54,18 +53,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     let active = true;
     void (async () => {
       try {
-        const [meResponse, subResponse] = await Promise.all([
+        const [meResponse] = await Promise.all([
           apiFetch<MeResponse>("/api/v1/auth/me"),
-          apiFetch<{ subscription: CurrentSubscription | null }>(
-            "/api/v1/subscriptions/current",
-          ),
+          fetchSubscription(),
         ]);
         if (!active) return;
-        setMe(meResponse.user);
-        if (subResponse.subscription) {
-          setSubscription(subResponse.subscription);
-          setSubscriptionOk(true);
-        } else {
+        setUser(meResponse.user);
+        if (!useSubscriptionStore.getState().subscription) {
           router.replace("/subscription");
         }
       } catch (cause) {
@@ -83,10 +77,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [pathname, isFullscreenRoute, router]);
+  }, [pathname, isFullscreenRoute, router, token, setUser, fetchSubscription]);
 
   if (isFullscreenRoute) return <>{children}</>;
-  if (!subscriptionOk || !me) {
+  if (subscriptionStatus !== "ready" || !user) {
     // Profile/subscription not confirmed yet — never flash app content.
     return (
       <div
@@ -99,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   // Sidebar nav + header labels follow the role the API reports for this user.
-  const role = toNavRole(me.role);
+  const role = toNavRole(user.role);
   const items = NAV_BY_ROLE[role];
 
   return (
@@ -145,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar user={me} onMenuClick={() => setMobileNavOpen(true)} />
+        <Topbar user={user} onMenuClick={() => setMobileNavOpen(true)} />
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
           {children}
         </main>

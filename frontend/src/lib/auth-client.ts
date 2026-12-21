@@ -1,8 +1,9 @@
 // Small client-side helper for the JWT returned by the SalonDesk API.
-// Storage is browser-only; all callers are Client Components.
+// The session itself lives in the Zustand auth store (persisted to
+// localStorage); these functions are thin wrappers kept for callers that
+// predate the store and for non-reactive reads.
 
-const TOKEN_KEY = "salondesk.token";
-const USER_KEY = "salondesk.user";
+import { getAuthUser, getAuthToken, useAuthStore } from "@/store/authStore";
 
 export type SessionUser = {
   id: string;
@@ -27,31 +28,19 @@ export type MeResponse = {
 };
 
 export function saveSession(session: AuthResponse): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(TOKEN_KEY, session.token);
-  window.localStorage.setItem(USER_KEY, JSON.stringify(session.user));
+  useAuthStore.getState().setSession(session);
 }
 
 export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(TOKEN_KEY);
+  return getAuthToken();
 }
 
 export function getStoredUser(): SessionUser | null {
-  if (typeof window === "undefined") return null;
-  const raw = window.localStorage.getItem(USER_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as SessionUser;
-  } catch {
-    return null;
-  }
+  return getAuthUser();
 }
 
 export function clearSession(): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.removeItem(TOKEN_KEY);
-  window.localStorage.removeItem(USER_KEY);
+  useAuthStore.getState().clearSession();
 }
 
 /** Read an error message from either the typed API error shape or a plain one. */
