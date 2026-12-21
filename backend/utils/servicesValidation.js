@@ -13,6 +13,48 @@ function str(body, key) {
   return typeof body[key] === 'string' ? body[key].trim() : '';
 }
 
+// Categories that can carry a service-specific price; anything else falls
+// back to the service's base price.
+const CATEGORY_PRICE_KEYS = ['women', 'men', 'child'];
+
+/**
+ * Parse the `categoryPrices` multipart field — a JSON object such as
+ * {"women":699,"men":499}. Keeps only known keys with valid, non-negative
+ * numeric prices; blank/absent categories are dropped so the base price is
+ * used for them.
+ *
+ * Returns null when the field is absent (PATCH: leave unchanged) or invalid
+ * (an error is pushed into `fieldErrors`).
+ */
+function parseCategoryPrices(body, fieldErrors) {
+  if (!has(body, 'categoryPrices')) return null;
+
+  const raw = str(body, 'categoryPrices');
+  let parsed = null;
+  try {
+    parsed = raw ? JSON.parse(raw) : {};
+  } catch (_err) {
+    parsed = null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    fieldErrors.categoryPrices = 'Enter valid category prices.';
+    return null;
+  }
+
+  const result = {};
+  for (const key of CATEGORY_PRICE_KEYS) {
+    const value = parsed[key];
+    if (value === undefined || value === null || value === '') continue;
+    const num = Number(value);
+    if (!Number.isFinite(num) || num < 0) {
+      fieldErrors.categoryPrices = 'Enter valid category prices (0 or more).';
+      return null;
+    }
+    result[key] = num;
+  }
+  return result;
+}
+
 function validateCreateService(body = {}) {
   const fieldErrors = {};
 
@@ -44,6 +86,9 @@ function validateCreateService(body = {}) {
   const active = str(body, 'active');
   const isActive = active === '' ? true : active === 'true';
 
+  // Optional Women/Men/Child prices; {} when the field is absent.
+  const categoryPrices = parseCategoryPrices(body, fieldErrors) ?? {};
+
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
 
   return {
@@ -52,6 +97,7 @@ function validateCreateService(body = {}) {
     durationMinutes,
     description: description || null,
     isActive,
+    categoryPrices,
   };
 }
 
@@ -104,10 +150,19 @@ function validateUpdateService(body = {}) {
   if (has(body, 'removeImage')) {
     patch.removeImage = str(body, 'removeImage') === 'true';
   }
+  if (has(body, 'categoryPrices')) {
+    // {} clears every category price; absent leaves the column untouched.
+    const categoryPrices = parseCategoryPrices(body, fieldErrors);
+    if (categoryPrices !== null) patch.categoryPrices = categoryPrices;
+  }
 
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
 
   return patch;
 }
 
-module.exports = { validateCreateService, validateUpdateService };
+module.exports = {
+  validateCreateService,
+  validateUpdateService,
+  CATEGORY_PRICE_KEYS,
+};

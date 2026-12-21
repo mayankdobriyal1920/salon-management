@@ -3,6 +3,7 @@ const ApiError = require('../utils/ApiError');
 const {
   validateCreateService,
   validateUpdateService,
+  CATEGORY_PRICE_KEYS,
 } = require('../utils/servicesValidation');
 const { deleteImageByUrl, uploadImage } = require('../utils/storage');
 
@@ -12,7 +13,21 @@ function salonId(req) {
 }
 
 const SERVICE_COLUMNS = `id, name, price, duration_minutes, description,
-                          is_active, image_url`;
+                          is_active, image_url, category_prices`;
+
+/** Only known categories with valid, non-negative numbers survive. */
+function serializeCategoryPrices(value) {
+  const out = {};
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const key of CATEGORY_PRICE_KEYS) {
+      const raw = value[key];
+      if (raw === undefined || raw === null || raw === '') continue;
+      const num = Number(raw);
+      if (Number.isFinite(num) && num >= 0) out[key] = num;
+    }
+  }
+  return out;
+}
 
 function serializeService(row) {
   return {
@@ -24,6 +39,8 @@ function serializeService(row) {
     description: row.description,
     isActive: Boolean(row.is_active),
     imageUrl: row.image_url,
+    // Optional Women/Men/Child prices; {} when the service has none.
+    categoryPrices: serializeCategoryPrices(row.category_prices),
   };
 }
 
@@ -55,12 +72,13 @@ async function create(req, res) {
   try {
     const { rows } = await query(
       `INSERT INTO services
-         (salon_id, name, price, duration_minutes, description, is_active, image_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (salon_id, name, price, duration_minutes, description, is_active,
+          image_url, category_prices)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING ${SERVICE_COLUMNS}`,
       [
         id, input.name, input.price, input.durationMinutes,
-        input.description, input.isActive, imageUrl,
+        input.description, input.isActive, imageUrl, input.categoryPrices,
       ]
     );
     res.status(201).json({ service: serializeService(rows[0]) });
@@ -107,6 +125,7 @@ async function update(req, res) {
   if ('durationMinutes' in patch) set('duration_minutes', patch.durationMinutes);
   if ('description' in patch) set('description', patch.description);
   if ('isActive' in patch) set('is_active', patch.isActive);
+  if ('categoryPrices' in patch) set('category_prices', patch.categoryPrices);
 
   let imageChanged = false;
   if (req.file) {
