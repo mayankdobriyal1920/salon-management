@@ -55,6 +55,16 @@
 .sl-role { display: inline-block; padding: 0.1875em 0.625em; border-radius: 1em; background: var(--primary-soft); color: var(--primary); font-size: 0.9em; font-weight: 600; }
 .sl-joined { display: flex; align-items: center; gap: 0.375em; }
 .sl-joined svg { width: 0.9375em; height: 0.9375em; color: var(--muted); }
+/* Assigned services — up to two pills plus a "+N" count; the tooltip
+   (title attribute) carries the full list. */
+.sl-services { display: inline-flex; align-items: center; gap: 0.25em; }
+.sl-service-pill {
+  display: inline-block; max-width: 7.5em; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; vertical-align: middle;
+  padding: 0.125em 0.5em; border-radius: 1em;
+  background: var(--primary-soft); color: var(--primary); font-size: 0.85em; font-weight: 600;
+}
+.sl-service-pill.more { background: var(--surface-muted); color: var(--muted); }
 .sl-status { display: inline-flex; align-items: center; gap: 0.375em; padding: 0.1875em 0.625em; border-radius: 1.25em; font-size: 0.9em; font-weight: 700; }
 .sl-status i { width: 0.5em; height: 0.5em; border-radius: 50%; background: currentColor; }
 .sl-status.s0 { background: var(--success-soft); color: var(--success-text); }

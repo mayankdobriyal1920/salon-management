@@ -196,6 +196,7 @@ function StaffListPage() {
                 <th><button type="button" className="sl-sort" onClick={() => toggleSort("name")}>Staff <ArrowUpDown aria-hidden="true" /></button></th>
                 <th>Employee ID</th>
                 <th><button type="button" className="sl-sort" onClick={() => toggleSort("shift")}>Shift <ArrowUpDown aria-hidden="true" /></button></th>
+                <th>Services</th>
                 <th>Joining Date</th>
                 <th>Status</th>
                 <th>Commission</th>
@@ -226,6 +227,23 @@ function StaffListPage() {
                   </td>
                   <td className="sl-id">{member.employeeCode}</td>
                   <td>{member.shift || "—"}</td>
+                  <td>
+                    {member.services.length === 0 ? (
+                      "—"
+                    ) : (
+                      <span
+                        className="sl-services"
+                        title={member.services.map((service) => service.name).join(", ")}
+                      >
+                        {member.services.slice(0, 2).map((service) => (
+                          <span className="sl-service-pill" key={service.id}>{service.name}</span>
+                        ))}
+                        {member.services.length > 2 && (
+                          <span className="sl-service-pill more">+{member.services.length - 2}</span>
+                        )}
+                      </span>
+                    )}
+                  </td>
                   <td className="sl-joined"><CalendarDays aria-hidden="true" /> {member.joiningDate ? new Date(`${member.joiningDate}T12:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
                   <td><span className={`sl-status ${member.isActive ? "s0" : "s3"}`}><i />{member.isActive ? "Active" : "Inactive"}</span></td>
                   <td className="sl-commission">{member.commission}%</td>
