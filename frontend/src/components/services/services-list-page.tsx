@@ -37,10 +37,26 @@ function formatDuration(minutes: number): string {
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
 
-/** Fallback avatar letter for services without a photo (same idea as the
- *  staff/customer lists). The circle CSS centers it. */
-function initial(name: string): string {
-  return (name.trim()[0] || "?").toUpperCase();
+/** Fallback avatar palette — services without a photo get a solid colour
+ *  circle. The colour is hashed from the service id, so it is stable across
+ *  renders/pages (no jumping around on re-fetch) but looks random. */
+const AVATAR_COLORS = [
+  "#7C3AED", // violet
+  "#2563EB", // blue
+  "#0D9488", // teal
+  "#16A34A", // green
+  "#D97706", // amber
+  "#E11D48", // rose
+  "#DB2777", // pink
+  "#4F46E5", // indigo
+];
+
+function avatarColor(seed: string): string {
+  let hash = 5381;
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) + hash + seed.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 }
 
 /** API row → edit-modal prefill values. */
@@ -232,9 +248,9 @@ function ServicesListPage() {
                         <span className="sl-person">
                           {service.imageUrl
                             ? <img src={service.imageUrl} alt="" />
-                            : <span className="sl-avatar-fallback" aria-hidden="true">{initial(service.name)}</span>}
+                            : <span className="sl-avatar-fallback" aria-hidden="true" style={{ backgroundColor: avatarColor(service.id) }} />}
                           <span>
-                            <strong>{service.name}</strong>
+                            <strong className="sl-service-name">{service.name}</strong>
                             {service.description && <small>{service.description}</small>}
                           </span>
                         </span>

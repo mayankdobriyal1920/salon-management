@@ -47,6 +47,8 @@
 .sl-avatar-fallback svg { width: 1.0625em; height: 1.0625em; }
 .sl-person > span { display: flex; flex-direction: column; min-width: 0; }
 .sl-person strong { font-weight: 700; }
+/* Service names render bold + ALL CAPS in the list. */
+.sl-service-name { text-transform: uppercase; }
 .sl-person small { color: var(--muted); font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; max-width: 22em; }
 .sl-price { font-weight: 700; }
 .sl-duration { display: flex; align-items: center; gap: 0.375em; }
