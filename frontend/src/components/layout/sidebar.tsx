@@ -15,11 +15,16 @@ import {
   type NavItem,
   type Role,
 } from "@/lib/navigation";
+import {
+  formatValidUntil,
+  type CurrentSubscription,
+} from "@/lib/subscriptions";
 
 interface SidebarProps {
   role: Role;
   pathname: string;
   collapsed: boolean;
+  subscription: CurrentSubscription | null;
   onToggleCollapsed: () => void;
   onNavigate?: () => void;
 }
@@ -83,6 +88,7 @@ export function Sidebar({
   role,
   pathname,
   collapsed,
+  subscription,
   onToggleCollapsed,
   onNavigate,
   items,
@@ -229,9 +235,15 @@ export function Sidebar({
           <div className="rounded-card bg-primary-soft p-3">
             <div className="flex items-center gap-2">
               <CrownIcon />
-              <p className="text-sm font-semibold text-primary">Premium Plan</p>
+              <p className="min-w-0 truncate text-sm font-semibold text-primary">
+                {subscription ? `${subscription.plan.name} Plan` : "No active plan"}
+              </p>
             </div>
-            <p className="mt-1 text-xs text-muted">Valid till 31 Mar 2027</p>
+            <p className="mt-1 text-xs text-muted">
+              {subscription
+                ? `Valid till ${formatValidUntil(subscription.expiresAt)}`
+                : "Choose a plan to continue"}
+            </p>
             <Link
               href="/subscription"
               onClick={onNavigate}

@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { NAV_BY_ROLE, type Role } from "@/lib/navigation";
 import { ApiRequestError, apiFetch, getToken } from "@/lib/auth-client";
+import type { CurrentSubscription } from "@/lib/subscriptions";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 
@@ -16,8 +17,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   // Access gate for app pages: the salon must hold an active subscription
   // (even the free plan has to be chosen on /subscription) before any
-  // dashboard/app screen is rendered.
+  // dashboard/app screen is rendered. The same response feeds the sidebar's
+  // plan card, so no extra API call is needed there.
   const [subscriptionOk, setSubscriptionOk] = useState(false);
+  const [subscription, setSubscription] = useState<CurrentSubscription | null>(
+    null
+  );
 
   // Auth/onboarding/subscription screens use the root layout only — no shared
   // sidebar or top bar. Every other page (dashboard, appointments, …) shares
@@ -41,11 +46,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     let active = true;
     void (async () => {
       try {
-        const data = await apiFetch<{ subscription: unknown }>(
+        const data = await apiFetch<{ subscription: CurrentSubscription | null }>(
           "/api/v1/subscriptions/current",
         );
         if (!active) return;
         if (data.subscription) {
+          setSubscription(data.subscription);
           setSubscriptionOk(true);
         } else {
           router.replace("/subscription");
@@ -90,6 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           pathname={pathname}
           items={items}
           collapsed={collapsed}
+          subscription={subscription}
           onToggleCollapsed={() => setCollapsed((value) => !value)}
         />
       </div>
@@ -107,6 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               pathname={pathname}
               items={items}
               collapsed={false}
+              subscription={subscription}
               onToggleCollapsed={() => setMobileNavOpen(false)}
               onNavigate={() => setMobileNavOpen(false)}
             />
