@@ -7,6 +7,14 @@
 import { create } from "zustand";
 import { apiFetch } from "@/lib/auth-client";
 
+/** Optional per-category prices; categories that are absent use the base
+ *  `price`. The API only ever returns the keys that are actually set. */
+export type ServiceCategoryPrices = {
+  women?: number;
+  men?: number;
+  child?: number;
+};
+
 /** One service row as returned by the API. */
 export type ApiService = {
   id: string;
@@ -16,6 +24,7 @@ export type ApiService = {
   description: string | null;
   isActive: boolean;
   imageUrl: string | null;
+  categoryPrices: ServiceCategoryPrices;
 };
 
 type ServicesStatus = "idle" | "loading" | "ready" | "error";

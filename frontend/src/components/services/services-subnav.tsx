@@ -7,14 +7,12 @@ import {
   Download,
   Scissors,
   Sparkles,
-  Tag,
   type LucideIcon,
 } from "lucide-react";
 import "../../styles/services-header.css";
 
 export type ServicesSubNavTab =
-  | "Service List"
-  | "Price Management"
+  | "All Services"
   | "Add-ons"
   | "Service Bundles"
   | "Import/Export";
@@ -24,8 +22,7 @@ const SUB_NAV_TABS: Array<{
   icon: LucideIcon;
   href: string;
 }> = [
-  { label: "Service List", icon: Scissors, href: "/services" },
-  { label: "Price Management", icon: Tag, href: "/services/price-management-dashboard" },
+  { label: "All Services", icon: Scissors, href: "/services" },
   { label: "Add-ons", icon: Sparkles, href: "/services/addon" },
   { label: "Service Bundles", icon: Boxes, href: "/services/bundles" },
   { label: "Import/Export", icon: Download, href: "/services/import-export" },

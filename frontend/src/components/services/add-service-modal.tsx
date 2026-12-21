@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Camera, Globe, Scissors, X } from "lucide-react";
 import { ApiRequestError } from "@/lib/auth-client";
+import type { ServiceCategoryPrices } from "@/store/servicesStore";
 import "../../styles/add-service-modal.css";
 
 export interface NewServiceValues {
@@ -23,6 +24,8 @@ export interface NewServiceValues {
   imageFile?: File;
   /** Edit mode: true when the existing photo was removed (no new file). */
   removeImage?: boolean;
+  /** Optional Women/Men/Child prices; only categories the user filled in. */
+  categoryPrices: ServiceCategoryPrices;
 }
 
 /** Pre-filled values for editing an existing service. */
@@ -35,6 +38,8 @@ export interface ServiceInitialValues {
   active: boolean;
   /** Current photo URL (R2), if any — shown as the initial preview. */
   imageUrl?: string | null;
+  /** Existing Women/Men/Child prices, if any. */
+  categoryPrices?: ServiceCategoryPrices;
 }
 
 export interface AddServiceModalProps {
@@ -67,6 +72,16 @@ export function AddServiceModal({ onClose, onSave, initial }: AddServiceModalPro
   );
   const [description, setDescription] = useState(initial?.description ?? "");
   const [active, setActive] = useState(initial?.active ?? true);
+  // Optional Women/Men/Child prices; blank means "use the base price".
+  const [womenPrice, setWomenPrice] = useState(
+    initial?.categoryPrices?.women != null ? String(initial.categoryPrices.women) : "",
+  );
+  const [menPrice, setMenPrice] = useState(
+    initial?.categoryPrices?.men != null ? String(initial.categoryPrices.men) : "",
+  );
+  const [childPrice, setChildPrice] = useState(
+    initial?.categoryPrices?.child != null ? String(initial.categoryPrices.child) : "",
+  );
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | undefined>(
     initial?.imageUrl ?? undefined,
@@ -149,6 +164,15 @@ export function AddServiceModal({ onClose, onSave, initial }: AddServiceModalPro
       setError("Enter a duration of at least one minute.");
       return;
     }
+    const categoryInputs = [womenPrice, menPrice, childPrice];
+    if (categoryInputs.some((value) => value.trim() !== "" && !(Number(value) >= 0))) {
+      setError("Enter valid category prices (0 or more).");
+      return;
+    }
+    const categoryPrices: ServiceCategoryPrices = {};
+    if (womenPrice.trim() !== "") categoryPrices.women = Number(womenPrice);
+    if (menPrice.trim() !== "") categoryPrices.men = Number(menPrice);
+    if (childPrice.trim() !== "") categoryPrices.child = Number(childPrice);
     setSaving(true);
     setError(null);
     try {
@@ -160,6 +184,7 @@ export function AddServiceModal({ onClose, onSave, initial }: AddServiceModalPro
         active,
         imageFile: imageFile ?? undefined,
         removeImage: !imageFile && existingImageRemoved,
+        categoryPrices,
       });
     } catch (err) {
       setError(errorText(err));
@@ -203,6 +228,26 @@ export function AddServiceModal({ onClose, onSave, initial }: AddServiceModalPro
               <textarea maxLength={250} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Briefly describe this service…" />
               <small className="as-counter">{description.length}/250</small>
             </label>
+          </div>
+
+          <div className="as-cat-group">
+            <span className="as-cat-label">
+              Category Prices <span className="as-optional">(Optional — leave blank to use the base price)</span>
+            </span>
+            <div className="as-cat-row">
+              <label className="as-field">
+                <span>Women (₹)</span>
+                <input type="number" min="0" step="0.01" value={womenPrice} onChange={(event) => setWomenPrice(event.target.value)} placeholder={String(price || 0)} />
+              </label>
+              <label className="as-field">
+                <span>Men (₹)</span>
+                <input type="number" min="0" step="0.01" value={menPrice} onChange={(event) => setMenPrice(event.target.value)} placeholder={String(price || 0)} />
+              </label>
+              <label className="as-field">
+                <span>Child (₹)</span>
+                <input type="number" min="0" step="0.01" value={childPrice} onChange={(event) => setChildPrice(event.target.value)} placeholder={String(price || 0)} />
+              </label>
+            </div>
           </div>
 
           <div className="as-photo-row">

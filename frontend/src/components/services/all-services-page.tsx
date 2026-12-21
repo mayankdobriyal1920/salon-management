@@ -1,36 +1,78 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- service photos come from R2 */
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Filter,
   Grid2X2,
   List,
+  Pencil,
   RefreshCw,
   Search,
   Trash2,
 } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
-import AddServiceModal, { type NewServiceValues } from "./add-service-modal";
+import AddServiceModal, {
+  type NewServiceValues,
+  type ServiceInitialValues,
+} from "./add-service-modal";
 import { apiFetch } from "@/lib/auth-client";
 import { avatarColor } from "@/lib/avatarColor";
-import { useServicesStore, type ApiService } from "@/store/servicesStore";
+import {
+  useServicesStore,
+  type ApiService,
+  type ServiceCategoryPrices,
+} from "@/store/servicesStore";
 import { confirm } from "@/store/confirmStore";
-import "../../styles/services-price.css";
+import "../../styles/all-services.css";
 
 const ROWS_OPTIONS = [8, 12, 24];
+
+/** The optional per-category price keys, in display order. */
+const CATEGORY_LABELS: Array<{ key: keyof ServiceCategoryPrices; label: string }> = [
+  { key: "women", label: "Women" },
+  { key: "men", label: "Men" },
+  { key: "child", label: "Child" },
+];
 
 function money(value: number): string {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
 }
 
-/** Editable subset of the selected service (kept as strings for inputs). */
-type Draft = { price: string; duration: string; active: boolean };
+/** Prices a customer can actually pay: set category prices plus the base
+ *  price as the fallback for any category without one. Used for the
+ *  "₹min – ₹max" label in the table. */
+function effectivePrices(service: ApiService): number[] {
+  const catValues = CATEGORY_LABELS
+    .map(({ key }) => service.categoryPrices?.[key])
+    .filter((value): value is number => typeof value === "number" && value >= 0);
+  if (catValues.length === CATEGORY_LABELS.length) return catValues;
+  return [service.price, ...catValues];
+}
 
-function ServicesPricePage() {
-  // Real catalog from the Zustand store (same source as the Service List).
+function priceRange(service: ApiService): string {
+  const values = [...new Set(effectivePrices(service))].sort((a, b) => a - b);
+  if (values.length <= 1) return money(values[0] ?? service.price);
+  return `${money(values[0])} – ${money(values[values.length - 1])}`;
+}
+
+/** API row → add/edit-modal prefill values. */
+function toInitialValues(service: ApiService): ServiceInitialValues {
+  return {
+    name: service.name,
+    price: service.price,
+    duration: service.durationMinutes,
+    description: service.description ?? "",
+    active: service.isActive,
+    imageUrl: service.imageUrl,
+    categoryPrices: service.categoryPrices ?? {},
+  };
+}
+
+function AllServicesPage() {
+  // Real catalog from the Zustand store (one source of truth for the app).
   const services = useServicesStore((state) => state.services);
   const status = useServicesStore((state) => state.status);
   const error = useServicesStore((state) => state.error);
@@ -45,9 +87,9 @@ function ServicesPricePage() {
   const [rowsPerPage, setRowsPerPage] = useState(8);
   const [gridView, setGridView] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft>({ price: "", duration: "", active: true });
   const [modalOpen, setModalOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+  // null → the modal creates a new service; set → it edits this one.
+  const [editing, setEditing] = useState<ApiService | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -61,18 +103,6 @@ function ServicesPricePage() {
   // Effective selection: the clicked row, falling back to the first service
   // once data arrives (this also covers "the selected service was deleted").
   const selected = services.find((service) => service.id === selectedId) ?? services[0] ?? null;
-
-  // Keep the draft in sync with the selection using React's render-time
-  // adjustment pattern — no effect, so no flash of stale values.
-  const [draftForId, setDraftForId] = useState<string | null>(null);
-  if (selected && draftForId !== selected.id) {
-    setDraftForId(selected.id);
-    setDraft({
-      price: String(selected.price),
-      duration: String(selected.durationMinutes),
-      active: selected.isActive,
-    });
-  }
 
   function showToast(message: string) {
     setToast(message);
@@ -92,74 +122,37 @@ function ServicesPricePage() {
   const currentPage = Math.min(page, totalPages);
   const paged = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
-  const dirty = selected
-    ? Number(draft.price) !== selected.price ||
-      Math.round(Number(draft.duration)) !== selected.durationMinutes ||
-      draft.active !== selected.isActive
-    : false;
-
-  function resetDraft() {
-    if (!selected) return;
-    setDraft({
-      price: String(selected.price),
-      duration: String(selected.durationMinutes),
-      active: selected.isActive,
-    });
-  }
-
-  /** Persists price/duration/status via PATCH (photo is left untouched). */
-  async function saveChanges(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selected || saving) return;
-    const price = Number(draft.price);
-    const duration = Math.round(Number(draft.duration));
-    if (draft.price.trim() === "" || !(price >= 0)) {
-      showToast("Enter a valid price.");
-      return;
-    }
-    if (!(duration >= 1)) {
-      showToast("Enter a duration of at least one minute.");
-      return;
-    }
-    setSaving(true);
-    try {
-      const form = new FormData();
-      form.set("name", selected.name);
-      form.set("price", String(price));
-      form.set("durationMinutes", String(duration));
-      form.set("description", selected.description ?? "");
-      form.set("active", String(draft.active));
-      const data = await apiFetch<{ service: ApiService }>(
-        `/api/v1/services/${selected.id}`,
-        { method: "PATCH", body: form },
-      );
-      updateService(data.service);
-      showToast("Price changes saved.");
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not save the changes.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  /** Creates the service via POST /api/v1/services (multipart: fields + photo). */
-  async function addNewService(values: NewServiceValues) {
+  /** Creates (POST) or updates (PATCH) via the shared modal payload. */
+  async function saveService(values: NewServiceValues) {
     const form = new FormData();
     form.set("name", values.name);
     form.set("price", String(values.price));
     form.set("durationMinutes", String(values.duration));
     form.set("description", values.description);
     form.set("active", String(values.active));
+    // Only the categories the user filled in; "{}" clears them all.
+    form.set("categoryPrices", JSON.stringify(values.categoryPrices ?? {}));
     if (values.imageFile) form.set("image", values.imageFile);
 
-    const data = await apiFetch<{ service: ApiService }>("/api/v1/services", {
-      method: "POST",
-      body: form,
-    });
-    addService(data.service);
-    setSelectedId(data.service.id);
+    if (editing) {
+      if (values.removeImage) form.set("removeImage", "true");
+      const data = await apiFetch<{ service: ApiService }>(
+        `/api/v1/services/${editing.id}`,
+        { method: "PATCH", body: form },
+      );
+      updateService(data.service);
+      showToast(`${values.name} updated.`);
+    } else {
+      const data = await apiFetch<{ service: ApiService }>("/api/v1/services", {
+        method: "POST",
+        body: form,
+      });
+      addService(data.service);
+      setSelectedId(data.service.id);
+      showToast(`${values.name} added.`);
+    }
     setModalOpen(false);
-    showToast(`${values.name} added.`);
+    setEditing(null);
   }
 
   /** Deletes via the global custom confirm popup (never window.confirm). */
@@ -175,7 +168,7 @@ function ServicesPricePage() {
       await apiFetch(`/api/v1/services/${service.id}`, { method: "DELETE" });
       removeService(service.id);
       // If the deleted row was selected, the derived fallback in `selected`
-      // automatically moves the detail panel to the next service.
+      // automatically moves the preview to the next service.
       showToast(`${service.name} deleted.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not delete the service.");
@@ -188,10 +181,10 @@ function ServicesPricePage() {
   return (
     <div className="services-page">
       <ServicesPageHeader
-        title="Price Management"
-        subtitle="Set and manage service prices and durations for your salon."
+        title="All Services"
+        subtitle="View, add and manage all salon services with their pricing, duration and photos."
         actionLabel="Add Service"
-        onAction={() => setModalOpen(true)}
+        onAction={() => { setEditing(null); setModalOpen(true); }}
       />
 
       <div className="sp-workspace">
@@ -240,7 +233,7 @@ function ServicesPricePage() {
                   <tr>
                     <th>Service Name</th>
                     <th>Duration</th>
-                    <th>Base Price (₹)</th>
+                    <th>Price</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -256,7 +249,7 @@ function ServicesPricePage() {
                         </div>
                       </td>
                       <td>{service.durationMinutes} min</td>
-                      <td className="sp-price">{money(service.price)}</td>
+                      <td className="sp-price">{priceRange(service)}</td>
                       <td><span className={`sp-status ${service.isActive ? "" : "inactive"}`}>{service.isActive ? "Active" : "Inactive"}</span></td>
                     </tr>
                   ))}
@@ -270,7 +263,7 @@ function ServicesPricePage() {
                       ? <img src={service.imageUrl} alt="" />
                       : <span className="sp-fallback" aria-hidden="true" style={{ backgroundColor: avatarColor(service.id) }} />}
                     <strong className="sp-service-name">{service.name}</strong>
-                    <span>{money(service.price)} · {service.durationMinutes} min</span>
+                    <span>{priceRange(service)} · {service.durationMinutes} min</span>
                   </button>
                 ))}
               </div>
@@ -299,10 +292,10 @@ function ServicesPricePage() {
           </footer>
         </section>
 
-        {/* Detail ------------------------------------------------------ */}
+        {/* Preview ----------------------------------------------------- */}
         <section className="sp-detail">
           {!selected ? (
-            <div className="sp-empty">Select a service to edit its pricing.</div>
+            <div className="sp-empty">Select a service to see its pricing preview.</div>
           ) : (
             <>
               <div className="sp-detail-head">
@@ -317,41 +310,52 @@ function ServicesPricePage() {
                   <p>Service ID: {selected.id}</p>
                 </div>
                 <div className="sp-detail-actions">
+                  <button type="button" className="sp-edit" onClick={() => { setEditing(selected); setModalOpen(true); }}>
+                    <Pencil aria-hidden="true" /> Edit
+                  </button>
                   <button type="button" className="sp-icon danger" title="Delete service" aria-label="Delete service" onClick={() => remove(selected)}>
                     <Trash2 aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              <form className="sp-detail-body" onSubmit={saveChanges}>
+              <div className="sp-detail-body">
                 <div className="sp-box">
-                  <h3>Base Pricing</h3>
-                  <div className="sp-base">
-                    <label className="sp-field"><span>Base Price (₹) <em>*</em></span><input type="number" min="0" step="0.01" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} /></label>
-                    <label className="sp-field"><span>Duration (minutes) <em>*</em></span><input type="number" min="1" max="1440" step="1" value={draft.duration} onChange={(event) => setDraft({ ...draft, duration: event.target.value })} /></label>
+                  <h3>Pricing</h3>
+                  <div className="sp-price-list">
+                    <div className="sp-price-row">
+                      <span className="sp-price-label">Base Price</span>
+                      <span className="sp-price-value">{money(selected.price)}</span>
+                    </div>
+                    {CATEGORY_LABELS.map(({ key, label }) => {
+                      const value = selected.categoryPrices?.[key];
+                      return (
+                        <div className="sp-price-row" key={key}>
+                          <span className="sp-price-label">{label}</span>
+                          {typeof value === "number"
+                            ? <span className="sp-price-value">{money(value)}</span>
+                            : <span className="sp-price-value muted">Uses base price</span>}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <div className="sp-box">
-                  <h3>Availability</h3>
-                  <div className="sp-status-row">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={draft.active}
-                      aria-label="Service status"
-                      className={`sp-switch ${draft.active ? "on" : ""}`}
-                      onClick={() => setDraft({ ...draft, active: !draft.active })}
-                    ><span /></button>
-                    <strong>{draft.active ? "Active (Visible to customers)" : "Inactive (Hidden from customers)"}</strong>
+                  <h3>Details</h3>
+                  <div className="sp-price-list">
+                    <div className="sp-price-row">
+                      <span className="sp-price-label">Duration</span>
+                      <span className="sp-price-value">{selected.durationMinutes} min</span>
+                    </div>
+                    <div className="sp-price-row">
+                      <span className="sp-price-label">Status</span>
+                      <span className={`sp-status ${selected.isActive ? "" : "inactive"}`}>{selected.isActive ? "Active" : "Inactive"}</span>
+                    </div>
                   </div>
+                  {selected.description && <p className="sp-desc">{selected.description}</p>}
                 </div>
-
-                <footer className="sp-detail-footer">
-                  <button type="button" className="sp-cancel" onClick={resetDraft} disabled={!dirty || saving}>Cancel</button>
-                  <button type="submit" className="sp-save" disabled={!dirty || saving}>{saving ? "Saving…" : "Save Changes"}</button>
-                </footer>
-              </form>
+              </div>
             </>
           )}
         </section>
@@ -359,8 +363,9 @@ function ServicesPricePage() {
 
       {modalOpen && (
         <AddServiceModal
-          onClose={() => setModalOpen(false)}
-          onSave={addNewService}
+          initial={editing ? toInitialValues(editing) : undefined}
+          onClose={() => { setModalOpen(false); setEditing(null); }}
+          onSave={saveService}
         />
       )}
       {toast && <div className="sp-toast" role="status">{toast}</div>}
@@ -368,4 +373,4 @@ function ServicesPricePage() {
   );
 }
 
-export default ServicesPricePage;
+export default AllServicesPage;
