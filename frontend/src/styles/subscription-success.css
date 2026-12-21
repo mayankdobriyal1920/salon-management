@@ -1,0 +1,74 @@
+/* Post-checkout success screen with a single Close action. */
+.ssd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(19, 11, 37, 0.5);
+  backdrop-filter: blur(2px);
+}
+.ssd-card {
+  position: relative;
+  width: min(100%, 420px);
+  padding: 36px 32px 32px;
+  border-radius: 20px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(19, 11, 37, 0.25);
+}
+.ssd-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #5c5470;
+  cursor: pointer;
+}
+.ssd-close:hover { background: #f4edff; color: #7331b6; }
+.ssd-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: #eaf8f0;
+  color: #1d9e5f;
+}
+.ssd-card h2 {
+  color: #130b25;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+.ssd-text {
+  margin-top: 10px;
+  color: #3b3350;
+  font-size: 15px;
+}
+.ssd-meta {
+  margin-top: 6px;
+  color: #5c5470;
+  font-size: 13px;
+}
+.ssd-primary {
+  width: 100%;
+  margin-top: 26px;
+  padding: 13px 16px;
+  border: none;
+  border-radius: 12px;
+  background: #7331b6;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ssd-primary:hover { background: #6242a5; }

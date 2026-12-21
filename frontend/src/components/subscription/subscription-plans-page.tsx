@@ -14,8 +14,10 @@ import { formatINR } from "@/lib/format";
 import { checkoutAndWait } from "@/lib/paddle";
 import {
   FEATURE_LABELS,
+  type CurrentSubscription,
   type Plan,
 } from "@/lib/subscriptions";
+import { SubscriptionSuccessDialog } from "@/components/subscription/subscription-success-dialog";
 import "../../styles/subscription-plans.css";
 
 function priceLabel(plan: Plan): string {
@@ -41,6 +43,7 @@ export function SubscriptionPlansPage() {
   const [submittingCode, setSubmittingCode] = useState<string | null>(null);
   const [chooseError, setChooseError] = useState("");
   const [paymentMessage, setPaymentMessage] = useState("");
+  const [successSub, setSuccessSub] = useState<CurrentSubscription | null>(null);
   // Bumping this re-runs the load effect (Try Again button).
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -91,19 +94,23 @@ export function SubscriptionPlansPage() {
 
     try {
       if (plan.code === "free") {
-        // No payment — activate directly through the API.
+        // No payment — activate directly through the API, then re-fetch the
+        // current plan so the success screen shows saved data.
         await apiFetch("/api/v1/subscriptions/subscribe", {
           method: "POST",
           body: JSON.stringify({ planCode: plan.code }),
         });
-        router.push("/dashboard");
+        const { subscription } = await apiFetch<{
+          subscription: CurrentSubscription | null;
+        }>("/api/v1/subscriptions/current");
+        if (subscription) setSuccessSub(subscription);
         return;
       }
 
       // Paid plans: server-bound transaction + overlay checkout. The helper
-      // waits for the signed webhook to provision the plan before returning.
-      await checkoutAndWait(plan.code, setPaymentMessage);
-      router.push("/dashboard");
+      // waits for the signed webhook and re-fetches /current before returning.
+      const updated = await checkoutAndWait(plan.code, setPaymentMessage);
+      setSuccessSub(updated);
     } catch (cause) {
       if (cause instanceof ApiRequestError && cause.status === 401) {
         router.replace("/login");
@@ -225,6 +232,16 @@ export function SubscriptionPlansPage() {
             );
           })}
         </section>
+      )}
+
+      {successSub && (
+        <SubscriptionSuccessDialog
+          subscription={successSub}
+          onClose={() => {
+            setSuccessSub(null);
+            router.push("/dashboard");
+          }}
+        />
       )}
     </div>
   );

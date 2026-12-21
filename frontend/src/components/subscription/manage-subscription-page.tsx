@@ -18,6 +18,7 @@ import {
   type CurrentSubscription,
   type Plan,
 } from "@/lib/subscriptions";
+import { SubscriptionSuccessDialog } from "@/components/subscription/subscription-success-dialog";
 import "../../styles/subscription-plans.css";
 import "../../styles/manage-subscription.css";
 
@@ -38,6 +39,7 @@ export function ManageSubscriptionPage() {
   const [busyCode, setBusyCode] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [actionError, setActionError] = useState("");
+  const [successSub, setSuccessSub] = useState<CurrentSubscription | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -89,10 +91,15 @@ export function ManageSubscriptionPage() {
           method: "POST",
           body: JSON.stringify({ planCode: "free" }),
         });
-        setMessage("Free plan activated for one month.");
+        // Recall the current-plan API before showing success.
+        const { subscription } = await apiFetch<{
+          subscription: CurrentSubscription | null;
+        }>("/api/v1/subscriptions/current");
+        if (subscription) setSuccessSub(subscription);
       } else {
-        await checkoutAndWait(plan.code, setMessage);
-        setMessage("Your new plan is active.");
+        // The helper already re-fetches /current after the signed webhook.
+        const updated = await checkoutAndWait(plan.code, setMessage);
+        setSuccessSub(updated);
       }
       setReloadKey((key) => key + 1);
     } catch (cause) {
@@ -260,6 +267,17 @@ export function ManageSubscriptionPage() {
             </p>
           )}
         </>
+      )}
+
+      {successSub && (
+        <SubscriptionSuccessDialog
+          subscription={successSub}
+          title="Plan updated!"
+          onClose={() => {
+            setSuccessSub(null);
+            router.push("/manage-subscription");
+          }}
+        />
       )}
     </div>
   );
