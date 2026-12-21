@@ -114,7 +114,6 @@ const ownerNav: NavItem[] = [
     release: "R2",
   },
   { label: "Settings", href: "/settings", icon: Settings },
-  { label: "Subscription", href: "/subscription", icon: Crown },
 ];
 
 const receptionistNav: NavItem[] = [
