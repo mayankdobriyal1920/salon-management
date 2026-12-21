@@ -13,6 +13,7 @@ dist/
 .env
 .env.*
 *.pem
+*.pem.pub
 
 # logs
 *.log

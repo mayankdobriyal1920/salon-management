@@ -1,25 +1,82 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { NAV_BY_ROLE, type Role } from "@/lib/navigation";
+import { ApiRequestError, apiFetch, getToken } from "@/lib/auth-client";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
+  const router = useRouter();
   const [role, setRole] = useState<Role>("owner");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Access gate for app pages: the salon must hold an active subscription
+  // (even the free plan has to be chosen on /subscription) before any
+  // dashboard/app screen is rendered.
+  const [subscriptionOk, setSubscriptionOk] = useState(false);
 
-  // Auth/onboarding screens use the root layout only — no shared sidebar or
-  // top bar. Every other page (dashboard, appointments, …) shares this one
-  // shell so the left sidebar and header are identical everywhere.
-  const isAuthRoute =
+  // Auth/onboarding/subscription screens use the root layout only — no shared
+  // sidebar or top bar. Every other page (dashboard, appointments, …) shares
+  // this one shell so the left sidebar and header are identical everywhere.
+  const isFullscreenRoute =
     ["/login", "/signup", "/reset-password"].includes(pathname) ||
-    pathname.startsWith("/onboarding");
-  if (isAuthRoute) return <>{children}</>;
+    pathname.startsWith("/onboarding") ||
+    pathname.startsWith("/subscription");
+
+  useEffect(() => {
+    if (isFullscreenRoute) return;
+
+    const token = getToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    let active = true;
+    void (async () => {
+      try {
+        const data = await apiFetch<{ subscription: unknown }>(
+          "/api/v1/subscriptions/current",
+        );
+        if (!active) return;
+        if (data.subscription) {
+          setSubscriptionOk(true);
+        } else {
+          router.replace("/subscription");
+        }
+      } catch (cause) {
+        if (!active) return;
+        if (cause instanceof ApiRequestError && cause.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        // Fail closed: without a confirmed active plan the salon stays out
+        // until the check succeeds (the /subscription page retries).
+        router.replace("/subscription");
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [pathname, isFullscreenRoute, router]);
+
+  if (isFullscreenRoute) return <>{children}</>;
+  if (!subscriptionOk) {
+    // Subscription not confirmed yet — never flash app content.
+    return (
+      <div
+        className="flex h-dvh items-center justify-center bg-background"
+        role="status"
+      >
+        <span className="text-sm text-muted">Checking your plan…</span>
+      </div>
+    );
+  }
 
   const items = NAV_BY_ROLE[role];
 

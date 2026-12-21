@@ -56,4 +56,20 @@ function validateLogin(body = {}) {
   return { email, password };
 }
 
-module.exports = { validateRegister, validateLogin };
+function validateSubscribe(body = {}) {
+  const fieldErrors = {};
+  const planCode =
+    typeof body.planCode === 'string' ? body.planCode.trim().toLowerCase() : '';
+
+  if (!planCode) {
+    fieldErrors.planCode = 'Choose a plan.';
+  } else if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(planCode)) {
+    fieldErrors.planCode = 'Enter a valid plan code.';
+  }
+
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+
+  return { planCode };
+}
+
+module.exports = { validateRegister, validateLogin, validateSubscribe };

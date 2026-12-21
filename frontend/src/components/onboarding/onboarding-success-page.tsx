@@ -118,9 +118,9 @@ export function OnboardingSuccessPage() {
         </section>
 
         <div className="os-success-actions">
-          <button className="os-success-btn primary" onClick={() => router.push("/")}>
+          <button className="os-success-btn primary" onClick={() => router.push("/subscription")}>
             <Package size={22} />
-            Go to Dashboard <span aria-hidden="true">&#8594;</span>
+            Choose Your Plan <span aria-hidden="true">&#8594;</span>
           </button>
           <button className="os-success-btn" onClick={() => showInfo("Quick Tour", "Start by managing appointments, creating bills, adding staff and viewing reports.")}>
             <Scissors size={22} />
