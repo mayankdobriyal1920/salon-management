@@ -62,14 +62,12 @@ interface AppointmentFormProps {
   defaultDate: string;
   /** Pre-fill staff/time when opening from a calendar lane click. */
   prefill?: { staffId?: string; startTime?: string };
-  /** Status for newly created appointments (edits keep their current status). */
-  defaultStatus?: "confirmed" | "waiting";
   onClose: () => void;
   onSaved: () => void;
 }
 
 export function AppointmentForm({
-  staff, services, resources, initial, defaultDate, prefill, defaultStatus, onClose, onSaved,
+  staff, services, resources, initial, defaultDate, prefill, onClose, onSaved,
 }: AppointmentFormProps) {
   const [step, setStep] = useState(0);
   const [phone, setPhone] = useState(initial?.customerPhone ?? "");
@@ -209,9 +207,8 @@ export function AppointmentForm({
         date, startTime, durationMinutes: Number(duration),
         staffId: staffId || null, resourceId: resourceId || null,
         services: selectedServices.map((service) => ({ serviceId: service.id, quantity: quantities[service.id] ?? 1 })),
-        // Edits keep the appointment's current status; new entries use the
-        // page's default (the waiting list creates "waiting" entries).
-        status: initial?.status ?? defaultStatus ?? "confirmed",
+        // Edits keep the appointment's current status; new entries are confirmed.
+        status: initial?.status ?? "confirmed",
         notes: notes.trim(),
       });
       if (initial) {
