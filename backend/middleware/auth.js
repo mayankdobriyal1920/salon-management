@@ -1,9 +1,10 @@
 const ApiError = require('../utils/ApiError');
-const { verifyToken } = require('../utils/token');
+const { verifyToken, hashToken } = require('../utils/token');
 const { query } = require('../db/pool');
 
-// Requires `Authorization: Bearer <jwt>`. Verifies the token, then reloads the
-// user so deleted accounts cannot keep using an unexpired token.
+// Requires `Authorization: Bearer <jwt>`. Verifies the token, rejects tokens
+// revoked via logout (denylist), then reloads the user so deleted accounts
+// cannot keep using an unexpired token.
 async function requireAuth(req, _res, next) {
   try {
     const header = req.get('authorization') || '';
@@ -12,11 +13,24 @@ async function requireAuth(req, _res, next) {
       throw new Error('Missing bearer token');
     }
 
-    const payload = verifyToken(match[1].trim());
+    const rawToken = match[1].trim();
+    const payload = verifyToken(rawToken);
     const userId = Number(payload.sub);
     if (!Number.isInteger(userId)) {
       throw new Error('Invalid subject claim');
     }
+
+    // Revoked-by-logout check: one indexed primary-key lookup.
+    const { rows: revoked } = await query(
+      'SELECT 1 FROM auth_token_denylist WHERE token_hash = $1 AND expires_at > now()',
+      [hashToken(rawToken)],
+    );
+    if (revoked.length) {
+      throw new Error('Token revoked');
+    }
+
+    // Handlers that need the raw token (logout) read it from here.
+    req.authToken = rawToken;
 
     const { rows } = await query(
       `SELECT u.id, u.salon_id, u.full_name, u.email, u.role,

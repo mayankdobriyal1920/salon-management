@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 
@@ -24,4 +25,9 @@ function verifyToken(token) {
   return jwt.verify(token, config.jwt.secret, SIGN_OPTIONS);
 }
 
-module.exports = { signToken, verifyToken };
+/** SHA-256 of a raw token — the logout denylist never stores the token itself. */
+function hashToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+module.exports = { signToken, verifyToken, hashToken };

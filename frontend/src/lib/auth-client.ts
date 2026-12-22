@@ -43,6 +43,14 @@ export function clearSession(): void {
   useAuthStore.getState().clearSession();
 }
 
+/** Revokes the current access token server-side (POST /api/v1/auth/logout).
+ *  Best-effort: callers must clear the local session even if this fails. */
+export function logout(): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/api/v1/auth/logout", {
+    method: "POST",
+  });
+}
+
 /** Read an error message from either the typed API error shape or a plain one. */
 export function getErrorMessage(payload: unknown, fallback: string): string {
   if (!payload || typeof payload !== "object") return fallback;

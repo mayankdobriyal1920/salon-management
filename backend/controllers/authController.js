@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const config = require('../config');
 const { pool, query } = require('../db/pool');
 const ApiError = require('../utils/ApiError');
-const { signToken } = require('../utils/token');
+const { signToken, hashToken } = require('../utils/token');
 const { validateRegister, validateLogin } = require('../utils/validation');
 const { generateOtp, hashOtp, verifyOtp, isValidOtp } = require('../utils/otp');
 const {
@@ -309,6 +309,33 @@ async function me(req, res) {
   res.json({ user: publicUser(req.user) });
 }
 
+// POST /api/v1/auth/logout — revokes the presented access token until its
+// natural expiry. Only the SHA-256 hash is stored (never the raw token), and
+// expired denylist rows are pruned on every call so the table stays tiny.
+async function logout(req, res) {
+  // requireAuth already verified the token and stashed the raw value.
+  const rawToken = req.authToken;
+  if (!rawToken) {
+    throw new ApiError(401, 'Invalid or expired access token.', {
+      code: 'INVALID_TOKEN',
+    });
+  }
+
+  const userId = Number(req.user.id);
+  const expiresAt = req.tokenPayload?.exp
+    ? new Date(req.tokenPayload.exp * 1000)
+    : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  await query('DELETE FROM auth_token_denylist WHERE expires_at <= now()');
+  await query(
+    `INSERT INTO auth_token_denylist (token_hash, user_id, expires_at)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (token_hash) DO NOTHING`,
+    [hashToken(rawToken), userId, expiresAt],
+  );
+  res.json({ message: 'Logged out.' });
+}
+
 module.exports = {
   status,
   register,
@@ -316,4 +343,5 @@ module.exports = {
   resendOtp: resendCode,
   login,
   me,
+  logout,
 };

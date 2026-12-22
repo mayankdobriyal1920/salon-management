@@ -14,5 +14,6 @@ router.post('/login', asyncHandler(authController.login));
 router.post('/forgot-password', asyncHandler(forgotPassword));
 router.post('/reset-password', asyncHandler(resetPassword));
 router.get('/me', requireAuth, asyncHandler(authController.me));
+router.post('/logout', requireAuth, asyncHandler(authController.logout));
 
 module.exports = router;

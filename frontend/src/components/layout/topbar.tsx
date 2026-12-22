@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, ChevronDown, Menu, Search } from "lucide-react";
-import type { SessionUser } from "@/lib/auth-client";
+import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
+import { clearSession, logout, type SessionUser } from "@/lib/auth-client";
+import { useSubscriptionStore } from "@/store/subscriptionStore";
 import { ROLE_LABELS, toNavRole } from "@/lib/navigation";
 
 interface TopbarProps {
@@ -100,6 +101,22 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
     return () => document.removeEventListener("keydown", focusSearch);
   }, []);
 
+  // Revoke the session server-side, then clear local state; the app shell
+  // redirects to /login once the token is gone. Revocation is best-effort:
+  // the local session is cleared even if the API call fails, so the user can
+  // always log out.
+  async function handleLogout(close: () => void) {
+    close();
+    try {
+      await logout();
+    } catch {
+      /* best-effort revocation */
+    }
+    clearSession();
+    useSubscriptionStore.getState().reset();
+    router.replace("/login");
+  }
+
   return (
     <header className="flex h-16 shrink-0 items-center gap-2 border-b border-border-soft bg-surface px-3 md:px-5">
       <button
@@ -193,6 +210,15 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
               >
                 Settings
               </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleLogout(close)}
+                className="mt-1 flex w-full items-center gap-2 rounded-control px-2 py-2 text-sm font-semibold text-error hover:bg-error-soft"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                Log out
+              </button>
             </>
           )}
         </Popover>
