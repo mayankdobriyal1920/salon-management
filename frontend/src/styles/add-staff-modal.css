@@ -82,6 +82,13 @@
   background: var(--primary-strong); color: var(--text-inverse); cursor: pointer;
 }
 .ns-photo-btn svg { width: 1.125em; height: 1.125em; }
+.ns-photo-remove {
+  display: inline-flex; align-items: center; gap: 0.25em;
+  margin-top: 0.25em; padding: 0;
+  border: 0; background: transparent; color: var(--error-text);
+  font: inherit; font-size: 0.75em; font-weight: 600; cursor: pointer;
+}
+.ns-photo-remove svg { width: 0.875em; height: 0.875em; }
 .ns-photo-btn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .ns-bio-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875em; }
 .ns-bio-bottom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.875em; margin-top: 1em; padding-top: 1em; border-top: 1px solid var(--border-soft); }

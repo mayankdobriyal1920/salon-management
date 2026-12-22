@@ -148,4 +148,102 @@ function validateCreateStaff(body = {}) {
   };
 }
 
-module.exports = { validateCreateStaff };
+// PATCH: present fields are validated/updated, absent fields are untouched.
+function validateUpdateStaff(body = {}) {
+  const fieldErrors = {};
+  const patch = {};
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (has('name')) {
+    patch.name = str(body, 'name');
+    if (patch.name.length < 2 || patch.name.length > 120) {
+      fieldErrors.name = 'Enter the staff member’s full name (2–120 characters).';
+    }
+  }
+  if (has('employeeCode')) {
+    patch.employeeCode = str(body, 'employeeCode');
+    if (!patch.employeeCode || patch.employeeCode.length > 25) {
+      fieldErrors.employeeCode = 'Enter an employee ID (up to 25 characters).';
+    }
+  }
+  if (has('countryCode')) {
+    patch.countryCode = str(body, 'countryCode') || '+91';
+    if (!/^\+[0-9]{1,4}$/.test(patch.countryCode)) {
+      fieldErrors.countryCode = 'Enter a valid country code.';
+    }
+  }
+  if (has('mobile')) {
+    patch.mobile = str(body, 'mobile').replace(/[\s()-]/g, '');
+    if (!/^[0-9]{4,22}$/.test(patch.mobile)) {
+      fieldErrors.mobile = 'Enter a valid mobile number.';
+    }
+  }
+  if (has('email')) {
+    patch.email = str(body, 'email').toLowerCase() || null;
+    if (patch.email && (patch.email.length > 254 || !EMAIL_RE.test(patch.email))) {
+      fieldErrors.email = 'Enter a valid email address.';
+    }
+  }
+  if (has('gender')) {
+    patch.gender = str(body, 'gender');
+    if (!GENDERS.includes(patch.gender)) fieldErrors.gender = 'Choose a gender.';
+  }
+  if (has('dob')) {
+    patch.dob = str(body, 'dob') || null;
+    if (patch.dob && !DATE_RE.test(patch.dob)) fieldErrors.dob = 'Enter a valid date of birth.';
+  }
+  if (has('joiningDate')) {
+    patch.joiningDate = str(body, 'joiningDate');
+    if (!DATE_RE.test(patch.joiningDate)) fieldErrors.joiningDate = 'Choose the joining date.';
+  }
+  if (has('active')) patch.isActive = str(body, 'active') === 'true';
+  if (has('staffType')) {
+    patch.staffType = str(body, 'staffType') || 'Full-time';
+    if (!STAFF_TYPES.includes(patch.staffType)) fieldErrors.staffType = 'Choose a staff type.';
+  }
+  if (has('serviceIds')) {
+    const ids = parseList(body, 'serviceIds', {
+      label: 'services',
+      item: (entry) => {
+        const value = Number(entry);
+        return Number.isInteger(value) && value > 0 ? value : null;
+      },
+    });
+    if (ids === null) fieldErrors.services = 'Invalid service selection.';
+    else patch.serviceIds = ids;
+  }
+  if (has('shift')) {
+    patch.shift = str(body, 'shift') || null;
+    if (patch.shift && patch.shift.length > 60) fieldErrors.shift = 'Shift name is too long.';
+  }
+  if (has('workingDays')) {
+    const days = parseList(body, 'workingDays', {
+      label: 'workingDays',
+      item: (entry) => (DAYS.includes(entry) ? entry : null),
+    });
+    if (days === null) fieldErrors.workingDays = 'Invalid working days.';
+    else patch.workingDays = days;
+  }
+  for (const [key, min, max, label] of [
+    ['commission', 0, 100, 'service commission (0–100%)'],
+    ['productCommission', 0, 100, 'product commission (0–100%)'],
+    ['target', 0, undefined, 'sales target'],
+    ['bonus', 0, undefined, 'target bonus'],
+  ]) {
+    if (!has(key)) continue;
+    const raw = str(body, key);
+    const value = raw === '' ? 0 : Number(raw);
+    if (!Number.isFinite(value) || value < min || (max !== undefined && value > max)) {
+      fieldErrors[key] = `Enter a valid ${label}.`;
+    } else {
+      patch[key] = value;
+    }
+  }
+  if (has('removeImage')) patch.removeImage = str(body, 'removeImage') === 'true';
+
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return patch;
+}
+
+module.exports = { validateCreateStaff, validateUpdateStaff };

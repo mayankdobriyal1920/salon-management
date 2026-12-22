@@ -47,6 +47,12 @@ router.post(
   uploadPhoto,
   asyncHandler(staffController.create)
 );
+router.patch(
+  '/:id',
+  requireAuth,
+  uploadPhoto,
+  asyncHandler(staffController.update)
+);
 router.delete(
   '/:id',
   requireAuth,

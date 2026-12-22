@@ -1,7 +1,10 @@
 const { pool, query } = require('../db/pool');
 const ApiError = require('../utils/ApiError');
-const { validateCreateStaff } = require('../utils/staffValidation');
-const { uploadImage } = require('../utils/storage');
+const {
+  validateCreateStaff,
+  validateUpdateStaff,
+} = require('../utils/staffValidation');
+const { deleteImageByUrl, uploadImage } = require('../utils/storage');
 
 // Tenant id always comes from the verified JWT, never from the request body.
 function salonId(req) {
@@ -164,4 +167,122 @@ async function remove(req, res) {
   res.json({ message: 'Staff member removed.' });
 }
 
-module.exports = { list, create, remove };
+// PATCH /api/v1/staff/:id — partial edit (multipart: fields + optional `photo`).
+// `serviceIds` replaces the whole service assignment list. A new photo
+// replaces the old one in R2; `removeImage=true` clears it.
+async function update(req, res) {
+  const staffId = Number(req.params.id);
+  if (!Number.isInteger(staffId) || staffId <= 0) {
+    throw new ApiError(400, 'Invalid staff id.', { code: 'INVALID_STAFF_ID' });
+  }
+  const id = salonId(req);
+  const patch = validateUpdateStaff(req.body);
+
+  const { rows: existingRows } = await query(
+    'SELECT * FROM staff WHERE id = $1 AND salon_id = $2',
+    [staffId, id],
+  );
+  const existing = existingRows[0];
+  if (!existing) {
+    throw new ApiError(404, 'Staff member not found.', { code: 'STAFF_NOT_FOUND' });
+  }
+
+  let newPhotoUrl = null;
+  if (req.file) {
+    newPhotoUrl = await uploadImage({
+      folder: 'staff',
+      salonId: id,
+      buffer: req.file.buffer,
+      mimeType: req.file.mimetype,
+    });
+  }
+
+  const sets = [];
+  const values = [];
+  const set = (column, value) => {
+    values.push(value);
+    sets.push(`${column} = $${values.length}`);
+  };
+
+  if ('name' in patch) set('name', patch.name);
+  if ('employeeCode' in patch) set('employee_code', patch.employeeCode);
+  if ('countryCode' in patch) set('country_code', patch.countryCode);
+  if ('mobile' in patch) set('phone', patch.mobile);
+  if ('email' in patch) set('email', patch.email);
+  if ('gender' in patch) set('gender', patch.gender);
+  if ('dob' in patch) set('dob', patch.dob);
+  if ('joiningDate' in patch) set('joining_date', patch.joiningDate);
+  if ('isActive' in patch) set('is_active', patch.isActive);
+  if ('staffType' in patch) set('staff_type', patch.staffType);
+  if ('shift' in patch) set('shift', patch.shift);
+  if ('workingDays' in patch) set('working_days', patch.workingDays);
+  if ('commission' in patch) set('commission_pct', patch.commission);
+  if ('productCommission' in patch) set('product_commission_pct', patch.productCommission);
+  if ('target' in patch) set('sales_target', patch.target);
+  if ('bonus' in patch) set('target_bonus', patch.bonus);
+  if (req.file) set('photo_url', newPhotoUrl);
+
+  const removeOldPhoto = !req.file && patch.removeImage && Boolean(existing.photo_url);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Every selected service must belong to this salon.
+    if (patch.serviceIds?.length) {
+      const { rows } = await client.query(
+        'SELECT id FROM services WHERE salon_id = $1 AND id = ANY($2::bigint[])',
+        [id, patch.serviceIds],
+      );
+      if (rows.length !== patch.serviceIds.length) {
+        throw new ApiError(400, 'Some selected services are not available.', {
+          code: 'VALIDATION_ERROR',
+          fieldErrors: { services: 'Some selected services are not available.' },
+        });
+      }
+    }
+
+    if (sets.length) {
+      values.push(staffId, id);
+      await client.query(
+        `UPDATE staff SET ${sets.join(', ')}
+          WHERE id = $${values.length - 1} AND salon_id = $${values.length}`,
+        values,
+      );
+    }
+    if (patch.serviceIds) {
+      await client.query('DELETE FROM staff_services WHERE staff_id = $1', [staffId]);
+      for (const serviceId of patch.serviceIds) {
+        await client.query(
+          `INSERT INTO staff_services (staff_id, service_id)
+           VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+          [staffId, serviceId],
+        );
+      }
+    }
+    if (removeOldPhoto) {
+      await client.query('UPDATE staff SET photo_url = NULL WHERE id = $1', [staffId]);
+    }
+    await client.query('COMMIT');
+    if (req.file || removeOldPhoto) await deleteImageByUrl(existing.photo_url);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.code === '23505') {
+      throw new ApiError(409, 'This employee ID is already in use.', {
+        code: 'EMPLOYEE_CODE_IN_USE',
+        fieldErrors: { employeeCode: 'This employee ID is already in use.' },
+      });
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const { rows: fresh } = await query(
+    `${STAFF_SELECT} WHERE s.id = $1 GROUP BY s.id`,
+    [staffId],
+  );
+  res.json({ staff: serializeStaff(fresh[0]) });
+}
+
+module.exports = { list, create, update, remove };

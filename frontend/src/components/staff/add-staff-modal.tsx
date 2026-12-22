@@ -48,6 +48,30 @@ export interface NewStaffValues {
   bonus: number;
   /** Selected photo file — uploaded to the API (stored in Cloudflare R2). */
   photoFile?: File;
+  /** Edit mode: true when an existing photo was removed (no new file). */
+  removeImage?: boolean;
+}
+
+/** Pre-filled values for editing an existing staff member. */
+export interface StaffInitialValues {
+  name: string;
+  employeeId: string;
+  countryCode: string;
+  mobile: string;
+  email: string;
+  gender: string;
+  dob: string;
+  joiningDate: string;
+  active: boolean;
+  staffType: string;
+  serviceIds: string[];
+  shift: string;
+  workingDays: string[];
+  commission: number;
+  productCommission: number;
+  target: number;
+  bonus: number;
+  imageUrl?: string | null;
 }
 
 export interface AddStaffModalProps {
@@ -56,8 +80,10 @@ export interface AddStaffModalProps {
   services: Array<{ id: string; name: string }>;
   shifts: string[];
   onClose: () => void;
-  /** Persists the new staff member; throws on API failure. */
+  /** Persists the staff member (create or update); throws on API failure. */
   onSave: (values: NewStaffValues) => Promise<void> | void;
+  /** Omit to create a new member; pass to edit an existing one. */
+  initial?: StaffInitialValues;
 }
 
 const STEPS: Array<{ label: string; icon: LucideIcon }> = [
@@ -82,27 +108,29 @@ export function AddStaffModal({
   shifts,
   onClose,
   onSave,
+  initial,
 }: AddStaffModalProps) {
   const [step, setStep] = useState(0);
-  const [name, setName] = useState("");
-  const [employeeId, setEmployeeId] = useState(defaultEmployeeId);
-  const [countryCode, setCountryCode] = useState("+91");
-  const [mobile, setMobile] = useState("");
-  const [email, setEmail] = useState("");
-  const [gender, setGender] = useState("");
-  const [dob, setDob] = useState("");
-  const [joiningDate, setJoiningDate] = useState("");
-  const [active, setActive] = useState(true);
-  const [staffType, setStaffType] = useState("Full-time");
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const [shift, setShift] = useState(shifts[0] ?? "9 AM – 6 PM");
-  const [workingDays, setWorkingDays] = useState<string[]>(DAYS.slice(0, 6));
-  const [commission, setCommission] = useState("0");
-  const [productCommission, setProductCommission] = useState("0");
-  const [target, setTarget] = useState("");
-  const [bonus, setBonus] = useState("");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [employeeId, setEmployeeId] = useState(initial?.employeeId ?? defaultEmployeeId);
+  const [countryCode, setCountryCode] = useState(initial?.countryCode ?? "+91");
+  const [mobile, setMobile] = useState(initial?.mobile ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [gender, setGender] = useState(initial?.gender ?? "");
+  const [dob, setDob] = useState(initial?.dob ?? "");
+  const [joiningDate, setJoiningDate] = useState(initial?.joiningDate ?? "");
+  const [active, setActive] = useState(initial?.active ?? true);
+  const [staffType, setStaffType] = useState(initial?.staffType ?? "Full-time");
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(initial?.serviceIds ?? []);
+  const [shift, setShift] = useState(initial?.shift ?? shifts[0] ?? "9 AM – 6 PM");
+  const [workingDays, setWorkingDays] = useState<string[]>(initial?.workingDays ?? DAYS.slice(0, 6));
+  const [commission, setCommission] = useState(String(initial?.commission ?? "0"));
+  const [productCommission, setProductCommission] = useState(String(initial?.productCommission ?? "0"));
+  const [target, setTarget] = useState(String(initial?.target ?? ""));
+  const [bonus, setBonus] = useState(String(initial?.bonus ?? ""));
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | undefined>();
+  const [photoPreview, setPhotoPreview] = useState<string | undefined>(initial?.imageUrl ?? undefined);
+  const [existingPhotoRemoved, setExistingPhotoRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -161,6 +189,12 @@ export function AddStaffModal({
     reader.readAsDataURL(file);
   }
 
+  function removePhoto() {
+    setPhotoFile(null);
+    setPhotoPreview(undefined);
+    if (initial?.imageUrl) setExistingPhotoRemoved(true);
+  }
+
   function next() {
     setError(null);
     if (step === 0 && (!name.trim() || !employeeId.trim() || !mobile.trim() || !gender || !joiningDate)) {
@@ -202,6 +236,7 @@ export function AddStaffModal({
         target: Number(target) || 0,
         bonus: Number(bonus) || 0,
         photoFile: photoFile ?? undefined,
+        removeImage: !photoFile && existingPhotoRemoved,
       });
     } catch (err) {
       setError(errorText(err));
@@ -218,8 +253,12 @@ export function AddStaffModal({
         <header className="ns-header">
           <span className="ns-header-icon" aria-hidden="true"><UserRoundPlus /></span>
           <div className="ns-heading">
-            <h1 id="ns-title">Add New Staff</h1>
-            <p>Create a new staff profile, assign role, services, shift and commission.</p>
+            <h1 id="ns-title">{initial ? "Edit Staff Member" : "Add New Staff"}</h1>
+            <p>
+              {initial
+                ? "Update this staff member's details, services, shift and commission."
+                : "Create a new staff profile, assign role, services, shift and commission."}
+            </p>
           </div>
           <button type="button" className="ns-close" aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>
         </header>
@@ -251,6 +290,11 @@ export function AddStaffModal({
                         <Camera aria-hidden="true" />
                         <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhotoChange} aria-label="Choose profile photo" />
                       </label>
+                      {(photoFile || (initial?.imageUrl && !existingPhotoRemoved)) && (
+                        <button type="button" className="ns-photo-remove" onClick={removePhoto}>
+                          <X aria-hidden="true" /> Remove
+                        </button>
+                      )}
                     </div>
                     <div className="ns-bio-grid">
                       {field(<>Full Name <em>*</em></>, <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Full name" required />)}
@@ -366,7 +410,7 @@ export function AddStaffModal({
             {saving
               ? "Saving…"
               : summaryStep
-                ? <>Save Staff <Check aria-hidden="true" /></>
+                ? <>{initial ? "Save Changes" : "Save Staff"} <Check aria-hidden="true" /></>
                 : <>Next: {STEPS[step + 1].label} <ArrowRight aria-hidden="true" /></>}
           </button>
         </footer>

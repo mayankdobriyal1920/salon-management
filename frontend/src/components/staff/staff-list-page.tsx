@@ -16,9 +16,14 @@ import {
   Upload,
 } from "lucide-react";
 import { StaffPageHeader } from "./staff-subnav";
-import AddStaffModal, { type NewStaffValues } from "./add-staff-modal";
+import AddStaffModal, {
+  type NewStaffValues,
+  type StaffInitialValues,
+} from "./add-staff-modal";
+import StaffPreviewModal from "./staff-preview-modal";
 import { apiFetch } from "@/lib/auth-client";
 import { nextEmployeeCode, type ApiStaff } from "@/lib/staff";
+import { useConfirmStore } from "@/store/confirmStore";
 import { SHIFTS } from "./staff-overview-page";
 import "../../styles/staff-list.css";
 
@@ -37,6 +42,11 @@ function StaffListPage() {
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(8);
   const [modalOpen, setModalOpen] = useState(false);
+  // null → Add Staff modal creates a new member; set → it edits this one.
+  const [editing, setEditing] = useState<ApiStaff | null>(null);
+  // Member shown in the read-only preview modal (with tabs).
+  const [previewing, setPreviewing] = useState<ApiStaff | null>(null);
+  const confirmDialog = useConfirmStore((state) => state.confirm);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -101,8 +111,8 @@ function StaffListPage() {
     else { setSortField(field); setSortAsc(true); }
   }
 
-  /** Creates the staff member via POST /api/v1/staff (multipart: fields + photo). */
-  async function addNewStaff(values: NewStaffValues) {
+  /** Shared multipart payload for create and update. */
+  function staffForm(values: NewStaffValues): FormData {
     const form = new FormData();
     form.set("name", values.name);
     form.set("employeeCode", values.employeeId);
@@ -122,22 +132,75 @@ function StaffListPage() {
     form.set("target", String(values.target));
     form.set("bonus", String(values.bonus));
     if (values.photoFile) form.set("photo", values.photoFile);
+    return form;
+  }
 
-    const data = await apiFetch<{ staff: ApiStaff }>("/api/v1/staff", {
-      method: "POST",
-      body: form,
-    });
-    setStaff((prev) => [...prev, data.staff]);
+  /** Creates (POST) or updates (PATCH) the staff member. */
+  async function saveStaff(values: NewStaffValues) {
+    const form = staffForm(values);
+    if (editing) {
+      if (values.removeImage) form.set("removeImage", "true");
+      const data = await apiFetch<{ staff: ApiStaff }>(
+        `/api/v1/staff/${editing.id}`,
+        { method: "PATCH", body: form },
+      );
+      setStaff((prev) => prev.map((item) => (item.id === data.staff.id ? data.staff : item)));
+      showToast(`${values.name} updated.`);
+    } else {
+      const data = await apiFetch<{ staff: ApiStaff }>("/api/v1/staff", {
+        method: "POST",
+        body: form,
+      });
+      setStaff((prev) => [...prev, data.staff]);
+      showToast(`${values.name} added to Staff List.`);
+    }
     setModalOpen(false);
-    showToast(`${values.name} added to Staff List.`);
+    setEditing(null);
+  }
+
+  /** Pre-fill values for the edit modal. */
+  function toInitialValues(member: ApiStaff): StaffInitialValues {
+    return {
+      name: member.name,
+      employeeId: member.employeeCode,
+      countryCode: member.countryCode,
+      mobile: member.phone,
+      email: member.email ?? "",
+      gender: member.gender,
+      dob: member.dob ?? "",
+      joiningDate: member.joiningDate,
+      active: member.isActive,
+      staffType: member.staffType,
+      serviceIds: member.services.map((service) => String(service.id)),
+      shift: member.shift ?? SHIFTS[0],
+      workingDays: member.workingDays,
+      commission: member.commission,
+      productCommission: member.productCommission,
+      target: member.salesTarget,
+      bonus: member.targetBonus,
+      imageUrl: member.photoUrl,
+    };
+  }
+
+  function openEdit(member: ApiStaff) {
+    setPreviewing(null);
+    setEditing(member);
+    setModalOpen(true);
   }
 
   async function remove(member: ApiStaff) {
-    if (!window.confirm(`Delete ${member.name} from the staff list?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Delete staff member?",
+      message: `${member.name} will be permanently removed from the staff list. This action cannot be undone.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     try {
       await apiFetch(`/api/v1/staff/${member.id}`, { method: "DELETE" });
       setStaff((prev) => prev.filter((item) => item.id !== member.id));
       setChecked((prev) => { const next = new Set(prev); next.delete(member.id); return next; });
+      if (previewing?.id === member.id) setPreviewing(null);
       showToast(`${member.name} removed.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not delete staff member.");
@@ -253,8 +316,8 @@ function StaffListPage() {
                   <td className="sl-commission">{member.commission}%</td>
                   <td>
                     <div className="sl-actions">
-                      <button type="button" aria-label={`Edit ${member.name}`} onClick={() => showToast(`Editing ${member.name}`)}><Pencil aria-hidden="true" /></button>
-                      <button type="button" aria-label={`View ${member.name}`} onClick={() => showToast(`${member.name} · ${member.employeeCode}`)}><Eye aria-hidden="true" /></button>
+                      <button type="button" aria-label={`View ${member.name}`} onClick={() => setPreviewing(member)}><Eye aria-hidden="true" /></button>
+                      <button type="button" aria-label={`Edit ${member.name}`} onClick={() => openEdit(member)}><Pencil aria-hidden="true" /></button>
                       <button type="button" className="danger" aria-label={`Delete ${member.name}`} onClick={() => remove(member)}><Trash2 aria-hidden="true" /></button>
                     </div>
                   </td>
@@ -289,8 +352,17 @@ function StaffListPage() {
           defaultEmployeeId={nextEmployeeCode(staff)}
           services={serviceOptions}
           shifts={SHIFTS}
-          onClose={() => setModalOpen(false)}
-          onSave={addNewStaff}
+          initial={editing ? toInitialValues(editing) : undefined}
+          onClose={() => { setModalOpen(false); setEditing(null); }}
+          onSave={saveStaff}
+        />
+      )}
+      {previewing && (
+        <StaffPreviewModal
+          member={previewing}
+          services={serviceOptions}
+          onClose={() => setPreviewing(null)}
+          onEdit={() => openEdit(previewing)}
         />
       )}
       {toast && <div className="sl-toast" role="status">{toast}</div>}
