@@ -5,6 +5,45 @@
   font-family: var(--font-body);
 }
 
+/* Packages & Offers hub — in-page tab switcher over /packages and
+   /packages/offers (same visual language as the old section tabs). */
+.pk-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.375em;
+  margin: 0 0 1.25rem;
+}
+
+.pk-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  height: 2.5em;
+  padding: 0 1em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.9375em;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pk-tabs button:hover { background: var(--surface-muted); }
+.pk-tabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pk-tabs button svg { width: 1em; height: 1em; color: var(--primary); }
+
+.pk-tabs button.active,
+.pk-tabs button.active:hover {
+  border-color: transparent;
+  background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
+  color: var(--text-inverse);
+}
+
+.pk-tabs button.active svg { color: var(--text-inverse); }
+
 .pk-intro {
   display: flex;
   align-items: flex-start;

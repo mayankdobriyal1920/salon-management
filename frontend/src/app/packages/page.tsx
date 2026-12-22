@@ -1,5 +1,5 @@
-import PackagesPage from "@/components/packages/packages-page";
+import { PackagesHub } from "@/components/packages/packages-hub";
 
 export default function PackagesRoute() {
-  return <PackagesPage />;
+  return <PackagesHub />;
 }
