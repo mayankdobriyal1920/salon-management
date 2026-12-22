@@ -120,11 +120,8 @@ function todayIso(): string {
 }
 
 function initials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("");
+  // Single initial: the first letter of the name only.
+  return (name.trim()[0] ?? "?").toUpperCase();
 }
 
 function serviceNames(a: ListAppt): string {
