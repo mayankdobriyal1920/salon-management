@@ -408,7 +408,6 @@ function StaffOverviewPage() {
           </dl>
           <div className="st-profile-actions">
             <button type="button" onClick={() => showToast(`Editing ${selected.name}`)}><Pencil aria-hidden="true" /> Edit</button>
-            <button type="button" onClick={() => showToast("Change Shift is available in Shift & Roster.")}><CalendarDays aria-hidden="true" /> Change Shift</button>
             <button type="button" className="danger" onClick={() => showToast("Deactivate requires confirmation in Staff List.")}><UserX aria-hidden="true" /> Deactivate</button>
           </div>
         </section>

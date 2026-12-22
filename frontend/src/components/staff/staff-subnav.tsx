@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
-  CalendarCheck,
   CalendarDays,
   FileText,
   HandCoins,
@@ -18,7 +17,6 @@ export type StaffSubNavTab =
   | "Overview"
   | "Staff List"
   | "Attendance"
-  | "Shift & Roster"
   | "Commission & Incentives"
   | "Performance"
   | "Documents";
@@ -31,7 +29,6 @@ const SUB_NAV_TABS: Array<{
   { label: "Overview", icon: LayoutDashboard, href: "/staff" },
   { label: "Staff List", icon: Users, href: "/staff/list" },
   { label: "Attendance", icon: CalendarDays, href: "/staff/attendance" },
-  { label: "Shift & Roster", icon: CalendarCheck, href: "/staff/roster" },
   { label: "Commission & Incentives", icon: HandCoins, href: "/staff/commission" },
   { label: "Performance", icon: BarChart3, href: "/staff/performancea" },
   { label: "Documents", icon: FileText, href: "/staff/documents" },
