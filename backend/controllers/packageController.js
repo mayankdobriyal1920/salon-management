@@ -116,6 +116,12 @@ async function create(req, res) {
   const input = validateCreatePackage(req.body);
   const salon = salonId(req);
   const regularPrice = await servicesFor(salon, input.items);
+  if (input.price > regularPrice) {
+    throw new ApiError(400, 'Package price cannot exceed the regular price.', {
+      code: 'VALIDATION_ERROR',
+      fieldErrors: { price: `Package price (₹${input.price}) exceeds the regular price (₹${regularPrice}).` },
+    });
+  }
 
   let imageUrl = null;
   if (req.file) {
