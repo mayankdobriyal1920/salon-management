@@ -107,6 +107,10 @@
 .sc-sort { border: 0; background: transparent; padding: 0; gap: 0.25em; font-weight: 700; }
 .sc-sort svg { width: 0.8125em; height: 0.8125em; color: var(--muted); }
 .sc-person { display: flex; align-items: center; gap: 0.5em; }
+.sc-avatar-fallback {
+  display: grid; place-items: center; width: 2.125em; height: 2.125em;
+  border-radius: 50%; color: #fff; font-weight: 700; flex-shrink: 0;
+}
 .sc-person img { width: 1.875em; height: 1.875em; border-radius: 50%; object-fit: cover; }
 .sc-role { display: inline-block; padding: 0.1875em 0.625em; border-radius: 1em; background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 .sc-earning { padding: 0.1875em 0.625em; border-radius: 1em; background: var(--success-soft); color: var(--success-text); font-weight: 700; }

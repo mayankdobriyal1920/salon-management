@@ -1,5 +1,5 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- staff avatars are static assets */
+/* eslint-disable @next/next/no-img-element -- staff photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -11,38 +11,49 @@ import {
   ChevronRight,
   CircleDollarSign,
   Download,
-  Eye,
   Gift,
-  History,
-  MoreHorizontal,
   Package,
+  Pencil,
   Plus,
   Search,
   Settings,
   Sparkles,
   Target,
   TrendingUp,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { StaffPageHeader } from "./staff-subnav";
-import {
-  avatarUrl,
-  buildStaff,
-  codeFor,
-  STORAGE_KEY,
-  type StaffMember,
-} from "./staff-overview-page";
+import { apiFetch } from "@/lib/auth-client";
+import { avatarColor } from "@/lib/avatarColor";
+import type { ApiStaff } from "@/lib/staff";
+import { useConfirmStore } from "@/store/confirmStore";
 import "../../styles/staff-commission.css";
 
+type IconName = "service" | "product" | "package" | "incentive";
+
 interface Plan {
-  id: number;
+  id: string;
   name: string;
   hint: string;
-  icon: "service" | "product" | "package" | "incentive";
+  icon: IconName;
   active: boolean;
 }
 
+interface Rule {
+  id: string;
+  planId: string;
+  active: boolean;
+  type: string;
+  applyTo: string;
+  rate: number;
+  tiered: boolean;
+  tiers: Array<{ label: string; rate: number }>;
+}
+
 interface Earning {
+  staffId: string;
+  period: string;
   services: number;
   products: number;
   packages: number;
@@ -50,25 +61,29 @@ interface Earning {
   incentive: number;
 }
 
-const PAY_KEY = "salondesk.commission.v1";
-const ROWS_OPTIONS = [5, 10, 18];
+interface Payout {
+  id: string;
+  day: string;
+  label: string;
+  amount: number;
+}
 
-const INITIAL_PLANS: Plan[] = [
-  { id: 1, name: "Service Commission", hint: "% of service value", icon: "service", active: true },
-  { id: 2, name: "Product Commission", hint: "% of product sale", icon: "product", active: true },
-  { id: 3, name: "Package Commission", hint: "% of package sale", icon: "package", active: true },
-  { id: 4, name: "Incentive Plan", hint: "Targets & performance based", icon: "incentive", active: true },
-];
+interface Activity {
+  id: string;
+  message: string;
+  createdAt: string;
+}
 
-const SAMPLE_EARNINGS: Earning[] = [
-  { services: 48000, products: 6500, packages: 12000, commission: 6980, incentive: 2000 },
-  { services: 42500, products: 8900, packages: 10000, commission: 6185, incentive: 2500 },
-  { services: 39000, products: 5400, packages: 8000, commission: 5270, incentive: 1500 },
-  { services: 34500, products: 4800, packages: 6000, commission: 4810, incentive: 1500 },
-  { services: 32000, products: 3900, packages: 5000, commission: 4090, incentive: 1000 },
-];
+interface CommissionState {
+  plans: Plan[];
+  rules: Rule[];
+  earnings: Earning[];
+  targets: { period: string; target: number; achieved: number };
+  payouts: Payout[];
+  activity: Activity[];
+}
 
-const PLAN_ICONS: Record<Plan["icon"], LucideIcon> = {
+const PLAN_ICONS: Record<IconName, LucideIcon> = {
   service: Sparkles,
   product: Package,
   package: BarChart3,
@@ -77,56 +92,40 @@ const PLAN_ICONS: Record<Plan["icon"], LucideIcon> = {
 
 const TABS = ["Staff Earnings", "Plan Performance", "Payout History"] as const;
 type EarningsTab = (typeof TABS)[number];
+const ROWS_OPTIONS = [5, 10, 18];
 
 function money(value: number): string {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
 }
 
+function currentPeriod(): string {
+  return new Date().toISOString().slice(0, 7);
+}
+
 function StaffCommissionPage() {
-  const [staff, setStaff] = useState<StaffMember[]>(buildStaff);
-  const [plans, setPlans] = useState<Plan[]>(INITIAL_PLANS);
-  const [selectedPlan, setSelectedPlan] = useState(1);
-  const [rate, setRate] = useState("10");
-  const [tiered, setTiered] = useState(true);
-  const [applyTo, setApplyTo] = useState("Services (All)");
-  const [type, setType] = useState("Percentage of Service Value");
-  const [ruleActive, setRuleActive] = useState(true);
-  const [target, setTarget] = useState("50000");
-  const [achieved, setAchieved] = useState("39000");
+  const [staff, setStaff] = useState<ApiStaff[]>([]);
+  const [state, setState] = useState<CommissionState>({
+    plans: [], rules: [], earnings: [],
+    targets: { period: currentPeriod(), target: 0, achieved: 0 },
+    payouts: [], activity: [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [tab, setTab] = useState<EarningsTab>("Staff Earnings");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"name" | null>(null);
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(5);
-  const [checked, setChecked] = useState<Set<number>>(new Set());
-  const [dialog, setDialog] = useState<"plan" | "target" | null>(null);
+  const [dialog, setDialog] = useState<"plan" | "target" | "edit" | null>(null);
   const [newPlanName, setNewPlanName] = useState("");
   const [newPlanRate, setNewPlanRate] = useState("10");
+  const [targetInput, setTargetInput] = useState("0");
+  const [achievedInput, setAchievedInput] = useState("0");
+  const [editFor, setEditFor] = useState<ApiStaff | null>(null);
+  const [editValues, setEditValues] = useState({ services: "0", products: "0", packages: "0", commission: "0", incentive: "0" });
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-      try {
-        const storedStaff = window.localStorage.getItem(STORAGE_KEY);
-        const parsedStaff = storedStaff ? (JSON.parse(storedStaff) as { staff: StaffMember[] }) : null;
-        const storedPay = window.localStorage.getItem(PAY_KEY);
-        const parsedPay = storedPay ? JSON.parse(storedPay) as { plans: Plan[]; rate: string; tiered: boolean; target: string; achieved: string } : null;
-        if (active && parsedStaff?.staff?.length) setStaff(parsedStaff.staff);
-        if (active && parsedPay) {
-          setPlans(parsedPay.plans ?? INITIAL_PLANS);
-          setRate(parsedPay.rate ?? "10");
-          setTiered(parsedPay.tiered ?? true);
-          setTarget(parsedPay.target ?? "50000");
-          setAchieved(parsedPay.achieved ?? "39000");
-        }
-      } catch { /* fall back to sample data */ }
-    });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+  const confirmDialog = useConfirmStore((store) => store.confirm);
 
   function showToast(message: string) {
     setToast(message);
@@ -134,66 +133,198 @@ function StaffCommissionPage() {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }
 
-  function persist(next: Partial<{ plans: Plan[]; rate: string; tiered: boolean; target: string; achieved: string }>, message: string) {
-    const payload = { plans, rate, tiered, target, achieved, ...next };
-    try { window.localStorage.setItem(PAY_KEY, JSON.stringify(payload)); } catch { /* storage unavailable */ }
-    Object.entries(next).forEach(([key, value]) => {
-      if (key === "plans") setPlans(value as Plan[]);
-      if (key === "rate") setRate(value as string);
-      if (key === "tiered") setTiered(value as boolean);
-      if (key === "target") setTarget(value as string);
-      if (key === "achieved") setAchieved(value as string);
-    });
-    showToast(message);
-  }
+  // Named functions + direct calls: inline `void (async …)()` effects are dropped
+  // from client bundles by the bundler, so never use that pattern here.
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [staffRes, commissionRes] = await Promise.all([
+          apiFetch<{ staff: ApiStaff[] }>("/api/v1/staff"),
+          apiFetch<CommissionState>("/api/v1/commission"),
+        ]);
+        if (active) {
+          setStaff(staffRes.staff);
+          setState(commissionRes);
+          setSelectedPlan(commissionRes.plans[0]?.id ?? null);
+          setTargetInput(String(commissionRes.targets.target));
+          setAchievedInput(String(commissionRes.targets.achieved));
+        }
+      } catch (err) {
+        if (active) showToast(err instanceof Error ? err.message : "Could not load commission data.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
 
-  const earnings = useMemo(() => staff.map((member, index) => ({
-    ...(SAMPLE_EARNINGS[index] ?? {
-      services: 26000 + ((index * 3671) % 18000),
-      products: 3200 + ((index * 619) % 5000),
-      packages: 4200 + ((index * 823) % 7000),
-      commission: index === 17 ? 7779 : 7778,
-      incentive: index === 17 ? 1228 : 1231,
-    }),
-  })), [staff]);
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
-  const totals = useMemo(() => earnings.reduce((sum, entry) => ({
+  const rule = useMemo(
+    () => state.rules.find((entry) => entry.planId === selectedPlan),
+    [state.rules, selectedPlan],
+  );
+  const selected = state.plans.find((plan) => plan.id === selectedPlan);
+
+  const earningMap = useMemo(() => {
+    const map = new Map<string, Earning>();
+    for (const entry of state.earnings) map.set(entry.staffId, entry);
+    return map;
+  }, [state.earnings]);
+
+  const totals = useMemo(() => state.earnings.reduce((sum, entry) => ({
     services: sum.services + entry.services,
     products: sum.products + entry.products,
     packages: sum.packages + entry.packages,
     commission: sum.commission + entry.commission,
     incentive: sum.incentive + entry.incentive,
-  }), { services: 0, products: 0, packages: 0, commission: 0, incentive: 0 }), [earnings]);
+  }), { services: 0, products: 0, packages: 0, commission: 0, incentive: 0 }), [state.earnings]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const rows = staff.map((member, index) => ({ member, earning: earnings[index] }))
-      .filter(({ member }) => !q || member.name.toLowerCase().includes(q));
-    if (sort === "name") rows.sort((a, b) => a.member.name.localeCompare(b.member.name));
+    const rows = staff.filter((member) => !q || member.name.toLowerCase().includes(q));
+    if (sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
     return rows;
-  }, [staff, earnings, query, sort]);
+  }, [staff, query, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
   const paged = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
-  const progress = Math.min(100, Math.round((Number(achieved || 0) / Math.max(1, Number(target || 1))) * 100));
 
-  function addPlan(event: FormEvent<HTMLFormElement>) {
+  const progress = Math.min(100, Math.round(
+    (state.targets.achieved / Math.max(1, state.targets.target)) * 100,
+  ));
+
+  async function updateRules(patch: Record<string, unknown>) {
+    if (!selectedPlan) return;
+    try {
+      const result = await apiFetch<{ state: CommissionState }>(
+        `/api/v1/commission/rules/${selectedPlan}`,
+        { method: "PATCH", body: JSON.stringify(patch) },
+      );
+      setState(result.state);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update rules.");
+    }
+  }
+
+  async function addPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!newPlanName.trim()) { showToast("Enter a plan name."); return; }
-    const id = Math.max(0, ...plans.map((plan) => plan.id)) + 1;
-    persist({ plans: [...plans, { id, name: newPlanName.trim(), hint: `${newPlanRate}% of value`, icon: "service", active: true }] }, "Plan added.");
-    setSelectedPlan(id);
-    setNewPlanName("");
-    setDialog(null);
+    try {
+      const result = await apiFetch<{ state: CommissionState; planId: string }>(
+        "/api/v1/commission/plans",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: newPlanName.trim(),
+            hint: `${newPlanRate}% of value`,
+            icon: "service",
+          }),
+        },
+      );
+      setState(result.state);
+      setSelectedPlan(result.planId);
+      setNewPlanName("");
+      setDialog(null);
+      showToast("Plan added.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not add the plan.");
+    }
+  }
+
+  async function saveTargets(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      const result = await apiFetch<{ state: CommissionState }>("/api/v1/commission/targets", {
+        method: "PATCH",
+        body: JSON.stringify({ target: targetInput, achieved: achievedInput }),
+      });
+      setState(result.state);
+      setDialog(null);
+      showToast("Targets updated.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update targets.");
+    }
+  }
+
+  function openEdit(member: ApiStaff) {
+    const entry = earningMap.get(member.id);
+    setEditFor(member);
+    setEditValues({
+      services: String(entry?.services ?? 0),
+      products: String(entry?.products ?? 0),
+      packages: String(entry?.packages ?? 0),
+      commission: String(entry?.commission ?? 0),
+      incentive: String(entry?.incentive ?? 0),
+    });
+    setDialog("edit");
+  }
+
+  async function saveEarnings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editFor) return;
+    try {
+      const result = await apiFetch<{ state: CommissionState }>("/api/v1/commission/earnings", {
+        method: "POST",
+        body: JSON.stringify({
+          period: state.targets.period,
+          earnings: [{ staffId: editFor.id, ...editValues }],
+        }),
+      });
+      setState(result.state);
+      setDialog(null);
+      setEditFor(null);
+      showToast(`${editFor.name}'s earnings updated.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save earnings.");
+    }
+  }
+
+  async function removePlan(plan: Plan) {
+    const confirmed = await confirmDialog({
+      title: "Deactivate plan?",
+      message: `${plan.name} will be marked inactive. Existing earnings are kept.`,
+      confirmLabel: "Deactivate",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      const result = await apiFetch<{ state: CommissionState }>(
+        `/api/v1/commission/rules/${plan.id}`,
+        { method: "PATCH", body: JSON.stringify({ active: false }) },
+      );
+      setState(result.state);
+      setSelectedPlan(result.state.plans.find((item) => item.id !== plan.id)?.id ?? null);
+      showToast(`${plan.name} deactivated.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not deactivate the plan.");
+    }
+  }
+
+  function exportEarnings() {
+    const rows = staff.map((member) => {
+      const entry = earningMap.get(member.id);
+      return [member.name, member.employeeCode, entry?.services ?? 0, entry?.products ?? 0,
+        entry?.packages ?? 0, entry?.commission ?? 0, entry?.incentive ?? 0].join(",");
+    });
+    const url = URL.createObjectURL(new Blob([
+      ["Staff,Employee ID,Services,Products,Packages,Commission,Incentive", ...rows].join("\n"),
+    ], { type: "text/csv" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `commission-${state.targets.period}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast("Earnings exported.");
   }
 
   return (
     <div className="staff-page">
       <StaffPageHeader
-        actions={[
-          { label: "Add Plan", icon: Plus, primary: true, onClick: () => setDialog("plan") },
-        ]}
+        actions={[{ label: "Add Plan", icon: Plus, primary: true, onClick: () => setDialog("plan") }]}
       />
 
       <div className="sc-head">
@@ -202,21 +333,20 @@ function StaffCommissionPage() {
           <p>Set commission rules, manage incentives and track staff earnings.</p>
         </div>
         <div className="sc-head-controls">
-          <label className="sc-date"><CalendarDays aria-hidden="true" /> 01 Dec 2026 – 15 Dec 2026</label>
+          <label className="sc-date"><CalendarDays aria-hidden="true" /> {state.targets.period}</label>
         </div>
       </div>
 
       <div className="sc-metrics">
         {[
-          { label: "Total Commission", value: money(totals.commission), delta: "+12.6%", icon: CircleDollarSign, tone: "violet" },
-          { label: "Total Incentives", value: money(totals.incentive), delta: "+8.4%", icon: Gift, tone: "blue" },
+          { label: "Total Commission", value: money(totals.commission), icon: CircleDollarSign, tone: "violet" },
+          { label: "Total Incentives", value: money(totals.incentive), icon: Gift, tone: "blue" },
           { label: "Total Payout", value: money(totals.commission + totals.incentive), icon: TrendingUp, tone: "green" },
-          { label: "Avg. Earning per Staff", value: money(Math.round((totals.commission + totals.incentive) / Math.max(1, staff.length))), delta: "+10.2%", icon: BarChart3, tone: "amber" },
-        ].map(({ label, value, delta, icon: Icon, tone }) => (
+          { label: "Avg. Earning per Staff", value: money(Math.round((totals.commission + totals.incentive) / Math.max(1, staff.length))), icon: BarChart3, tone: "amber" },
+        ].map(({ label, value, icon: Icon, tone }) => (
           <div className={`sc-metric ${tone}`} key={label}>
             <span className="sc-metric-icon"><Icon aria-hidden="true" /></span>
             <span className="sc-metric-label">{label}<strong>{value}</strong></span>
-            {delta && <small><TrendingUp aria-hidden="true" /> {delta}</small>}
           </div>
         ))}
       </div>
@@ -225,7 +355,8 @@ function StaffCommissionPage() {
         <section className="sc-card">
           <header className="sc-card-head"><h2><Settings aria-hidden="true" /> Commission Plan Configurations</h2></header>
           <div className="sc-plan-list">
-            {plans.map((plan) => {
+            {state.plans.length === 0 && !loading && <p className="sc-sub">No plans yet — add one to get started.</p>}
+            {state.plans.map((plan) => {
               const Icon = PLAN_ICONS[plan.icon] ?? Sparkles;
               return (
                 <button key={plan.id} type="button" className={`sc-plan ${selectedPlan === plan.id ? "selected" : ""}`} onClick={() => setSelectedPlan(plan.id)}>
@@ -240,31 +371,50 @@ function StaffCommissionPage() {
 
         <section className="sc-card">
           <header className="sc-card-head">
-            <h2>Service Commission Rules</h2>
-            <span className="sc-active-control">Active
-              <button type="button" role="switch" aria-checked={ruleActive} aria-label="Commission rules active" className={`sc-switch ${ruleActive ? "on" : ""}`} onClick={() => setRuleActive(!ruleActive)}><span /></button>
-            </span>
+            <h2>Commission Rules</h2>
+            {rule && (
+              <span className="sc-active-control">Active
+                <button type="button" role="switch" aria-checked={rule.active} aria-label="Commission rules active" className={`sc-switch ${rule.active ? "on" : ""}`} onClick={() => updateRules({ active: !rule.active })}><span /></button>
+              </span>
+            )}
           </header>
-          <div className="sc-rule-form">
-            <label><span>Commission Type</span><select value={type} onChange={(event) => setType(event.target.value)}>
-              <option>Percentage of Service Value</option><option>Flat Amount</option><option>Percentage of Product Sale</option>
-            </select></label>
-            <label><span>Apply To</span><select value={applyTo} onChange={(event) => setApplyTo(event.target.value)}>
-              <option>Services (All)</option><option>Selected Services</option><option>Products</option>
-            </select></label>
-            <label><span>Commission Rate</span><span className="sc-rate"><input type="number" min="0" value={rate} onChange={(event) => persist({ rate: event.target.value }, "Commission rate updated.")} /> <b>%</b></span></label>
-            <label className="sc-check"><input type="checkbox" checked={tiered} onChange={() => persist({ tiered: !tiered }, "Tiered commission updated.")} /> Tiered Commission</label>
-          </div>
-          <div className="sc-tier-wrap">
-            <table className="sc-tier-table">
-              <thead><tr><th>Service Value (₹)</th><th>Commission</th></tr></thead>
-              <tbody>
-                <tr><td>Up to 1,000</td><td>10%</td></tr>
-                <tr><td>1,001 – 3,000</td><td>12%</td></tr>
-                <tr><td>Above 3,000</td><td>15%</td></tr>
-              </tbody>
-            </table>
-          </div>
+          {rule ? (
+            <>
+              <div className="sc-rule-form">
+                <label><span>Commission Type</span><select value={rule.type} onChange={(event) => updateRules({ type: event.target.value })}>
+                  <option value="percentage_service">Percentage of Service Value</option>
+                  <option value="flat_amount">Flat Amount</option>
+                  <option value="percentage_product">Percentage of Product Sale</option>
+                </select></label>
+                <label><span>Apply To</span><select value={rule.applyTo} onChange={(event) => updateRules({ applyTo: event.target.value })}>
+                  <option value="services_all">Services (All)</option>
+                  <option value="services_selected">Selected Services</option>
+                  <option value="products">Products</option>
+                </select></label>
+                <label><span>Commission Rate</span><span className="sc-rate"><input type="number" min="0" max="100" value={rule.rate} onChange={(event) => updateRules({ rate: event.target.value })} /> <b>%</b></span></label>
+                <label className="sc-check"><input type="checkbox" checked={rule.tiered} onChange={() => updateRules({ tiered: !rule.tiered })} /> Tiered Commission</label>
+              </div>
+              {rule.tiered && (
+                <div className="sc-tier-wrap">
+                  <table className="sc-tier-table">
+                    <thead><tr><th>Service Value</th><th>Commission</th></tr></thead>
+                    <tbody>
+                      {rule.tiers.length === 0
+                        ? <tr><td colSpan={2}>No tiers defined yet.</td></tr>
+                        : rule.tiers.map((tier, index) => (
+                          <tr key={index}><td>{tier.label}</td><td>{tier.rate}%</td></tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {selected && (
+                <button type="button" className="sc-link" onClick={() => removePlan(selected)}>Deactivate {selected.name}</button>
+              )}
+            </>
+          ) : (
+            <p className="sc-sub">Select or add a plan to configure its rules.</p>
+          )}
         </section>
 
         <section className="sc-card sc-split">
@@ -288,7 +438,7 @@ function StaffCommissionPage() {
             <nav className="sc-tabs">
               {TABS.map((label) => <button key={label} type="button" className={tab === label ? "active" : ""} onClick={() => setTab(label)}>{label}</button>)}
             </nav>
-            <button type="button" className="sc-export" onClick={() => showToast("Earnings exported.")}><Download aria-hidden="true" /> Export</button>
+            <button type="button" className="sc-export" onClick={exportEarnings}><Download aria-hidden="true" /> Export</button>
           </header>
           {tab === "Staff Earnings" && (
             <>
@@ -298,29 +448,36 @@ function StaffCommissionPage() {
               <div className="sc-table-wrap">
                 <table className="sc-table">
                   <thead><tr>
-                    <th className="sc-check"><input type="checkbox" aria-label="Select page" checked={paged.length > 0 && paged.every(({ member }) => checked.has(member.id))} onChange={(event) => setChecked(event.target.checked ? new Set(paged.map(({ member }) => member.id)) : new Set())} /></th>
                     <th><button type="button" className="sc-sort" onClick={() => setSort(sort === "name" ? null : "name")}>Staff <ArrowUpDown aria-hidden="true" /></button></th>
                     <th>Services (₹)</th><th>Products (₹)</th><th>Packages (₹)</th><th>Commission (₹)</th><th>Incentive (₹)</th><th>Total Earning (₹)</th><th>Actions</th>
                   </tr></thead>
                   <tbody>
-                    {paged.map(({ member, earning }) => (
-                      <tr key={member.id}>
-                        <td className="sc-check"><input type="checkbox" checked={checked.has(member.id)} aria-label={`Select ${member.name}`} onChange={() => setChecked((prev) => { const next = new Set(prev); if (next.has(member.id)) next.delete(member.id); else next.add(member.id); return next; })} /></td>
-                        <td><span className="sc-person">{avatarUrl(member) && <img src={avatarUrl(member)!} alt="" />}<strong>{member.name}</strong></span></td>
-                        <td>{earning.services.toLocaleString("en-IN")}</td>
-                        <td>{earning.products.toLocaleString("en-IN")}</td>
-                        <td>{earning.packages.toLocaleString("en-IN")}</td>
-                        <td>{earning.commission.toLocaleString("en-IN")}</td>
-                        <td>{earning.incentive.toLocaleString("en-IN")}</td>
-                        <td><span className="sc-earning">{money(earning.commission + earning.incentive)}</span></td>
-                        <td><div className="sc-actions"><button aria-label={`View ${member.name}`} onClick={() => showToast(`${member.name} · ${codeFor(member.id)}`)}><Eye aria-hidden="true" /></button><button aria-label="More" onClick={() => showToast("More earnings actions")}><MoreHorizontal aria-hidden="true" /></button></div></td>
-                      </tr>
-                    ))}
+                    {paged.map((member) => {
+                      const entry = earningMap.get(member.id);
+                      return (
+                        <tr key={member.id}>
+                          <td><span className="sc-person">
+                            {member.photoUrl
+                              ? <img src={member.photoUrl} alt="" />
+                              : <span className="sc-avatar-fallback" style={{ backgroundColor: avatarColor(member.id) }}>{member.name[0]}</span>}
+                            <strong>{member.name}</strong>
+                          </span></td>
+                          <td>{entry?.services.toLocaleString("en-IN") ?? "—"}</td>
+                          <td>{entry?.products.toLocaleString("en-IN") ?? "—"}</td>
+                          <td>{entry?.packages.toLocaleString("en-IN") ?? "—"}</td>
+                          <td>{entry?.commission.toLocaleString("en-IN") ?? "—"}</td>
+                          <td>{entry?.incentive.toLocaleString("en-IN") ?? "—"}</td>
+                          <td><span className="sc-earning">{entry ? money(entry.commission + entry.incentive) : "—"}</span></td>
+                          <td><div className="sc-actions"><button aria-label={`Edit ${member.name}'s earnings`} onClick={() => openEdit(member)}><Pencil aria-hidden="true" /></button></div></td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
+                {paged.length === 0 && <p className="sc-sub">No staff to show yet.</p>}
               </div>
               <footer className="sc-footer">
-                <span>Showing {(currentPage - 1) * rowsPerPage + 1} – {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} staff</span>
+                <span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} – {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} staff</span>
                 <div className="sc-pager">
                   <button type="button" aria-label="Previous" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft aria-hidden="true" /></button>
                   {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => <button key={number} type="button" className={number === currentPage ? "active" : ""} onClick={() => setPage(number)}>{number}</button>)}
@@ -333,33 +490,43 @@ function StaffCommissionPage() {
           {tab === "Plan Performance" && (
             <div className="sc-simple">
               <h3>Plan Performance</h3>
-              {plans.map((plan) => <div className="sc-simple-row" key={plan.id}><strong>{plan.name}</strong><span>{plan.hint}</span><span className={`sc-chip ${plan.active ? "active" : ""}`}>{plan.active ? "Active" : "Inactive"}</span></div>)}
+              {state.plans.map((plan) => (
+                <div className="sc-simple-row" key={plan.id}>
+                  <strong>{plan.name}</strong>
+                  <span>{state.rules.find((r) => r.planId === plan.id)?.rate ?? 0}% rate</span>
+                  <span className={`sc-chip ${plan.active ? "active" : ""}`}>{plan.active ? "Active" : "Inactive"}</span>
+                </div>
+              ))}
             </div>
           )}
           {tab === "Payout History" && (
             <div className="sc-simple">
               <h3>Payout History</h3>
-              <div className="sc-simple-row"><strong>15 Dec 2026</strong><span>Monthly payout</span><span>{money(totals.commission + totals.incentive)}</span></div>
-              <div className="sc-simple-row"><strong>01 Dec 2026</strong><span>Commission calculated</span><span>{money(totals.commission)}</span></div>
-              <div className="sc-simple-row"><strong>30 Nov 2026</strong><span>Incentive credited</span><span>{money(totals.incentive)}</span></div>
+              {state.payouts.length === 0 && <p className="sc-sub">No payouts recorded yet.</p>}
+              {state.payouts.map((payout) => (
+                <div className="sc-simple-row" key={payout.id}>
+                  <strong>{payout.day}</strong><span>{payout.label}</span><span>{money(payout.amount)}</span>
+                </div>
+              ))}
             </div>
           )}
         </section>
 
         <div className="sc-side">
           <section className="sc-card">
-            <header className="sc-card-head"><h2><Target aria-hidden="true" /> Incentive Targets</h2><button type="button" className="sc-link" onClick={() => setDialog("target")}>Set Targets</button></header>
+            <header className="sc-card-head"><h2><Target aria-hidden="true" /> Incentive Targets</h2><button type="button" className="sc-link" onClick={() => { setTargetInput(String(state.targets.target)); setAchievedInput(String(state.targets.achieved)); setDialog("target"); }}>Set Targets</button></header>
             <p className="sc-sub">Monthly Target (Service Sales)</p>
-            <strong className="sc-target">{money(Number(target || 0))}</strong>
+            <strong className="sc-target">{money(state.targets.target)}</strong>
             <div className="sc-progress"><span style={{ width: `${progress}%` }} /></div>
-            <p className="sc-sub">Achieved: {money(Number(achieved || 0))} · {progress}%</p>
+            <p className="sc-sub">Achieved: {money(state.targets.achieved)} · {progress}%</p>
           </section>
           <section className="sc-card">
-            <header className="sc-card-head"><h2><History aria-hidden="true" /> Recent Activity</h2><button type="button" className="sc-link" onClick={() => showToast("All activity is shown below.")}>View All</button></header>
+            <header className="sc-card-head"><h2><Check aria-hidden="true" /> Recent Activity</h2></header>
             <div className="sc-activity">
-              <div><Check aria-hidden="true" /><span><strong>Commission calculated</strong><small>Today, 10:30 AM</small></span></div>
-              <div><Gift aria-hidden="true" /><span><strong>Incentive credited for Neha Sharma</strong><small>Today, 09:45 AM</small></span></div>
-              <div><Settings aria-hidden="true" /><span><strong>Commission plan updated</strong><small>14 Dec 2026, 06:10 PM</small></span></div>
+              {state.activity.length === 0 && <p className="sc-sub">No activity yet.</p>}
+              {state.activity.map((item) => (
+                <div key={item.id}><Check aria-hidden="true" /><span><strong>{item.message}</strong><small>{item.createdAt}</small></span></div>
+              ))}
             </div>
           </section>
         </div>
@@ -368,7 +535,7 @@ function StaffCommissionPage() {
       {dialog === "plan" && (
         <div className="sc-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(null); }}>
           <form className="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-plan-title" onSubmit={addPlan}>
-            <header className="sc-dialog-head"><h2 id="sc-plan-title">Add Plan</h2><button type="button" aria-label="Close" onClick={() => setDialog(null)}>×</button></header>
+            <header className="sc-dialog-head"><h2 id="sc-plan-title">Add Plan</h2><button type="button" aria-label="Close" onClick={() => setDialog(null)}><X aria-hidden="true" /></button></header>
             <div className="sc-dialog-body">
               <label><span>Plan name</span><input value={newPlanName} onChange={(event) => setNewPlanName(event.target.value)} required placeholder="e.g. Weekend Bonus" /></label>
               <label><span>Rate (%)</span><input type="number" min="0" max="100" value={newPlanRate} onChange={(event) => setNewPlanRate(event.target.value)} /></label>
@@ -379,13 +546,28 @@ function StaffCommissionPage() {
       )}
       {dialog === "target" && (
         <div className="sc-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(null); }}>
-          <form className="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-target-title" onSubmit={(event) => { event.preventDefault(); persist({ target, achieved }, "Targets updated."); setDialog(null); }}>
-            <header className="sc-dialog-head"><h2 id="sc-target-title">Set Targets</h2><button type="button" aria-label="Close" onClick={() => setDialog(null)}>×</button></header>
+          <form className="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-target-title" onSubmit={saveTargets}>
+            <header className="sc-dialog-head"><h2 id="sc-target-title">Set Targets</h2><button type="button" aria-label="Close" onClick={() => setDialog(null)}><X aria-hidden="true" /></button></header>
             <div className="sc-dialog-body">
-              <label><span>Monthly service sales target (₹)</span><input type="number" min="1" value={target} onChange={(event) => setTarget(event.target.value)} /></label>
-              <label><span>Achieved (₹)</span><input type="number" min="0" value={achieved} onChange={(event) => setAchieved(event.target.value)} /></label>
+              <label><span>Monthly service sales target (₹)</span><input type="number" min="0" value={targetInput} onChange={(event) => setTargetInput(event.target.value)} /></label>
+              <label><span>Achieved (₹)</span><input type="number" min="0" value={achievedInput} onChange={(event) => setAchievedInput(event.target.value)} /></label>
             </div>
             <footer className="sc-dialog-foot"><button type="button" onClick={() => setDialog(null)}>Cancel</button><button type="submit" className="primary-save">Save Targets</button></footer>
+          </form>
+        </div>
+      )}
+      {dialog === "edit" && editFor && (
+        <div className="sc-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(null); }}>
+          <form className="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-edit-title" onSubmit={saveEarnings}>
+            <header className="sc-dialog-head"><h2 id="sc-edit-title">Edit Earnings · {editFor.name}</h2><button type="button" aria-label="Close" onClick={() => setDialog(null)}><X aria-hidden="true" /></button></header>
+            <div className="sc-dialog-body">
+              {(["services", "products", "packages", "commission", "incentive"] as const).map((key) => (
+                <label key={key}><span>{key[0].toUpperCase() + key.slice(1)} (₹)</span>
+                  <input type="number" min="0" value={editValues[key]} onChange={(event) => setEditValues({ ...editValues, [key]: event.target.value })} />
+                </label>
+              ))}
+            </div>
+            <footer className="sc-dialog-foot"><button type="button" onClick={() => setDialog(null)}>Cancel</button><button type="submit" className="primary-save">Save Earnings</button></footer>
           </form>
         </div>
       )}

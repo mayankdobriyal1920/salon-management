@@ -10,6 +10,7 @@ const serviceRoute = require('./services');
 const addonRoute = require('./addons');
 const bundleRoute = require('./bundles');
 const attendanceRoute = require('./attendance');
+const commissionRoute = require('./commission');
 
 const router = Router();
 
@@ -25,6 +26,7 @@ router.use('/api/v1/services', serviceRoute);
 router.use('/api/v1/addons', addonRoute);
 router.use('/api/v1/bundles', bundleRoute);
 router.use('/api/v1/attendance', attendanceRoute);
+router.use('/api/v1/commission', commissionRoute);
 // Kept for older integrations that call /auth directly.
 router.use('/auth', authRoute);
 
