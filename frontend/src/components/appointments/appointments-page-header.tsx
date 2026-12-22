@@ -47,9 +47,11 @@ export function AppointmentsPageHeader({
           >
             <Plus className="size-4" aria-hidden="true" /> New Appointment
           </button>
-          <button type="button" onClick={onWalkIn}>
-            <PersonWalking className="size-4" aria-hidden="true" /> Walk-in
-          </button>
+          {onWalkIn && (
+            <button type="button" onClick={onWalkIn}>
+              <PersonWalking className="size-4" aria-hidden="true" /> Walk-in
+            </button>
+          )}
           {onBlockTime && (
             <button type="button" onClick={onBlockTime}>
               <CalendarClock className="size-4" aria-hidden="true" /> Block Time
