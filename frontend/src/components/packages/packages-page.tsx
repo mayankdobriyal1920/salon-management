@@ -6,6 +6,9 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
+  CircleX,
+  Clock3,
   Copy,
   Crown,
   Download,
@@ -24,6 +27,17 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { SectionTabs } from "@/components/layout/section-tabs";
+import OffersDashboard from "./offers-dashboard";
+import CreatePackageWizard from "./create-package-wizard";
+import type { PackageWizardValues } from "./create-package-wizard";
+import CreateOfferModal from "./create-offer-modal";
+import type {
+  OfferDashboardItem,
+  OfferDetails,
+  OfferFormValues,
+  OfferStatus,
+  OfferType,
+} from "./offer-types";
 import { useConfirmStore } from "@/store/confirmStore";
 import "../../styles/packages.css";
 
@@ -49,8 +63,15 @@ interface PackageRecord {
   redeemed: number;
   status: PackageStatus;
   kind: PackageKind;
+  packageCode?: string;
   /** YYYY-MM-DD — the date the range filter works on. */
   date: string;
+  offerStartDate?: string;
+  offerEndDate?: string;
+  offerValue?: string;
+  offerDetails?: OfferDetails;
+  offerRevenue?: number;
+  offerStatus?: OfferStatus;
 }
 
 const CATEGORIES = ["Hair", "Skin", "Nails", "Grooming", "Bridal"];
@@ -66,10 +87,12 @@ const CATEGORY_STYLE: Record<string, { icon: LucideIcon; background: string; col
   Bridal: { icon: Crown, background: "var(--success-soft)", color: "var(--success-text)" },
 };
 
-const STATUS_TONE: Record<PackageStatus, string> = {
+const STATUS_TONE: Record<PackageStatus | OfferStatus, string> = {
   Active: "active",
   Draft: "draft",
   Inactive: "inactive",
+  Scheduled: "scheduled",
+  Expired: "expired",
 };
 
 // Base rows from the design reference:
@@ -88,10 +111,136 @@ const EXTRA_PACKAGES = [
   "Classic Grooming", "Balayage & Spa", "Engagement Look",
 ];
 const EXTRA_PACKAGE_USED = [71, 66, 72, 60, 75, 69];
-const EXTRA_OFFERS = [
-  "Midweek Hair Special", "Glow Day Offer", "Nail Studio Special", "Weekend Grooming",
-  "Winter Colour Offer", "Bridal Season Offer", "First Visit Hair Offer", "Festive Facial",
+const OFFER_SEED: Array<Omit<OfferDashboardItem, "code">> = [
+  {
+    id: 13,
+    name: "Flat 25% Off – Hair Services",
+    offerType: "Discount",
+    offerValue: "25% OFF",
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    redemptions: 242,
+    revenue: 182_500,
+    status: "Active",
+    featured: true,
+  },
+  {
+    id: 14,
+    name: "Facial + Cleanup Combo",
+    offerType: "Combo",
+    offerValue: "₹1,999 (Save 33%)",
+    startDate: "2026-12-01",
+    endDate: "2027-01-15",
+    redemptions: 173,
+    revenue: 101_827,
+    status: "Active",
+    featured: true,
+  },
+  {
+    id: 15,
+    name: "Couple Package – Save 30%",
+    offerType: "Seasonal",
+    offerValue: "30% OFF",
+    startDate: "2026-12-15",
+    endDate: "2027-02-28",
+    redemptions: 86,
+    revenue: 78_400,
+    status: "Scheduled",
+    featured: true,
+  },
+  {
+    id: 16,
+    name: "Gift a Salon Experience",
+    offerType: "Festive",
+    offerValue: "10% Extra Value",
+    startDate: "2026-12-01",
+    endDate: "2027-01-05",
+    redemptions: 58,
+    revenue: 46_200,
+    status: "Active",
+    featured: true,
+  },
+  {
+    id: 17,
+    name: "New Customer Offer",
+    offerType: "New Customer",
+    offerValue: "20% OFF (First Visit)",
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    redemptions: 115,
+    revenue: 58_800,
+    status: "Active",
+    featured: false,
+  },
+  {
+    id: 18,
+    name: "Membership Renewal Offer",
+    offerType: "Loyalty",
+    offerValue: "Extra 15% OFF",
+    startDate: "2026-12-01",
+    endDate: "2027-01-31",
+    redemptions: 67,
+    revenue: 72_900,
+    status: "Active",
+    featured: false,
+  },
+  {
+    id: 19,
+    name: "Festive Combo – Hair + Skin",
+    offerType: "Combo",
+    offerValue: "₹4,499 (Save 25%)",
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    redemptions: 41,
+    revenue: 44_600,
+    status: "Expired",
+    featured: false,
+  },
+  {
+    id: 20,
+    name: "Birthday Special",
+    offerType: "Loyalty",
+    offerValue: "₹500 OFF",
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    redemptions: 24,
+    revenue: 18_973,
+    status: "Active",
+    featured: false,
+  },
 ];
+
+const OFFER_DETAIL_SEED: Record<number, Omit<OfferDetails, "code">> = {
+  13: { type: "Discount", benefitType: "percentage", benefitValue: 25, applyToAllServices: true, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
+  14: { type: "Combo", benefitType: "combo", benefitValue: 1999, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
+  15: { type: "Seasonal", benefitType: "percentage", benefitValue: 30, applyToAllServices: true, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: true },
+  16: { type: "Festive", benefitType: "percentage", benefitValue: 10, applyToAllServices: true, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
+  17: { type: "New Customer", benefitType: "percentage", benefitValue: 20, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "new", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
+  18: { type: "Loyalty", benefitType: "percentage", benefitValue: 15, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "existing", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
+  19: { type: "Combo", benefitType: "combo", benefitValue: 4499, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
+  20: { type: "Loyalty", benefitType: "flat", benefitValue: 500, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "existing", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
+};
+
+const OFFER_SERVICE_CATEGORY: Record<number, string> = {
+  13: "Hair",
+  14: "Skin",
+  15: "Hair",
+  16: "Bridal",
+  17: "Hair",
+  18: "Hair",
+  19: "Hair",
+  20: "Skin",
+};
+
+function offerCodeForId(id: number): string {
+  return `OFR-${String(Math.max(0, 1021 - id)).padStart(4, "0")}`;
+}
+
+function nextOfferStatus(values: OfferFormValues, status?: PackageStatus): OfferStatus {
+  if (status === "Draft") return "Draft";
+  if (values.offerDetails.scheduleForLater || values.offerStartDate > isoOffset(0)) return "Scheduled";
+  return values.offerEndDate < isoOffset(0) ? "Expired" : "Active";
+}
 
 function isoOffset(days: number): string {
   const t = new Date();
@@ -135,8 +284,33 @@ function buildSeed(): PackageRecord[] {
   EXTRA_PACKAGES.forEach((name, index) => {
     records.push(make(BASE_ROWS[index], index + 6, "package", name, 85, EXTRA_PACKAGE_USED[index]));
   });
-  EXTRA_OFFERS.forEach((name, index) => {
-    records.push(make(BASE_ROWS[index % BASE_ROWS.length], index, "offer", name));
+  OFFER_SEED.forEach((offer) => {
+    id += 1;
+    records.push({
+      id: offer.id,
+      name: offer.name,
+      description: offer.offerValue,
+      category: offer.offerType,
+      price: 0,
+      originalPrice: 0,
+      validityMonths: 1,
+      servicesCount: 0,
+      sold: 0,
+      redeemed: offer.redemptions,
+      status: "Active",
+      kind: "offer",
+      date: offer.startDate,
+      offerStartDate: offer.startDate,
+      offerEndDate: offer.endDate,
+      offerValue: offer.offerValue,
+      offerDetails: {
+        ...OFFER_DETAIL_SEED[offer.id],
+        code: offerCodeForId(offer.id),
+        serviceCategory: OFFER_SERVICE_CATEGORY[offer.id],
+      },
+      offerRevenue: offer.revenue,
+      offerStatus: offer.status,
+    });
   });
   return records;
 }
@@ -155,7 +329,14 @@ function shortDate(date: string): string {
 }
 
 function codeOf(record: PackageRecord): string {
-  return `${record.kind === "offer" ? "OFF" : "PKG"}-${String(record.id).padStart(3, "0")}`;
+  if (record.kind === "offer") {
+    return record.offerDetails?.code ?? offerCodeForId(record.id);
+  }
+  return record.packageCode ?? `PKG-${String(record.id).padStart(3, "0")}`;
+}
+
+function isOfferType(value: string): value is OfferType {
+  return OFFER_SEED.some((offer) => offer.offerType === value);
 }
 
 // ---------------------------------------------------------------------------
@@ -244,6 +425,42 @@ function PackagesPage() {
     };
   }, [records]);
 
+  const offerRows = useMemo<OfferDashboardItem[]>(
+    () =>
+      records
+        .filter((record) => record.kind === "offer")
+        .map((record) => {
+          const sample = OFFER_SEED.find((offer) => offer.id === record.id);
+          const offerType = record.offerDetails?.type ?? (
+            isOfferType(record.category) ? record.category : sample?.offerType ?? "Discount"
+          );
+          return {
+            id: record.id,
+            code: codeOf(record),
+            name: record.name,
+            offerType,
+            offerValue: record.offerValue || sample?.offerValue || record.description || "Special offer",
+            startDate: record.offerStartDate ?? sample?.startDate ?? record.date,
+            endDate: record.offerEndDate ?? sample?.endDate ?? record.date,
+            redemptions: record.redeemed,
+            revenue: record.offerRevenue ?? sample?.revenue ?? record.price * record.sold,
+            status: record.offerStatus ?? sample?.status ?? (record.status === "Active" ? "Active" : "Scheduled"),
+            featured: sample?.featured ?? false,
+          };
+        }),
+    [records],
+  );
+
+  const offerMetrics = {
+    active: offerRows.filter((offer) => offer.status === "Active").length,
+    scheduled: offerRows.filter((offer) => offer.status === "Scheduled").length,
+    expired: offerRows.filter((offer) => offer.status === "Expired").length,
+  };
+  const viewingOffer = viewing?.kind === "offer"
+    ? offerRows.find((offer) => offer.id === viewing.id)
+    : undefined;
+  const viewingStatus = viewingOffer?.status ?? viewing?.status;
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return tabRecords.filter((r) =>
@@ -278,12 +495,47 @@ function PackagesPage() {
     setViewing(null);
   }
 
-  function saveRecord(values: {
-    kind: PackageKind; name: string; description: string; category: string;
-    originalPrice: number; price: number; validityMonths: number; servicesCount: number;
-  }) {
+  function findRecord(id: number): PackageRecord | undefined {
+    return records.find((record) => record.id === id);
+  }
+
+  function openOfferDetails(id: number) {
+    const record = findRecord(id);
+    if (record) setViewing(record);
+  }
+
+  function editOffer(id: number) {
+    const record = findRecord(id);
+    if (record) openEdit(record);
+  }
+
+  function duplicateOffer(id: number) {
+    const record = findRecord(id);
+    if (record) duplicate(record);
+  }
+
+  async function deleteOffer(id: number) {
+    const record = findRecord(id);
+    if (record) await handleDelete(record);
+  }
+
+  function saveRecord(values: FormValues, nextStatus?: PackageStatus) {
     if (editing) {
-      persist(records.map((r) => (r.id === editing.id ? { ...r, ...values } : r)));
+      persist(
+        records.map((r) =>
+          r.id === editing.id
+            ? {
+                ...r,
+                ...values,
+                date: values.kind === "offer" ? values.offerStartDate : r.date,
+                status: nextStatus ?? r.status,
+                offerStatus: values.kind === "offer"
+                  ? nextOfferStatus(values, nextStatus)
+                  : r.offerStatus,
+              }
+            : r,
+        ),
+      );
       showToast(`${values.name} updated.`);
     } else {
       const nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
@@ -292,8 +544,12 @@ function PackagesPage() {
         ...values,
         sold: 0,
         redeemed: 0,
-        status: "Active",
-        date: isoOffset(0),
+        status: nextStatus ?? "Active",
+        date: values.kind === "offer" ? values.offerStartDate : isoOffset(0),
+        offerStartDate: values.kind === "offer" ? values.offerStartDate : undefined,
+        offerEndDate: values.kind === "offer" ? values.offerEndDate : undefined,
+        offerStatus: values.kind === "offer" ? nextOfferStatus(values, nextStatus) : undefined,
+        offerRevenue: values.kind === "offer" ? 0 : undefined,
       };
       persist([record, ...records]);
       setTab(values.kind);
@@ -311,10 +567,30 @@ function PackagesPage() {
 
   function duplicate(record: PackageRecord) {
     const nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
-    persist([
-      { ...record, id: nextId, name: `${record.name} copy`, status: "Draft", sold: 0, redeemed: 0 },
-      ...records,
-    ]);
+    const copy: PackageRecord = record.kind === "offer"
+      ? {
+          ...record,
+          id: nextId,
+          name: `${record.name} copy`,
+          status: "Active",
+          offerStatus: "Scheduled",
+          offerDetails: record.offerDetails
+            ? { ...record.offerDetails, code: offerCodeForId(nextId) }
+            : undefined,
+          offerRevenue: 0,
+          sold: 0,
+          redeemed: 0,
+        }
+      : {
+          ...record,
+          id: nextId,
+          name: `${record.name} copy`,
+          status: "Draft",
+          packageCode: `PKG-${String(122 + nextId).padStart(4, "0")}`,
+          sold: 0,
+          redeemed: 0,
+        };
+    persist([copy, ...records]);
     changeTab(record.kind);
     showToast(`${record.name} duplicated as a draft.`);
   }
@@ -334,10 +610,26 @@ function PackagesPage() {
 
   function exportCsv() {
     const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const csv = [
-      ["Code", "Name", "Category", "Price", "Status", "Sold", "Redeemed"],
-      ...filtered.map((r) => [codeOf(r), r.name, r.category, r.price, r.status, r.sold, r.redeemed]),
-    ].map((row) => row.map(quote).join(",")).join("\r\n");
+    const rows =
+      tab === "offer"
+        ? [
+            ["Code", "Name", "Type", "Offer", "Valid from", "Valid through", "Redemptions", "Revenue"],
+            ...offerRows.map((offer) => [
+              offer.code,
+              offer.name,
+              offer.offerType,
+              offer.offerValue,
+              offer.startDate,
+              offer.endDate,
+              offer.redemptions,
+              offer.revenue,
+            ]),
+          ]
+        : [
+            ["Code", "Name", "Category", "Price", "Status", "Sold", "Redeemed"],
+            ...filtered.map((r) => [codeOf(r), r.name, r.category, r.price, r.status, r.sold, r.redeemed]),
+          ];
+    const csv = rows.map((row) => row.map(quote).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -347,12 +639,21 @@ function PackagesPage() {
     showToast(`${tab === "offer" ? "Offers" : "Packages"} exported.`);
   }
 
-  const STATS = [
-    { label: "Total Packages", icon: Layers, value: String(stats.packages) },
-    { label: "Total Offers", icon: Tag, value: String(stats.offers) },
-    { label: "Total Sales", icon: BarChart3, value: money(stats.sales) },
-    { label: "Total Redemptions", icon: History, value: stats.redemptions.toLocaleString("en-IN") },
-  ];
+  const STATS: Array<{ label: string; icon: LucideIcon; value: string; delta?: string }> =
+    tab === "offer"
+      ? [
+          { label: "Total Offers", icon: Tag, value: String(stats.offers) },
+          { label: "Active Offers", icon: CircleCheck, value: String(offerMetrics.active) },
+          { label: "Scheduled Offers", icon: Clock3, value: String(offerMetrics.scheduled) },
+          { label: "Expired Offers", icon: CircleX, value: String(offerMetrics.expired) },
+          { label: "Offer Revenue", icon: BarChart3, value: money(486_200), delta: "↑ +22.6%" },
+        ]
+      : [
+          { label: "Total Packages", icon: Layers, value: String(stats.packages) },
+          { label: "Total Offers", icon: Tag, value: String(stats.offers) },
+          { label: "Total Sales", icon: BarChart3, value: money(stats.sales) },
+          { label: "Total Redemptions", icon: History, value: stats.redemptions.toLocaleString("en-IN") },
+        ];
 
   return (
     <div className="packages-page">
@@ -376,13 +677,13 @@ function PackagesPage() {
       </section>
 
       {/* Stats -------------------------------------------------------------- */}
-      <section className="pk-stats">
-        {STATS.map(({ label, icon: Icon, value }) => (
+      <section className={`pk-stats${tab === "offer" ? " offer-stats" : ""}`}>
+        {STATS.map(({ label, icon: Icon, value, delta }) => (
           <div className="pk-stat" key={label}>
             <span className="pk-stat-icon"><Icon aria-hidden="true" /></span>
             <div>
               <span>{label}</span>
-              <strong>{value}</strong>
+              <strong>{value}{delta && <em>{delta}</em>}</strong>
             </div>
           </div>
         ))}
@@ -401,6 +702,15 @@ function PackagesPage() {
         ]}
       />
 
+      {tab === "offer" ? (
+        <OffersDashboard
+          offers={offerRows}
+          onView={openOfferDetails}
+          onEdit={editOffer}
+          onDuplicate={duplicateOffer}
+          onDelete={(id) => void deleteOffer(id)}
+        />
+      ) : (
       <section className="pk-panel">
         {/* Filters ---------------------------------------------------------- */}
         <div className="pk-filters">
@@ -426,8 +736,8 @@ function PackagesPage() {
               type="search"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setPage(1); }}
-              placeholder={`Search by ${tab === "offer" ? "offer" : "package"} name, service, or code...`}
-              aria-label="Search packages and offers"
+              placeholder="Search by package name, service, or code..."
+              aria-label="Search packages"
             />
           </label>
           <div className="pk-view-toggle">
@@ -553,7 +863,7 @@ function PackagesPage() {
           <span>
             Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} –{" "}
             {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length}{" "}
-            {tab === "offer" ? "offers" : "packages"}
+            packages
           </span>
           <div className="pk-pages">
             <button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
@@ -574,12 +884,22 @@ function PackagesPage() {
           </label>
         </footer>
       </section>
+      )}
 
       {/* Create / edit modal -------------------------------------------------- */}
       {formOpen && (
         <RecordFormModal
           record={editing}
           defaultKind={tab}
+          initialCode={
+            editing?.kind === "package"
+              ? editing.packageCode ?? codeOf(editing)
+              : editing?.kind === "offer"
+                ? codeOf(editing)
+                : tab === "offer"
+                  ? offerCodeForId(records.reduce((max, r) => Math.max(max, r.id), 0) + 1)
+                  : `PKG-${String(123 + stats.packages).padStart(4, "0")}`
+          }
           onClose={() => { setFormOpen(false); setEditing(null); }}
           onSave={saveRecord}
         />
@@ -596,15 +916,28 @@ function PackagesPage() {
             <div className="pk-modal-body">
               <p className="pk-view-meta">
                 {codeOf(viewing)} · {viewing.category} ·{" "}
-                <span className={`pk-badge ${STATUS_TONE[viewing.status]}`}>{viewing.status}</span>
+                <span className={`pk-badge ${STATUS_TONE[viewingStatus ?? viewing.status]}`}>
+                  {viewingStatus ?? viewing.status}
+                </span>
               </p>
               <p className="pk-view-desc">{viewing.description}</p>
               <div className="pk-view-details">
-                <span>Price: <b>{money(viewing.price)}</b></span>
-                <span>Validity: <b>{viewing.validityMonths} month{viewing.validityMonths === 1 ? "" : "s"}</b></span>
-                <span>Services: <b>{viewing.servicesCount}</b></span>
-                <span>Sold: <b>{viewing.sold}</b></span>
-                <span>Redeemed: <b>{viewing.redeemed}</b></span>
+                {viewing.kind === "offer" && viewingOffer ? (
+                  <>
+                    <span>Offer: <b>{viewingOffer.offerValue}</b></span>
+                    <span>Valid through: <b>{shortDate(viewingOffer.endDate)}</b></span>
+                    <span>Redemptions: <b>{viewingOffer.redemptions}</b></span>
+                    <span>Revenue: <b>{money(viewingOffer.revenue)}</b></span>
+                  </>
+                ) : (
+                  <>
+                    <span>Price: <b>{money(viewing.price)}</b></span>
+                    <span>Validity: <b>{viewing.validityMonths} month{viewing.validityMonths === 1 ? "" : "s"}</b></span>
+                    <span>Services: <b>{viewing.servicesCount}</b></span>
+                    <span>Sold: <b>{viewing.sold}</b></span>
+                    <span>Redeemed: <b>{viewing.redeemed}</b></span>
+                  </>
+                )}
               </div>
               <div className="pk-view-actions">
                 <button type="button" onClick={() => openEdit(viewing)}><Pencil aria-hidden="true" /> Edit</button>
@@ -663,12 +996,20 @@ function PackagesPage() {
               <button type="button" aria-label="Close" onClick={() => setReportOpen(false)}><X aria-hidden="true" /></button>
             </header>
             <div className="pk-modal-body">
-              <p>
-                {filtered.length} {tab === "offer" ? "offers" : "packages"} match the current filters ·{" "}
-                {filtered.reduce((sum, r) => sum + r.sold, 0).toLocaleString("en-IN")} sold ·{" "}
-                {filtered.reduce((sum, r) => sum + r.redeemed, 0).toLocaleString("en-IN")} redeemed ·{" "}
-                {money(filtered.reduce((sum, r) => sum + r.price * r.sold, 0))} in sales.
-              </p>
+              {tab === "offer" ? (
+                <p>
+                  {offerRows.length} offers ·{" "}
+                  {offerRows.reduce((sum, offer) => sum + offer.redemptions, 0).toLocaleString("en-IN")} redemptions ·{" "}
+                  {money(486_200)} in offer revenue.
+                </p>
+              ) : (
+                <p>
+                  {filtered.length} packages match the current filters ·{" "}
+                  {filtered.reduce((sum, r) => sum + r.sold, 0).toLocaleString("en-IN")} sold ·{" "}
+                  {filtered.reduce((sum, r) => sum + r.redeemed, 0).toLocaleString("en-IN")} redeemed ·{" "}
+                  {money(filtered.reduce((sum, r) => sum + r.price * r.sold, 0))} in sales.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -683,125 +1024,39 @@ function PackagesPage() {
 // Create / edit form
 // ---------------------------------------------------------------------------
 
-interface FormValues {
-  kind: PackageKind;
-  name: string;
-  description: string;
-  category: string;
-  originalPrice: number;
-  price: number;
-  validityMonths: number;
-  servicesCount: number;
-}
+type FormValues = PackageWizardValues | OfferFormValues;
 
 function RecordFormModal({
   record,
   defaultKind,
+  initialCode,
   onClose,
   onSave,
 }: {
   record: PackageRecord | null;
   defaultKind: PackageKind;
+  initialCode: string;
   onClose: () => void;
-  onSave: (values: FormValues) => void;
+  onSave: (values: FormValues, status?: PackageStatus) => void;
 }) {
-  const [kind, setKind] = useState<PackageKind>(record?.kind ?? defaultKind);
-  const [name, setName] = useState(record?.name ?? "");
-  const [description, setDescription] = useState(record?.description ?? "");
-  const [category, setCategory] = useState(record?.category ?? "Hair");
-  const [originalPrice, setOriginalPrice] = useState(String(record?.originalPrice ?? ""));
-  const [price, setPrice] = useState(String(record?.price ?? ""));
-  const [validityMonths, setValidityMonths] = useState(String(record?.validityMonths ?? 1));
-  const [servicesCount, setServicesCount] = useState(String(record?.servicesCount ?? 1));
-  const [error, setError] = useState<string | null>(null);
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const original = Number(originalPrice);
-    const sale = Number(price);
-    if (!Number.isFinite(original) || original <= 0) { setError("Enter an original price."); return; }
-    if (!Number.isFinite(sale) || sale <= 0) { setError("Enter a sale price."); return; }
-    if (sale > original) { setError("Sale price cannot exceed the original price."); return; }
-    const months = Math.max(1, Number(validityMonths) || 1);
-    const services = Math.max(1, Number(servicesCount) || 1);
-    setError(null);
-    onSave({
-      kind,
-      name: name.trim(),
-      description: description.trim(),
-      category,
-      originalPrice: original,
-      price: sale,
-      validityMonths: months,
-      servicesCount: services,
-    });
+  const kind = record?.kind ?? defaultKind;
+  if (kind === "package") {
+    return (
+      <CreatePackageWizard
+        record={record?.kind === "package" ? record : null}
+        initialCode={initialCode}
+        onClose={onClose}
+        onSave={onSave}
+      />
+    );
   }
-
-  const previewOff = Number(price) > 0 && Number(originalPrice) > Number(price)
-    ? discountOf(Number(price), Number(originalPrice))
-    : null;
-
   return (
-    <div className="pk-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form
-        className="pk-modal pk-form-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pk-form-title"
-        onSubmit={submit}
-      >
-        <header className="pk-modal-head">
-          <h2 id="pk-form-title">{record ? "Edit details" : "Create Package / Offer"}</h2>
-          <button type="button" aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>
-        </header>
-        <div className="pk-modal-body pk-form">
-          {!record && (
-            <label>
-              Type
-              <select value={kind} onChange={(e) => setKind(e.target.value as PackageKind)}>
-                <option value="package">Package</option>
-                <option value="offer">Offer</option>
-              </select>
-            </label>
-          )}
-          <label>
-            Name
-            <input required maxLength={85} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Hair Care Package" />
-          </label>
-          <label>
-            Description
-            <input required maxLength={160} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Haircut + Hair Spa + Styling (3 Sessions)" />
-          </label>
-          <label>
-            Category
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <div className="pk-form-grid">
-            <label>
-              Original price (₹)
-              <input required type="number" min="1" max="999999" value={originalPrice} onChange={(e) => setOriginalPrice(e.target.value)} />
-            </label>
-            <label>
-              Sale price (₹)
-              <input required type="number" min="1" max="999999" value={price} onChange={(e) => setPrice(e.target.value)} />
-            </label>
-            <label>
-              Validity (months)
-              <input required type="number" min="1" max="999" value={validityMonths} onChange={(e) => setValidityMonths(e.target.value)} />
-            </label>
-            <label>
-              Services
-              <input required type="number" min="1" max="999" value={servicesCount} onChange={(e) => setServicesCount(e.target.value)} />
-            </label>
-          </div>
-          {previewOff !== null && <p className="pk-form-off">{previewOff}% OFF</p>}
-          {error && <p className="pk-form-error" role="alert">{error}</p>}
-          <button type="submit" className="pk-primary">{record ? "Save Changes" : "Create"}</button>
-        </div>
-      </form>
-    </div>
+    <CreateOfferModal
+      record={record?.kind === "offer" ? record : null}
+      initialCode={initialCode}
+      onClose={onClose}
+      onSave={onSave}
+    />
   );
 }
 
