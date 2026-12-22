@@ -90,6 +90,12 @@
 .spf-sort { border: 0; background: transparent; padding: 0; gap: 0.25em; font-weight: 700; }
 .spf-sort svg { width: 0.8125em; height: 0.8125em; color: var(--muted); }
 .spf-person { display: flex; align-items: center; gap: 0.5em; }
+.spf-person img, .spf-avatar {
+  width: 2.125em; height: 2.125em; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+}
+.spf-avatar { display: grid; place-items: center; color: #fff; font-weight: 700; }
+.spf-top-row .spf-avatar { width: 2.125em; height: 2.125em; }
+.spf-empty { padding: 1em; color: var(--muted); font-size: 0.875em; }
 .spf-person img { width: 1.875em; height: 1.875em; border-radius: 50%; object-fit: cover; }
 .spf-role { display: inline-block; padding: 0.1875em 0.625em; border-radius: 1em; background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 .spf-revenue { font-weight: 700; }
