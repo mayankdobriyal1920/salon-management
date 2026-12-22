@@ -75,6 +75,15 @@
 .sa-remarks { color: var(--muted); }
 .sa-edit { width: 1.875em; height: 1.875em; padding: 0; color: var(--primary); border: 0; background: transparent; }
 .sa-edit svg { width: 1em; height: 1em; }
+/* Row action — mark attendance (calendar-check icon in a soft pill). */
+.sa-attend {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2em; height: 2em; padding: 0;
+  border: 1px solid var(--primary-light); border-radius: var(--radius-control);
+  background: var(--primary-pale); color: var(--primary); cursor: pointer;
+}
+.sa-attend:hover { background: var(--primary-soft); }
+.sa-attend svg { width: 1.05em; height: 1.05em; }
 .sa-empty { padding: 2.5em; text-align: center; color: var(--muted); }
 
 .sa-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.625em; flex-wrap: wrap; padding-top: 1em; color: var(--muted); font-size: 0.8125em; }

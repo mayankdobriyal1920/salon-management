@@ -4,12 +4,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpDown,
+  CalendarCheck,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   Clock,
   Download,
-  Pencil,
   RefreshCw,
   Search,
   UserX,
@@ -311,7 +311,7 @@ function StaffAttendancePage() {
               className="sa-mark"
               onClick={() => openMark(checked.size ? [...checked] : filtered.length ? [filtered[0].id] : [])}
             >
-              <Pencil aria-hidden="true" /> Mark Attendance
+              <CalendarCheck aria-hidden="true" /> Mark Attendance
             </button>
           </div>
 
@@ -330,7 +330,7 @@ function StaffAttendancePage() {
                   <th>Work Hours</th>
                   <th>Status</th>
                   <th>Remarks</th>
-                  <th aria-label="Actions" />
+                  <th>Mark Attendance</th>
                 </tr>
               </thead>
               <tbody>
@@ -362,7 +362,7 @@ function StaffAttendancePage() {
                       <td>{workHours(entry?.checkIn ?? null, entry?.checkOut ?? null)}</td>
                       <td><span className={`sa-status s${stateIndex}`}>{stateIndex === 2 ? <CalendarDays aria-hidden="true" /> : <i />}{STATUS_LABELS[stateIndex]}</span></td>
                       <td className="sa-remarks">{entry?.notes || "—"}</td>
-                      <td><button type="button" className="sa-edit" aria-label={`Mark attendance for ${member.name}`} onClick={() => openMark([member.id])}><Pencil aria-hidden="true" /></button></td>
+                      <td><button type="button" className="sa-attend" aria-label={`Mark attendance for ${member.name}`} title={`Mark attendance for ${member.name}`} onClick={() => openMark([member.id])}><CalendarCheck aria-hidden="true" /></button></td>
                     </tr>
                   );
                 })}
