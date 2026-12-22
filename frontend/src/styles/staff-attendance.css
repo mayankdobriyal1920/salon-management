@@ -57,7 +57,9 @@
 .sa-sort svg { width: 0.875em; height: 0.875em; color: var(--muted); }
 .sa-person { display: flex; align-items: center; gap: 0.5em; }
 .sa-person img, .sa-avatar-fallback { width: 2.125em; height: 2.125em; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-.sa-avatar-fallback { display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+/* Coloured fallback tiles use a dark avatarColor() background — the initial
+   must be white (light) so it stays readable on every palette colour. */
+.sa-avatar-fallback { display: grid; place-items: center; background: var(--primary-soft); color: #fff; font-weight: 700; }
 .sa-id { font-weight: 600; }
 .sa-role { display: inline-block; padding: 0.1875em 0.625em; border-radius: 1em; background: var(--primary-soft); color: var(--primary); font-size: 0.9em; font-weight: 600; }
 .sa-ontime { color: var(--success-text); font-weight: 700; }
