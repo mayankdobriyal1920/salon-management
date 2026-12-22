@@ -32,17 +32,37 @@ async function recordsForDay(id, day) {
   return rows.map(serializeRecord);
 }
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 // GET /api/v1/attendance?day=YYYY-MM-DD — a day's attendance records.
+// GET /api/v1/attendance?from=YYYY-MM-DD&to=YYYY-MM-DD — a date range
+// (powers the dashboard's attendance trend chart).
 async function list(req, res) {
+  const id = salonId(req);
   const day = typeof req.query.day === 'string' ? req.query.day.trim() : '';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
-    throw new ApiError(400, 'Choose a valid date.', {
-      code: 'INVALID_DAY',
-      fieldErrors: { day: 'Choose a valid date.' },
-    });
+  const from = typeof req.query.from === 'string' ? req.query.from.trim() : '';
+  const to = typeof req.query.to === 'string' ? req.query.to.trim() : '';
+
+  if (DATE_RE.test(day)) {
+    const records = await recordsForDay(id, day);
+    res.json({ records });
+    return;
   }
-  const records = await recordsForDay(salonId(req), day);
-  res.json({ records });
+  if (DATE_RE.test(from) && DATE_RE.test(to) && from <= to) {
+    const { rows } = await query(
+      `SELECT id, staff_id, day, status, check_in, check_out, notes
+         FROM attendance
+        WHERE salon_id = $1 AND day BETWEEN $2::date AND $3::date
+        ORDER BY day, staff_id`,
+      [id, from, to],
+    );
+    res.json({ records: rows.map(serializeRecord) });
+    return;
+  }
+  throw new ApiError(400, 'Choose a valid date.', {
+    code: 'INVALID_DAY',
+    fieldErrors: { day: 'Choose a valid date.' },
+  });
 }
 
 // POST /api/v1/attendance — bulk mark (upsert) one or more staff for a day.

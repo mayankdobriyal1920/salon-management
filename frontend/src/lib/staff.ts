@@ -1,5 +1,8 @@
 // Shared types/helpers for the staff API (GET/POST /api/v1/staff).
 
+/** Shift options shared by the staff list, dashboard and add-staff modal. */
+export const SHIFTS = ["9 AM – 6 PM", "10 AM – 7 PM", "2 PM – 10 PM", "Half Day", "Off"];
+
 /** One staff row as returned by the API. */
 export interface ApiStaff {
   id: string;

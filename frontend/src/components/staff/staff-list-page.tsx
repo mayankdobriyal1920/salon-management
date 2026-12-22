@@ -22,9 +22,8 @@ import AddStaffModal, {
 } from "./add-staff-modal";
 import StaffPreviewModal from "./staff-preview-modal";
 import { apiFetch } from "@/lib/auth-client";
-import { nextEmployeeCode, type ApiStaff } from "@/lib/staff";
+import { nextEmployeeCode, SHIFTS, type ApiStaff } from "@/lib/staff";
 import { useConfirmStore } from "@/store/confirmStore";
-import { SHIFTS } from "./staff-overview-page";
 import "../../styles/staff-list.css";
 
 const ROWS_OPTIONS = [8, 12, 24];
