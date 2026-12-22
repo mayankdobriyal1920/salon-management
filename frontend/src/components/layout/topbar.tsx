@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
 import { clearSession, logout, type SessionUser } from "@/lib/auth-client";
 import { useSubscriptionStore } from "@/store/subscriptionStore";
+import { confirm } from "@/store/confirmStore";
 import { ROLE_LABELS, toNavRole } from "@/lib/navigation";
 
 interface TopbarProps {
@@ -101,12 +102,19 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
     return () => document.removeEventListener("keydown", focusSearch);
   }, []);
 
-  // Revoke the session server-side, then clear local state; the app shell
-  // redirects to /login once the token is gone. Revocation is best-effort:
-  // the local session is cleared even if the API call fails, so the user can
-  // always log out.
+  // Confirm first via the global custom popup, then revoke the session
+  // server-side and clear local state; the app shell redirects to /login once
+  // the token is gone. Revocation is best-effort: the local session is
+  // cleared even if the API call fails, so the user can always log out.
   async function handleLogout(close: () => void) {
     close();
+    const confirmed = await confirm({
+      title: "Log out?",
+      message:
+        "You will be signed out of SalonDesk. You will need your email and password to sign back in.",
+      confirmLabel: "Log out",
+    });
+    if (!confirmed) return;
     try {
       await logout();
     } catch {
