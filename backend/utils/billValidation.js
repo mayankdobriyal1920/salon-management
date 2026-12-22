@@ -1,0 +1,91 @@
+// Validation for /api/v1/bills (JSON bodies).
+const { fail } = require('./servicesValidation');
+
+const CUSTOMER_TYPES = ['women', 'men', 'child'];
+const PAYMENT_METHODS = ['cash', 'card', 'upi'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function str(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+/** Parse an optional [{ id, quantity }] selection list. */
+function parseSelection(raw, fieldErrors, key, invalidMessage) {
+  const items = [];
+  if (raw === undefined || raw === null || raw === '') return items;
+  if (!Array.isArray(raw)) {
+    fieldErrors[key] = invalidMessage;
+    return items;
+  }
+  for (const entry of raw) {
+    const id = Number(entry?.id);
+    const quantity = entry?.quantity === undefined ? 1 : Number(entry.quantity);
+    if (!Number.isInteger(id) || id <= 0) {
+      fieldErrors[key] = invalidMessage;
+      return items;
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+      fieldErrors[key] = 'Invalid quantity.';
+      return items;
+    }
+    if (!items.some((item) => item.id === id)) items.push({ id, quantity });
+  }
+  return items;
+}
+
+/** Validate a bill create payload. */
+function validateBill(body = {}) {
+  const fieldErrors = {};
+
+  const customerType = str(body.customerType) || 'women';
+  if (!CUSTOMER_TYPES.includes(customerType)) {
+    fieldErrors.customerType = 'Choose a customer type.';
+  }
+
+  const billDate = str(body.billDate);
+  if (!DATE_RE.test(billDate)) fieldErrors.billDate = 'Choose a valid date.';
+
+  const paymentMethod = str(body.paymentMethod) || 'cash';
+  if (!PAYMENT_METHODS.includes(paymentMethod)) {
+    fieldErrors.paymentMethod = 'Choose a payment method.';
+  }
+
+  const services = parseSelection(body.services, fieldErrors, 'services', 'Invalid service selection.');
+  const addons = parseSelection(body.addons, fieldErrors, 'addons', 'Invalid add-on selection.');
+  if (!services.length && !addons.length && !fieldErrors.services) {
+    fieldErrors.services = 'Select at least one service or add-on.';
+  }
+
+  const discountRaw = Number(body.discount ?? 0);
+  let discount = 0;
+  if (!Number.isFinite(discountRaw) || discountRaw < 0) {
+    fieldErrors.discount = 'Discount must be zero or more.';
+  } else {
+    discount = discountRaw;
+  }
+
+  const customerName = str(body.customerName);
+  if (customerName.length > 120) fieldErrors.customerName = 'Customer name is too long.';
+  const customerPhone = str(body.customerPhone);
+  if (customerPhone && !/^\+?\d{4,20}$/.test(customerPhone.replace(/[^\d+]/g, ''))) {
+    fieldErrors.customerPhone = 'Enter a valid phone number.';
+  }
+
+  const notes = str(body.notes);
+  if (notes.length > 500) fieldErrors.notes = 'Notes are too long.';
+
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return {
+    customerType,
+    billDate,
+    paymentMethod,
+    services,
+    addons,
+    discount,
+    customerName: customerName || null,
+    customerPhone: customerPhone || null,
+    notes: notes || null,
+  };
+}
+
+module.exports = { validateBill, CUSTOMER_TYPES, PAYMENT_METHODS };

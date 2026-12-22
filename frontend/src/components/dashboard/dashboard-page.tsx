@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   CalendarCheck,
-  Users as UsersIcon,
   Scissors as ScissorsIcon,
   IndianRupee as RupeeIcon,
   Users as UsersIcon2,
@@ -197,7 +196,7 @@ function DashboardPage() {
               <Receipt width={20} height={20} aria-hidden="true" />
               Recent Bills
             </div>
-            <button className="dashboard-link" onClick={() => router.push("/billing")}>
+            <button className="dashboard-link" onClick={() => router.push("/billing/new")}>
               View All Bills →
             </button>
           </div>
@@ -232,13 +231,9 @@ function DashboardPage() {
             <Receipt width={20} height={20} />
             <span>New Bill<br />(POS)</span>
           </button>
-          <button onClick={() => router.push("/appointments/new")}>
+          <button onClick={() => router.push("/appointments")}>
             <CalendarPlus width={20} height={20} />
             Add Appointment
-          </button>
-          <button onClick={() => router.push("/customers/new")}>
-            <UsersIcon width={20} height={20} />
-            Add Customer
           </button>
           <button onClick={() => router.push("/expenses/new")}>
             <Wallet width={20} height={20} />

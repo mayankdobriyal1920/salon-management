@@ -73,25 +73,7 @@ const ownerNav: NavItem[] = [
   { label: "Customers", href: "/customers", icon: Users },
   { label: "Services & Pricing", href: "/services", icon: Scissors },
   { label: "Staff & Attendance", href: "/staff", icon: UsersRound },
-  {
-    label: "Billing (POS)",
-    href: "/billing",
-    icon: Receipt,
-    children: [
-      { label: "New Bill (POS)", href: "/billing/new", icon: Receipt },
-      { label: "Invoices", href: "/billing/invoices", icon: Receipt },
-      {
-        label: "Refunds & Adjustments",
-        href: "/billing/refunds",
-        icon: CreditCard,
-      },
-      {
-        label: "Payment History",
-        href: "/billing/payments",
-        icon: CreditCard,
-      },
-    ],
-  },
+  { label: "Billing", href: "/billing/new", icon: Receipt },
   { label: "Memberships", href: "/memberships", icon: Crown, release: "R2" },
   { label: "Packages & Offers", href: "/packages", icon: Gift, release: "R2" },
   {
@@ -139,20 +121,7 @@ const ownerNav: NavItem[] = [
 const receptionistNav: NavItem[] = [
   { label: "Appointments", href: "/appointments", icon: CalendarDays },
   { label: "Customers", href: "/customers", icon: Users },
-  {
-    label: "Billing (POS)",
-    href: "/billing",
-    icon: Receipt,
-    children: [
-      { label: "New Bill (POS)", href: "/billing/new", icon: Receipt },
-      { label: "Invoices", href: "/billing/invoices", icon: Receipt },
-      {
-        label: "Payment History",
-        href: "/billing/payments",
-        icon: CreditCard,
-      },
-    ],
-  },
+  { label: "Billing", href: "/billing/new", icon: Receipt },
   { label: "Cash Register", href: "/register", icon: Wallet },
 ];
 

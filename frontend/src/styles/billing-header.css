@@ -1,4 +1,4 @@
-/* Shared Billing page head + inner menu — theme tokens only. */
+/* Shared Billing page head — theme tokens only. */
 
 .billing-page-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -6,46 +6,8 @@
 }
 .billing-page-head h1 { margin: 0; font-size: 1.6875em; font-weight: 800; line-height: 1.25; letter-spacing: -0.05em; }
 .billing-page-head p { margin: 0.125em 0 0; font-size: 1em; color: var(--muted); }
-.billing-head-actions { display: flex; flex: none; gap: 0.625em; }
-.billing-page-head button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
-  height: 2.5625em; padding: 0 1.125em;
-  border: 1px solid var(--border); border-radius: var(--radius-control);
-  background: var(--surface); color: var(--foreground);
-  font-weight: 600; white-space: nowrap; cursor: pointer;
-}
-.billing-page-head button:hover { background: var(--surface-muted); }
-.billing-page-head button.billing-primary {
-  border-color: transparent;
-  background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
-  color: var(--text-inverse);
-}
-.billing-page-head button.billing-primary:hover { filter: brightness(0.97); }
-
-.billing-subnav {
-  display: flex; align-items: center; gap: 0.375em;
-  margin: 0 0.4375em 0.9375em; overflow-x: auto; padding-bottom: 0.125em;
-}
-.billing-subnav a {
-  display: inline-flex; align-items: center; gap: 0.75em;
-  height: 2.6875em; padding: 0 1.125em;
-  border: 1px solid var(--border); border-radius: var(--radius-control);
-  background: var(--surface); color: var(--foreground);
-  font-size: 0.9375em; font-weight: 600; text-decoration: none; white-space: nowrap;
-}
-.billing-subnav a:hover { background: var(--surface-muted); }
-.billing-subnav a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.billing-subnav a svg { color: var(--primary); }
-.billing-subnav a.active,
-.billing-subnav a.active:hover {
-  border-color: transparent;
-  background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
-  color: var(--text-inverse);
-}
-.billing-subnav a.active svg { color: var(--text-inverse); }
 
 @media (max-width: 920px) {
   .billing-page-head { align-items: flex-start; flex-direction: column; }
   .billing-page-head h1 { font-size: 1.4375em; }
-  .billing-subnav a { padding: 0 0.8125em; }
 }

@@ -15,6 +15,7 @@ const performanceRoute = require('./performance');
 const documentRoute = require('./documents');
 const appointmentRoute = require('./appointments');
 const customerRoute = require('./customers');
+const billRoute = require('./bills');
 
 const router = Router();
 
@@ -35,10 +36,8 @@ router.use('/api/v1/performance', performanceRoute);
 router.use('/api/v1/documents', documentRoute);
 router.use('/api/v1/appointments', appointmentRoute);
 router.use('/api/v1/customers', customerRoute);
+router.use('/api/v1/bills', billRoute);
 // Kept for older integrations that call /auth directly.
 router.use('/auth', authRoute);
-
-// Mount future resource routers here, e.g.:
-// router.use('/api/v1/customers', customerRoute);
 
 module.exports = router;

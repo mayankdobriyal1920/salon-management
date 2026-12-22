@@ -1,97 +1,110 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- service images are static assets */
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
   CreditCard,
-  Download,
-  LayoutGrid,
-  List,
-  MoreHorizontal,
-  MousePointer,
+  Eye,
   Package,
-  Plus,
   Receipt,
-  Search,
+  Scissors,
   Smartphone,
   Trash2,
-  Users,
   Wallet,
   X,
 } from "lucide-react";
-import { BillingPageHeader } from "./billing-subnav";
+import { apiFetch } from "@/lib/auth-client";
+import { useServicesStore } from "@/store/servicesStore";
+import { useAddonsStore } from "@/store/addonsStore";
+import { useConfirmStore } from "@/store/confirmStore";
+import "../../styles/billing-header.css";
 import "../../styles/billing-pos.css";
 
-interface ServiceItem {
-  id: number;
+type CustomerType = "women" | "men" | "child";
+type PaymentMethod = "cash" | "card" | "upi";
+
+interface BillItem {
+  type: "service" | "addon";
+  itemId: string | null;
   name: string;
-  category: string;
-  duration: number;
   price: number;
-  image: string;
-  staff: string;
-  popular: boolean;
+  quantity: number;
 }
 
-interface CartItem {
-  service: ServiceItem;
-  qty: number;
-  staff: string;
+interface ApiBill {
+  id: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  date: string;
+  customerType: CustomerType;
+  paymentMethod: PaymentMethod;
+  subtotal: number;
   discount: number;
+  total: number;
+  notes: string | null;
+  createdAt: string;
+  items: BillItem[];
 }
 
-const CATEGORIES = ["All", "Hair", "Skin & Beauty", "Spa & Wellness", "Nail", "Men's Grooming", "Packages", "Add-ons"];
-const STAFF = ["Any", "Aman", "Neha", "Raj", "Pooja"];
-const PAYMENT_METHODS = ["Cash", "Card", "UPI", "Wallet", "Split Payment", "Other"];
-
-const SAMPLE_SERVICES: ServiceItem[] = [
-  { id: 1, name: "Haircut", category: "Hair", duration: 30, price: 499, image: "/services/category-0.webp", staff: "Aman", popular: true },
-  { id: 2, name: "Hair Colour", category: "Hair", duration: 90, price: 2499, image: "/services/category-1.webp", staff: "Neha", popular: true },
-  { id: 3, name: "Beard Trim", category: "Men's Grooming", duration: 20, price: 299, image: "/services/category-2.webp", staff: "Raj", popular: false },
-  { id: 4, name: "Facial", category: "Skin & Beauty", duration: 60, price: 1899, image: "/services/category-3.webp", staff: "Pooja", popular: true },
-  { id: 5, name: "Hair Spa", category: "Hair", duration: 60, price: 1499, image: "/services/category-4.webp", staff: "Aman", popular: false },
-  { id: 6, name: "Manicure", category: "Nail", duration: 45, price: 699, image: "/services/category-5.webp", staff: "Pooja", popular: false },
-  { id: 7, name: "Pedicure", category: "Nail", duration: 60, price: 899, image: "/services/category-6.webp", staff: "Pooja", popular: false },
-  { id: 8, name: "De-Tan Facial", category: "Skin & Beauty", duration: 45, price: 1299, image: "/services/category-7.webp", staff: "Pooja", popular: true },
-  { id: 9, name: "Manicure + Pedicure", category: "Packages", duration: 90, price: 1499, image: "/services/category-6.webp", staff: "Pooja", popular: true },
-  { id: 10, name: "Haircut + Beard", category: "Packages", duration: 45, price: 749, image: "/services/category-2.webp", staff: "Raj", popular: false },
-  { id: 11, name: "Keratin Treatment", category: "Hair", duration: 120, price: 4999, image: "/services/category-4.webp", staff: "Neha", popular: true },
-  { id: 12, name: "Hair Smoothening", category: "Hair", duration: 120, price: 3999, image: "/services/category-4.webp", staff: "Neha", popular: false },
+const CUSTOMER_TYPES: Array<{ value: CustomerType; label: string }> = [
+  { value: "women", label: "Women" },
+  { value: "men", label: "Men" },
+  { value: "child", label: "Child" },
 ];
 
-const CUSTOMERS = [
-  { id: 1, name: "Megha Desai", phone: "+91 98765 43210", avatar: "/customers/member0.png", loyalty: "Gold Member", visits: 42, spend: 212400, points: 8500, preferred: "Neha" },
-  { id: 2, name: "Priya Sharma", phone: "+91 97654 32109", avatar: "/customers/member1.png", loyalty: "Gold Member", visits: 38, spend: 124500, points: 5200, preferred: "Neha" },
-  { id: 3, name: "Rohit Verma", phone: "+91 91234 56780", avatar: "/customers/member2.png", loyalty: "Silver Member", visits: 24, spend: 45800, points: 2400, preferred: "Aman" },
-  { id: 4, name: "Sneha Gupta", phone: "+91 99887 66554", avatar: "/customers/member3.png", loyalty: "Silver Member", visits: 12, spend: 22800, points: 1200, preferred: "Pooja" },
-  { id: 5, name: "Karan Mehta", phone: "+91 90123 44556", avatar: "/customers/member4.png", loyalty: "Bronze Member", visits: 8, spend: 8900, points: 400, preferred: "Raj" },
+const PAYMENT_METHODS: Array<{ value: PaymentMethod; label: string; icon: typeof Wallet }> = [
+  { value: "cash", label: "Cash", icon: Wallet },
+  { value: "card", label: "Card", icon: CreditCard },
+  { value: "upi", label: "UPI", icon: Smartphone },
 ];
 
-const DISCOUNTS = [
-  { code: "GOLD10", label: "Gold Member 10%", value: 10, type: "percent" },
-  { code: "SILVER5", label: "Silver Member 5%", value: 5, type: "percent" },
-  { code: "WELCOME500", label: "Welcome ₹500 Off", value: 500, type: "flat" },
-];
+const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  cash: "Cash",
+  card: "Card",
+  upi: "UPI",
+};
 
 function money(value: number): string {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
 }
 
+function shortDate(date: string): string {
+  return new Date(`${date}T12:00:00`)
+    .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function todayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function itemsSummary(items: BillItem[]): string {
+  return items.map((item) => `${item.name}${item.quantity > 1 ? ` × ${item.quantity}` : ""}`).join(" + ");
+}
+
 function BillingPosPage() {
-  const [category, setCategory] = useState(0);
-  const [query, setQuery] = useState("");
-  const [gridView, setGridView] = useState(false);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [bills, setBills] = useState<ApiBill[]>([]);
+  const [loading, setLoading] = useState(true);
+  const services = useServicesStore((store) => store.services);
+  const fetchServices = useServicesStore((store) => store.fetchServices);
+  const addons = useAddonsStore((store) => store.addons);
+  const fetchAddons = useAddonsStore((store) => store.fetchAddons);
+  const confirmDialog = useConfirmStore((store) => store.confirm);
+
+  // Create-bill form state.
+  const [customerType, setCustomerType] = useState<CustomerType>("women");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [billDate, setBillDate] = useState(todayIso);
+  const [serviceQtys, setServiceQtys] = useState<Record<string, number>>({});
+  const [addonQtys, setAddonQtys] = useState<Record<string, number>>({});
   const [discount, setDiscount] = useState("");
-  const [customer, setCustomer] = useState<typeof CUSTOMERS[0] | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [received, setReceived] = useState("");
-  const [printReceipt, setPrintReceipt] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const [viewing, setViewing] = useState<ApiBill | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
   function showToast(message: string) {
     setToast(message);
@@ -99,254 +112,436 @@ function BillingPosPage() {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return SAMPLE_SERVICES.filter((service) =>
-      (category === 0 || service.category === CATEGORIES[category]) &&
-      (!q || `${service.name} ${service.category}`.toLowerCase().includes(q))
-    );
-  }, [category, query]);
+  // Services + add-ons catalogs load once (named function + direct call —
+  // inline `void (async …)()` effects are dropped from client bundles).
+  useEffect(() => {
+    void fetchServices();
+    void fetchAddons();
+  }, [fetchServices, fetchAddons]);
 
-  const subtotal = cart.reduce((sum, item) => sum + item.service.price * item.qty, 0);
-  const discountAmount = cart.reduce((sum, item) => sum + (item.service.price * item.qty * item.discount / 100), 0);
-  const gst = Math.round((subtotal - discountAmount) * 0.18);
-  const total = subtotal - discountAmount + gst;
-
-  function addToCart(service: ServiceItem) {
-    setCart((prev) => {
-      const existing = prev.find((item) => item.service.id === service.id);
-      if (existing) {
-        return prev.map((item) => item.service.id === service.id ? { ...item, qty: item.qty + 1 } : item);
+  // All bills (newest first).
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      try {
+        const data = await apiFetch<{ bills: ApiBill[] }>("/api/v1/bills");
+        if (active) setBills(data.bills);
+      } catch {
+        if (active) showToast("Could not load bills.");
+      } finally {
+        if (active) setLoading(false);
       }
-      return [...prev, { service, qty: 1, staff: service.staff, discount: 0 }];
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+
+  // Close the view modal / toasts.
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+  useEffect(() => {
+    if (!viewing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setViewing(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [viewing]);
+
+  const activeServices = useMemo(() => services.filter((service) => service.isActive), [services]);
+  const activeAddons = useMemo(() => addons.filter((addon) => addon.isActive), [addons]);
+
+  /** Price of one service for the chosen customer type (category, else base). */
+  function servicePrice(price: number, categoryPrices: Record<string, number>): number {
+    const category = categoryPrices?.[customerType];
+    return typeof category === "number" && category >= 0 ? category : price;
+  }
+
+  const selectedServices = useMemo(
+    () => activeServices.filter((service) => (serviceQtys[service.id] ?? 0) > 0),
+    [activeServices, serviceQtys],
+  );
+  const selectedAddons = useMemo(
+    () => activeAddons.filter((addon) => (addonQtys[addon.id] ?? 0) > 0),
+    [activeAddons, addonQtys],
+  );
+
+  const subtotal = useMemo(() => {
+    // Inline so the memo depends only on customerType, not the closure.
+    const priceFor = (base: number, categoryPrices: Record<string, number>) => {
+      const category = categoryPrices?.[customerType];
+      return typeof category === "number" && category >= 0 ? category : base;
+    };
+    const servicesTotal = selectedServices.reduce(
+      (sum, service) => sum + priceFor(service.price, service.categoryPrices) * (serviceQtys[service.id] ?? 0),
+      0,
+    );
+    const addonsTotal = selectedAddons.reduce(
+      (sum, addon) => sum + addon.price * (addonQtys[addon.id] ?? 0),
+      0,
+    );
+    return servicesTotal + addonsTotal;
+  }, [selectedServices, selectedAddons, serviceQtys, addonQtys, customerType]);
+
+  const discountAmount = useMemo(() => {
+    const value = Number(discount);
+    return Number.isFinite(value) && value > 0 ? Math.min(value, subtotal) : 0;
+  }, [discount, subtotal]);
+
+  const total = Math.max(subtotal - discountAmount, 0);
+  const canSave = selectedServices.length + selectedAddons.length > 0 && !saving;
+
+  function toggleQuantity(
+    setter: React.Dispatch<React.SetStateAction<Record<string, number>>>,
+    id: string,
+  ) {
+    setter((prev) => {
+      const next = { ...prev };
+      if ((next[id] ?? 0) > 0) delete next[id];
+      else next[id] = 1;
+      return next;
     });
-    showToast(`${service.name} added to bill.`);
   }
 
-  function updateQty(id: number, delta: number) {
-    setCart((prev) => prev.map((item) =>
-      item.service.id === id ? { ...item, qty: Math.max(1, item.qty + delta) } : item
-    ));
+  function stepQuantity(
+    setter: React.Dispatch<React.SetStateAction<Record<string, number>>>,
+    id: string,
+    delta: number,
+  ) {
+    setter((prev) => ({ ...prev, [id]: Math.max(0, Math.min(20, (prev[id] ?? 0) + delta)) }));
   }
 
-  function removeFromCart(id: number) {
-    setCart((prev) => prev.filter((item) => item.service.id !== id));
-    showToast("Item removed from bill.");
-  }
-
-  function applyDiscount() {
-    const found = DISCOUNTS.find((d) => d.code.toLowerCase() === discount.trim().toLowerCase());
-    if (found) {
-      showToast(`Discount ${found.label} applied.`);
-    } else {
-      showToast("Invalid discount code.");
+  async function reload() {
+    try {
+      const data = await apiFetch<{ bills: ApiBill[] }>("/api/v1/bills");
+      setBills(data.bills);
+    } catch {
+      // keep the current list if the refresh fails
     }
   }
 
-  function checkout() {
-    if (cart.length === 0) { showToast("Add items to bill first."); return; }
-    const receivedInput = document.querySelector('.payment-row input') as HTMLInputElement;
-    const receivedValue = receivedInput?.value || received;
-    if (!receivedValue) { showToast("Enter received amount."); return; }
-    const receivedAmount = Number(receivedValue);
-    if (receivedAmount < total) { showToast("Received amount is less than total."); return; }
-    showToast(`Bill saved. Change: ${money(receivedAmount - total)}`);
-    setPrintReceipt(true);
-    setTimeout(() => setPrintReceipt(false), 3000);
-    setCart([]);
-    setDiscount("");
-    setReceived("");
+  async function saveBill() {
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      await apiFetch("/api/v1/bills", {
+        method: "POST",
+        body: JSON.stringify({
+          customerType,
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          billDate,
+          paymentMethod,
+          discount: discountAmount,
+          services: selectedServices.map((service) => ({ id: service.id, quantity: serviceQtys[service.id] ?? 1 })),
+          addons: selectedAddons.map((addon) => ({ id: addon.id, quantity: addonQtys[addon.id] ?? 1 })),
+          notes: notes.trim(),
+        }),
+      });
+      // Reset the form for the next bill.
+      setCustomerName("");
+      setCustomerPhone("");
+      setServiceQtys({});
+      setAddonQtys({});
+      setDiscount("");
+      setNotes("");
+      setPaymentMethod("cash");
+      await reload();
+      showToast("Bill saved. Payment is collected at the salon.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save the bill.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(bill: ApiBill) {
+    const confirmed = await confirmDialog({
+      title: "Delete bill?",
+      message: `Bill #${bill.id}${bill.customerName ? ` (${bill.customerName})` : ""} will be permanently removed.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      await apiFetch(`/api/v1/bills/${bill.id}`, { method: "DELETE" });
+      if (viewing?.id === bill.id) setViewing(null);
+      await reload();
+      showToast("Bill deleted.");
+    } catch {
+      showToast("Could not delete the bill.");
+    }
   }
 
   return (
     <div className="billing-page">
-      <BillingPageHeader
-        title="New Bill (POS)"
-        subtitle="Select services, add to cart and proceed to payment."
-        actions={[
-          { label: "Quick Sale", icon: <MousePointer />, onClick: () => showToast("Quick sale mode activated.") },
-          { label: "New Bill", icon: <Plus />, primary: true, onClick: () => showToast("New bill started.") },
-        ]}
-      />
+      <section className="billing-page-head">
+        <div>
+          <h1>Billing</h1>
+          <p>Create bills and keep a record of every sale. Payments are collected at the salon — nothing is charged here.</p>
+        </div>
+      </section>
 
-      <div className="pos-workspace">
-        {/* Catalog */}
-        <section className="pos-catalog">
-          <div className="pos-toolbar">
-            <select value={category} onChange={(e) => setCategory(Number(e.target.value))} aria-label="Category">
-              {CATEGORIES.map((label, index) => <option key={label} value={index}>{label}</option>)}
-            </select>
-            <label className="pos-search">
-              <Search aria-hidden="true" />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search services..." aria-label="Search services" />
-            </label>
-            <div className="pos-view-toggle">
-              <button type="button" className={!gridView ? "active" : ""} onClick={() => setGridView(false)} aria-label="List view"><List aria-hidden="true" /></button>
-              <button type="button" className={gridView ? "active" : ""} onClick={() => setGridView(true)} aria-label="Grid view"><LayoutGrid aria-hidden="true" /></button>
+      {/* --------------------------------------------------------------- */}
+      {/* Create new bill                                                   */}
+      {/* --------------------------------------------------------------- */}
+      <section className="bp-card">
+        <header className="bp-card-head"><h2><Receipt aria-hidden="true" /> Create New Bill</h2></header>
+
+        <div className="bp-form-grid">
+          <div className="bp-items-col">
+            <div className="bp-field">
+              <span>Customer type</span>
+              <div className="bp-chips" role="radiogroup" aria-label="Customer type">
+                {CUSTOMER_TYPES.map((type) => (
+                  <button
+                    key={type.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={customerType === type.value}
+                    className={`bp-chip ${customerType === type.value ? "active" : ""}`}
+                    onClick={() => setCustomerType(type.value)}
+                  >
+                    {type.label}
+                  </button>
+                ))}
+              </div>
+              <small className="bp-hint">Service prices adjust for Women, Men or Child.</small>
+            </div>
+
+            <div className="bp-items-section">
+              <h3><Scissors aria-hidden="true" /> Services</h3>
+              <div className="bp-items">
+                {activeServices.length === 0 && <p className="bp-empty">No services available yet.</p>}
+                {activeServices.map((service) => {
+                  const qty = serviceQtys[service.id] ?? 0;
+                  const selected = qty > 0;
+                  return (
+                    <div key={service.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                      <label className="bp-item-main">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleQuantity(setServiceQtys, service.id)}
+                        />
+                        <span>
+                          <strong>{service.name}</strong>
+                          <small>{service.durationMinutes} min · {money(servicePrice(service.price, service.categoryPrices))}</small>
+                        </span>
+                      </label>
+                      {selected && (
+                        <div className="bp-qty">
+                          <button type="button" aria-label={`Decrease ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, -1)}>−</button>
+                          <span>{qty}</span>
+                          <button type="button" aria-label={`Increase ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, 1)}>+</button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bp-items-section">
+              <h3><Package aria-hidden="true" /> Add-ons</h3>
+              <div className="bp-items">
+                {activeAddons.length === 0 && <p className="bp-empty">No add-ons available yet.</p>}
+                {activeAddons.map((addon) => {
+                  const qty = addonQtys[addon.id] ?? 0;
+                  const selected = qty > 0;
+                  return (
+                    <div key={addon.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                      <label className="bp-item-main">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleQuantity(setAddonQtys, addon.id)}
+                        />
+                        <span>
+                          <strong>{addon.name}</strong>
+                          <small>{addon.durationMinutes} min · {money(addon.price)}</small>
+                        </span>
+                      </label>
+                      {selected && (
+                        <div className="bp-qty">
+                          <button type="button" aria-label={`Decrease ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, -1)}>−</button>
+                          <span>{qty}</span>
+                          <button type="button" aria-label={`Increase ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, 1)}>+</button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          {!gridView ? (
-            <div className="pos-table-wrap">
-              <table className="pos-table">
-                <thead><tr><th>Service</th><th>Duration</th><th>Price</th><th>Staff</th><th></th></tr></thead>
+          <div className="bp-details-col">
+            <div className="bp-grid">
+              <label className="bp-field">
+                <span>Customer name (optional)</span>
+                <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Walk-in customer" />
+              </label>
+              <label className="bp-field">
+                <span>Phone (optional)</span>
+                <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+91 98765 43210" />
+              </label>
+            </div>
+            <div className="bp-grid">
+              <label className="bp-field">
+                <span>Bill date</span>
+                <input type="date" value={billDate} onChange={(e) => e.target.value && setBillDate(e.target.value)} />
+              </label>
+              <label className="bp-field">
+                <span>Discount (₹)</span>
+                <input type="number" min="0" step="1" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
+              </label>
+            </div>
+
+            <div className="bp-field">
+              <span>Payment method</span>
+              <div className="bp-chips" role="radiogroup" aria-label="Payment method">
+                {PAYMENT_METHODS.map(({ value, label, icon: Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={paymentMethod === value}
+                    className={`bp-chip ${paymentMethod === value ? "active" : ""}`}
+                    onClick={() => setPaymentMethod(value)}
+                  >
+                    <Icon aria-hidden="true" /> {label}
+                  </button>
+                ))}
+              </div>
+              <small className="bp-hint">Record only — no payment is processed on the platform.</small>
+            </div>
+
+            <label className="bp-field">
+              <span>Notes (optional)</span>
+              <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Any remarks about this bill…" />
+            </label>
+
+            <div className="bp-totals">
+              <div className="bp-total-row"><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
+              <div className="bp-total-row"><span>Discount</span><strong>−{money(discountAmount)}</strong></div>
+              <div className="bp-total-row bp-grand"><span>Total</span><strong>{money(total)}</strong></div>
+            </div>
+
+            <button type="button" className="bp-save" onClick={saveBill} disabled={!canSave}>
+              <Receipt aria-hidden="true" /> {saving ? "Saving…" : "Save Bill"}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* --------------------------------------------------------------- */}
+      {/* All bills                                                        */}
+      {/* --------------------------------------------------------------- */}
+      <section className="bp-card">
+        <header className="bp-card-head">
+          <h2>All Bills <small>({bills.length})</small></h2>
+        </header>
+        <div className="bp-table-wrap">
+          <table className="bp-table">
+            <thead>
+              <tr>
+                <th>Bill</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th>Type</th>
+                <th>Items</th>
+                <th>Payment</th>
+                <th>Total</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bills.map((bill) => (
+                <tr key={bill.id} onClick={() => setViewing(bill)}>
+                  <td className="bp-bill-no">#{bill.id}</td>
+                  <td>{shortDate(bill.date)}</td>
+                  <td>
+                    {bill.customerName || bill.customerPhone ? (
+                      <span className="bp-customer">
+                        <b>{bill.customerName || "—"}</b>
+                        {bill.customerPhone && <small>{bill.customerPhone}</small>}
+                      </span>
+                    ) : "—"}
+                  </td>
+                  <td className="bp-capitalize">{bill.customerType}</td>
+                  <td className="bp-items-cell" title={itemsSummary(bill.items)}>{itemsSummary(bill.items)}</td>
+                  <td><span className={`bp-pay ${bill.paymentMethod}`}>{PAYMENT_LABELS[bill.paymentMethod]}</span></td>
+                  <td className="bp-amount">
+                    {money(bill.total)}
+                    {bill.discount > 0 && <small> (−{money(bill.discount)})</small>}
+                  </td>
+                  <td className="bp-actions" onClick={(e) => e.stopPropagation()}>
+                    <button type="button" aria-label={`View bill #${bill.id}`} onClick={() => setViewing(bill)}><Eye aria-hidden="true" /></button>
+                    <button type="button" className="danger" aria-label={`Delete bill #${bill.id}`} onClick={() => handleDelete(bill)}><Trash2 aria-hidden="true" /></button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {loading && <div className="bp-empty-block">Loading bills…</div>}
+          {!loading && bills.length === 0 && <div className="bp-empty-block">No bills yet. Create the first one above.</div>}
+        </div>
+      </section>
+
+      {/* --------------------------------------------------------------- */}
+      {/* View bill modal                                                  */}
+      {/* --------------------------------------------------------------- */}
+      {viewing && (
+        <div className="bp-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setViewing(null); }}>
+          <div className="bp-modal" role="dialog" aria-modal="true" aria-labelledby="bp-modal-title">
+            <header className="bp-modal-head">
+              <h2 id="bp-modal-title">Bill #{viewing.id}</h2>
+              <button type="button" aria-label="Close" onClick={() => setViewing(null)}><X aria-hidden="true" /></button>
+            </header>
+            <div className="bp-modal-body">
+              <div className="bp-modal-meta">
+                <div><span>Date</span><strong>{shortDate(viewing.date)}</strong></div>
+                <div><span>Customer</span><strong>{viewing.customerName || "Walk-in"}{viewing.customerPhone ? ` · ${viewing.customerPhone}` : ""}</strong></div>
+                <div><span>Type</span><strong className="bp-capitalize">{viewing.customerType}</strong></div>
+                <div><span>Payment</span><strong>{PAYMENT_LABELS[viewing.paymentMethod]}</strong></div>
+              </div>
+
+              <table className="bp-modal-items">
+                <thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Amount</th></tr></thead>
                 <tbody>
-                  {filtered.map((service) => (
-                    <tr key={service.id} onClick={() => addToCart(service)}>
+                  {viewing.items.map((item, index) => (
+                    <tr key={index}>
                       <td>
-                        <span className="pos-service">
-                          <img src={service.image} alt="" />
-                          <div><strong>{service.name}</strong><small>{service.category}</small></div>
-                        </span>
+                        {item.name}
+                        <small className="bp-item-type">{item.type === "addon" ? "Add-on" : "Service"}</small>
                       </td>
-                      <td>{service.duration} min</td>
-                      <td className="pos-price">{money(service.price)}</td>
-                      <td><span className="pos-staff">{service.staff}</span></td>
-                      <td><Plus aria-hidden="true" className="pos-add" /></td>
+                      <td>{money(item.price)}</td>
+                      <td>{item.quantity}</td>
+                      <td>{money(item.price * item.quantity)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
-          ) : (
-            <div className="pos-grid-view">
-              {filtered.map((service) => (
-                <button key={service.id} type="button" onClick={() => addToCart(service)}>
-                  <img src={service.image} alt="" />
-                  <strong>{service.name}</strong>
-                  <small>{service.category}</small>
-                  <span>{service.duration} min · {money(service.price)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
 
-        {/* Current Bill */}
-        <section className="pos-bill">
-          <header className="bill-header">
-            <h2>Current Bill <small>SD-1030</small></h2>
-            <div className="bill-header-actions">
-              <button type="button" className="bill-action" onClick={() => showToast("Discount applied.")}><Download aria-hidden="true" /> Apply Discount</button>
-              <button type="button" className="bill-action" onClick={() => showToast("Hold bill saved.")}><MoreHorizontal aria-hidden="true" /> Hold Bill</button>
-              <button type="button" className="bill-action clear" onClick={() => { setCart([]); showToast("Bill cleared."); }}><Trash2 aria-hidden="true" /> Clear</button>
-            </div>
-          </header>
-
-          {cart.length > 0 ? (
-            <>
-              <div className="bill-table-wrap">
-                <table className="bill-table">
-                  <thead><tr><th>Service</th><th>Staff</th><th>Qty</th><th>Price</th><th>Disc %</th><th>Amount</th><th></th></tr></thead>
-                  <tbody>
-                    {cart.map((item) => (
-                      <tr key={item.service.id}>
-                        <td><strong>{item.service.name}</strong></td>
-                        <td>
-                          <select value={item.staff} onChange={(e) => setCart((prev) => prev.map((i) => i.service.id === item.service.id ? { ...i, staff: e.target.value } : i))}>
-                            {STAFF.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                        </td>
-                        <td>
-                          <div className="qty-stepper">
-                            <button onClick={() => updateQty(item.service.id, -1)}>-</button>
-                            <span>{item.qty}</span>
-                            <button onClick={() => updateQty(item.service.id, 1)}>+</button>
-                          </div>
-                        </td>
-                        <td>{money(item.service.price)}</td>
-                        <td>
-                          <input type="number" min="0" max="100" value={item.discount} onChange={(e) => setCart((prev) => prev.map((i) => i.service.id === item.service.id ? { ...i, discount: Math.min(100, Math.max(0, Number(e.target.value) || 0)) } : i))} />
-                        </td>
-                        <td className="bill-amount">{money(item.service.price * item.qty * (1 - item.discount / 100))}</td>
-                        <td><button className="bill-remove" onClick={() => removeFromCart(item.service.id)}><Trash2 aria-hidden="true" /></button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="bp-totals bp-modal-totals">
+                <div className="bp-total-row"><span>Subtotal</span><strong>{money(viewing.subtotal)}</strong></div>
+                <div className="bp-total-row"><span>Discount</span><strong>−{money(viewing.discount)}</strong></div>
+                <div className="bp-total-row bp-grand"><span>Total</span><strong>{money(viewing.total)}</strong></div>
               </div>
 
-              <div className="bill-summary">
-                <div className="bill-row"><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
-                <div className="bill-row"><span>Discount</span><strong className="bill-discount">−{money(discountAmount)}</strong></div>
-                <div className="bill-row"><span>Taxable Amount</span><strong>{money(subtotal - discountAmount)}</strong></div>
-                <div className="bill-row"><span>GST (18%)</span><strong>{money(gst)}</strong></div>
-                <div className="bill-row bill-total"><span>Total Payable</span><strong>{money(total)}</strong></div>
-              </div>
-
-              <div className="bill-discount-code">
-                <label><span>Discount Code</span><input type="text" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="e.g. GOLD10" /> <button type="button" onClick={applyDiscount}>Apply</button></label>
-              </div>
-            </>
-          ) : (
-            <div className="bill-empty">Add services from the catalog to start a bill.</div>
-          )}
-
-          {printReceipt && <div className="bill-receipt">Printing receipt...</div>}
-        </section>
-
-        {/* Customer + Payment */}
-        <section className="pos-payment">
-          <header><h2>Customer Details</h2></header>
-
-          {customer ? (
-            <div className="payment-customer">
-              <img src={customer.avatar} alt="" />
-              <div>
-                <strong>{customer.name}</strong>
-                <small>{customer.loyalty} · {customer.points} pts</small>
-              </div>
-              <button type="button" className="payment-change" onClick={() => setCustomer(null)}><X aria-hidden="true" /></button>
-            </div>
-          ) : (
-            <div className="payment-customer-empty">
-              <p>No customer selected</p>
-              <div className="payment-customers">
-                {CUSTOMERS.map((c) => (
-                  <button key={c.id} type="button" className="payment-customer-option" onClick={() => setCustomer(c)}>
-                    <img src={c.avatar} alt="" />
-                    <span><strong>{c.name}</strong><small>{c.loyalty}</small></span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="payment-methods">
-            <h3>Payment Method</h3>
-            <div className="payment-options">
-              {PAYMENT_METHODS.map((method) => (
-                <button key={method} type="button" className={paymentMethod === method ? "active" : ""} onClick={() => setPaymentMethod(method)}>
-                  {method === "Cash" && <Wallet aria-hidden="true" />}
-                  {method === "Card" && <CreditCard aria-hidden="true" />}
-                  {method === "UPI" && <Smartphone aria-hidden="true" />}
-                  {method === "Wallet" && <Wallet aria-hidden="true" />}
-                  {method === "Split Payment" && <Package aria-hidden="true" />}
-                  {method === "Other" && <MoreHorizontal aria-hidden="true" />}
-                  <span>{method}</span>
-                </button>
-              ))}
+              {viewing.notes && (
+                <div className="bp-modal-notes">
+                  <span>Notes</span>
+                  <p>{viewing.notes}</p>
+                </div>
+              )}
             </div>
           </div>
+        </div>
+      )}
 
-          <div className="payment-receive">
-            <h3>Receive Payment</h3>
-            <div className="payment-row">
-              <label><span>Total Payable</span><strong>{money(total)}</strong></label>
-              <label><span>Received</span><input type="number" min={0} step="1" value={received} onChange={(e) => setReceived(e.target.value)} placeholder="0" /></label>
-            </div>
-            <div className="payment-row">
-              <label><span>Change</span><strong>{money(Math.max(0, Number(received || 0) - total))}</strong></label>
-            </div>
-            <button type="button" className="payment-proceed" onClick={checkout} disabled={cart.length === 0}>
-              <ArrowRight aria-hidden="true" /> Proceed to Payment
-            </button>
-            <p className="payment-note">Generate Invoice &amp; Send Customer <input type="checkbox" defaultChecked /></p>
-          </div>
-        </section>
-      </div>
-
-      {toast && <div className="pos-toast" role="status">{toast}</div>}
+      {toast && <div className="bp-toast" role="status">{toast}</div>}
     </div>
   );
 }
