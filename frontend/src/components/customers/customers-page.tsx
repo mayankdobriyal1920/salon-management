@@ -2,186 +2,90 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpDown,
   Calendar,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
   Clock,
   Eye,
   IndianRupee,
   Mail,
-  MapPin,
   MessageCircle,
   MessageSquare,
   MoreHorizontal,
-  Pencil,
   Phone,
-  Shield,
-  Star,
-  Tag,
+  Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { CustomersPageHeader } from "./customers-page-header";
-import AddCustomerModal, {
-  type CustomerFormValues,
-  type CustomerModalMode,
-} from "./add-customer-modal";
+import { apiFetch } from "@/lib/auth-client";
+import { useConfirmStore } from "@/store/confirmStore";
+import { avatarColor } from "@/lib/avatarColor";
 import "../../styles/customers.css";
 import "../../styles/customers-header.css";
 
-// ---------------------------------------------------------------------------
-// Types & sample data
-// ---------------------------------------------------------------------------
-
-type CustomerStatus = "Active" | "Inactive" | "VIP" | "New";
-type Gender = "Male" | "Female" | "Other";
-type Source = "Walk-in" | "Referral" | "Online" | "Social Media" | "Other";
-type SortField = "name" | "phone" | "email" | "totalVisits" | "totalSpend" | "lastVisit" | "createdAt";
-
-interface Customer {
-  id: number;
+interface ApiCustomer {
+  id: string;
   name: string;
   phone: string;
-  email: string;
-  avatar?: string;
-  gender: Gender;
-  dateOfBirth: string;
-  address: string;
-  city: string;
-  state: string;
-  pincode: string;
-  status: CustomerStatus;
-  tags: string[];
-  totalVisits: number;
-  totalSpend: number;
-  loyaltyPoints: number;
-  lastVisit: string;
-  preferredStaff?: string;
-  preferredService?: string;
-  alternatePhone?: string;
-  anniversary?: string;
-  unit?: string;
-  preferredContact?: string;
-  preferences?: string;
-  membershipPlan?: string;
-  membershipExpiry?: string;
-  notes: string;
+  email: string | null;
+  gender: string | null;
+  dob: string | null;
+  notes: string | null;
   createdAt: string;
-  source: Source;
-  marketingConsent: boolean;
+  visits: number;
+  totalSpend: number;
+  lastVisit: string | null;
 }
 
-interface EditorState {
-  mode: CustomerModalMode;
-  customer: Customer | null;
+interface ApiCustomerAppointment {
+  id: string;
+  date: string;
+  startTime: string;
+  durationMinutes: number;
+  status: string;
+  totalPrice: number;
+  staffName: string | null;
+  services: string;
 }
 
-const STORAGE_KEY = "salondesk-customers-v1";
+const STATUS_LABELS: Record<string, string> = {
+  confirmed: "Confirmed",
+  waiting: "Waiting",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  "no-show": "No-Show",
+};
 const ROWS_OPTIONS = [10, 25, 50, 100];
-
-const CUSTOMER_AVATARS: Record<string, string> = {
-  "Rohit Verma": "/dashboard/dashboard-3.png",
-  "Priya Sharma": "/dashboard/dashboard-4.png",
-  "Vikas Jain": "/dashboard/dashboard-5.png",
-  "Sneha Gupta": "/dashboard/dashboard-6.png",
-  "Karan Mehta": "/dashboard/dashboard-7.png",
-  "Megha Desai": "/appointments/megha-desai.png",
-};
-
-const INITIAL_CUSTOMERS_DATA: Array<[
-  string, string, string, Gender, string, string, string, string, string,
-  CustomerStatus, string[], number, number, number, string, string, string,
-  string, string, string, boolean
-]> = [
-  ["Rohit Verma", "+91 98765 43210", "rohit.verma@email.com", "Male", "1990-05-15", "123 MG Road", "Pune", "Maharashtra", "411001", "Active", ["Regular", "Hair"], 24, 45800, 2400, "2026-12-10", "Aman", "Haircut + Beard", "Walk-in", "Prefers morning appointments", "2025-01-15", true],
-  ["Priya Sharma", "+91 91234 56780", "priya.sharma@email.com", "Female", "1988-08-22", "45 FC Road", "Pune", "Maharashtra", "411005", "VIP", ["Colour", "VIP"], 38, 124500, 5200, "2026-12-12", "Neha", "Hair Colour", "Referral", "Ammonia-free colour only", "2024-11-20", true],
-  ["Vikas Jain", "+91 99887 66554", "vikas.jain@email.com", "Male", "1992-11-03", "789 JM Road", "Pune", "Maharashtra", "411004", "Active", ["Styling"], 15, 18900, 950, "2026-12-08", "Raj", "Haircut", "Online", "Likes fade cuts", "2025-03-10", false],
-  ["Sneha Gupta", "+91 98765 11223", "sneha.gupta@email.com", "Female", "1995-03-18", "321 Camp Road", "Pune", "Maharashtra", "411001", "Active", ["Facial", "Skincare"], 12, 22800, 1200, "2026-12-11", "Pooja", "Facial", "Walk-in", "Sensitive skin", "2025-06-22", true],
-  ["Karan Mehta", "+91 90123 44556", "karan.mehta@email.com", "Male", "1985-07-25", "555 SB Road", "Pune", "Maharashtra", "411016", "Active", ["Beard"], 8, 8900, 400, "2026-12-05", "Raj", "Beard Trim", "Referral", "", "2025-09-01", false],
-  ["Megha Desai", "+91 98765 43210", "megha.desai@email.com", "Female", "1993-12-10", "222 Koregaon Park", "Pune", "Maharashtra", "411001", "VIP", ["Colour", "Treatment", "VIP"], 42, 212400, 8500, "2026-12-14", "Neha", "Hair Colour + Treatment", "Referral", "Ammonia-free, VIP client", "2024-08-15", true],
-  ["Aditya Roy", "+91 99887 66543", "aditya.roy@email.com", "Male", "1991-04-30", "777 Aundh Road", "Pune", "Maharashtra", "411007", "New", ["Haircut"], 3, 897, 50, "2026-12-01", "Aman", "Haircut", "Walk-in", "First visit", "2026-11-28", true],
-  ["Ritika Malhotra", "+91 91234 55667", "ritika.malhotra@email.com", "Female", "1989-09-12", "888 Viman Nagar", "Pune", "Maharashtra", "411014", "Active", ["Facial", "Cleanup"], 18, 34200, 1800, "2026-11-28", "Pooja", "Facial + Cleanup", "Online", "Monthly facial", "2025-04-12", true],
-  ["Ankit Singh", "+91 99876 55432", "ankit.singh@email.com", "Male", "1994-02-14", "999 Baner Road", "Pune", "Maharashtra", "411045", "Active", ["Styling", "Hair Spa"], 22, 28600, 1450, "2026-11-20", "Aman", "Haircut + Styling", "Social Media", "Hair spa quarterly", "2025-07-05", false],
-  ["Simran Kaur", "+91 98765 33445", "simran.kaur@email.com", "Female", "1987-11-08", "111 Kalyani Nagar", "Pune", "Maharashtra", "411006", "Active", ["Highlights"], 28, 56800, 2900, "2026-11-15", "Neha", "Highlights", "Referral", "Touch up every 8 weeks", "2025-02-20", true],
-];
-
-const KNOWN_CUSTOMER_ID = 2; // Priya Sharma
-const KNOWN_CUSTOMER = {
-  visits: "38",
-  spend: "₹1,24,500",
-  lastVisit: "12 Dec 2026",
-  points: "5,200",
-};
-
-const INITIAL_CUSTOMERS: Customer[] = INITIAL_CUSTOMERS_DATA.map((row, index) => {
-  const [
-    name, phone, email, gender, dateOfBirth, address, city, state, pincode,
-    status, tags, totalVisits, totalSpend, loyaltyPoints, lastVisit,
-    preferredStaff, preferredService, source, notes, createdAt, marketingConsent
-  ] = row;
-  return {
-    id: index + 1,
-    name,
-    phone,
-    email,
-    avatar: CUSTOMER_AVATARS[name],
-    gender,
-    dateOfBirth,
-    address,
-    city,
-    state,
-    pincode,
-    status,
-    tags,
-    totalVisits,
-    totalSpend,
-    loyaltyPoints,
-    lastVisit,
-    preferredStaff,
-    preferredService,
-    source: source as Source,
-    notes,
-    createdAt,
-    marketingConsent,
-  };
-});
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-function dateLabel(date: string): string {
+function shortDate(date: string): string {
   return new Date(`${date}T12:00:00`)
-    .toLocaleDateString("en-GB", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
-    .replace(/^(\w+)( )/, "$1, ");
+    .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function formatCurrency(amount: number): string {
   return "₹" + amount.toLocaleString("en-IN");
 }
 
-function formatPhone(phone: string): string {
-  return phone;
+function formatTime(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  const hour = h % 24;
+  return `${String(hour % 12 || 12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
 }
 
 function initials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("");
+  // Single initial: the first letter of the name only.
+  return (name.trim()[0] ?? "?").toUpperCase();
 }
 
 function ageFromDob(dob: string): number {
   const today = new Date();
-  const birth = new Date(dob);
+  const birth = new Date(`${dob}T12:00:00`);
   let age = today.getFullYear() - birth.getFullYear();
   const m = today.getMonth() - birth.getMonth();
   if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
@@ -193,57 +97,20 @@ function ageFromDob(dob: string): number {
 // ---------------------------------------------------------------------------
 
 function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>(INITIAL_CUSTOMERS);
+  const [customers, setCustomers] = useState<ApiCustomer[]>([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All Status");
   const [genderFilter, setGenderFilter] = useState("All Gender");
-  const [cityFilter, setCityFilter] = useState("All Cities");
-  const [sourceFilter, setSourceFilter] = useState("All Sources");
-  const [selected, setSelected] = useState<number | null>(KNOWN_CUSTOMER_ID);
-  const [checked, setChecked] = useState<Set<number>>(new Set());
-  const [sortField, setSortField] = useState<SortField>("name");
-  const [sortAsc, setSortAsc] = useState(true);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [detail, setDetail] = useState<{ customer: ApiCustomer; appointments: ApiCustomerAppointment[] } | null>(null);
   const [rowsPerPage, setRowsPerPage] = useState(25);
   const [page, setPage] = useState(1);
-  const [editor, setEditor] = useState<EditorState | null>(null);
-  const [info, setInfo] = useState<{ title: string; text: string } | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [menuFor, setMenuFor] = useState<number | null>(null);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const detailRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-      try {
-        const stored = window.localStorage.getItem(STORAGE_KEY);
-        if (stored && active) setCustomers(JSON.parse(stored) as Customer[]);
-      } catch {
-        // fall back to sample data
-      }
-    });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
-
-  useEffect(() => {
-    if (!editor && !info && menuFor === null) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setEditor(null);
-        setInfo(null);
-        setMenuFor(null);
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [editor, info, menuFor]);
-
-  function persist(next: Customer[]) {
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { }
-  }
+  const confirmDialog = useConfirmStore((store) => store.confirm);
 
   function showToast(message: string) {
     setToast(message);
@@ -251,34 +118,75 @@ function CustomersPage() {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }
 
-  const allCities = useMemo(() => [...new Set(customers.map(c => c.city))].sort(), [customers]);
+  // Customers load once (named function + direct call — inline
+  // `void (async …)()` effects are dropped from client bundles).
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      try {
+        const data = await apiFetch<{ customers: ApiCustomer[] }>("/api/v1/customers");
+        if (active) setCustomers(data.customers);
+      } catch {
+        if (active) showToast("Could not load customers.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+
+  // The selected customer's details + appointment history. The loading state
+  // is derived (detail not matching the selection yet), so the effect itself
+  // never calls setState synchronously.
+  useEffect(() => {
+    if (!selected) return;
+    let active = true;
+    async function load() {
+      try {
+        const data = await apiFetch<{ customer: ApiCustomer; appointments: ApiCustomerAppointment[] }>(
+          `/api/v1/customers/${selected}`,
+        );
+        if (active) setDetail(data);
+      } catch {
+        if (active) showToast("Could not load the customer details.");
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, [selected]);
+
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  // Close the row menu on Escape.
+  useEffect(() => {
+    if (menuFor === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuFor(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuFor]);
+
+  const genderOptions = useMemo(
+    () => [...new Set(customers.map((c) => c.gender).filter((g): g is string => Boolean(g)))].sort(),
+    [customers],
+  );
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
-    const list = customers.filter(c =>
-      (statusFilter === "All Status" || c.status === statusFilter) &&
+    return customers.filter((c) =>
       (genderFilter === "All Gender" || c.gender === genderFilter) &&
-      (cityFilter === "All Cities" || c.city === cityFilter) &&
-      (sourceFilter === "All Sources" || c.source === sourceFilter) &&
-      (!q || [c.name, c.phone, c.email, c.city, ...c.tags].join(" ").toLowerCase().includes(q))
+      (!q || [c.name, c.phone, c.email ?? ""].join(" ").toLowerCase().includes(q)),
     );
-    return [...list].sort((a, b) => {
-      let av: string | number = a[sortField];
-      let bv: string | number = b[sortField];
-      if (typeof av === "string") av = av.toLowerCase();
-      if (typeof bv === "string") bv = bv.toLowerCase();
-      if (av < bv) return sortAsc ? -1 : 1;
-      if (av > bv) return sortAsc ? 1 : -1;
-      return 0;
-    });
-  }, [customers, query, statusFilter, genderFilter, cityFilter, sourceFilter, sortField, sortAsc]);
+  }, [customers, query, genderFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
   const pagedCustomers = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
-  const selectedCustomer = useMemo(() => customers.find(c => c.id === selected) ?? null, [customers, selected]);
 
-  function selectCustomer(id: number) {
+  function selectCustomer(id: string) {
     setSelected(id);
     setMenuFor(null);
     if (window.innerWidth < 920) {
@@ -286,170 +194,139 @@ function CustomersPage() {
     }
   }
 
-  function openEditor(mode: CustomerModalMode, customer: Customer | null = null) {
-    setEditor({ mode, customer });
-    setMenuFor(null);
+  async function reload() {
+    try {
+      const data = await apiFetch<{ customers: ApiCustomer[] }>("/api/v1/customers");
+      setCustomers(data.customers);
+    } catch {
+      // keep the current list if the refresh fails
+    }
   }
 
-  function saveCustomer(values: CustomerFormValues) {
-    if (!editor) return;
-    const previous = editor.customer;
-    const entry: Customer = {
-      id: previous?.id ?? Math.max(0, ...customers.map(c => c.id)) + 1,
-      name: values.name,
-      phone: values.phone,
-      alternatePhone: values.alternatePhone,
-      email: values.email,
-      avatar: values.avatar ?? previous?.avatar,
-      gender: values.gender as Gender,
-      dateOfBirth: values.dateOfBirth,
-      anniversary: values.anniversary,
-      address: values.address,
-      unit: values.unit,
-      city: values.city,
-      state: values.state,
-      pincode: values.pincode,
-      preferredContact: values.preferredContact,
-      status: values.status as CustomerStatus,
-      tags: previous?.tags ?? [],
-      totalVisits: previous?.totalVisits ?? 0,
-      totalSpend: previous?.totalSpend ?? 0,
-      loyaltyPoints: values.loyaltyPoints,
-      lastVisit: previous?.lastVisit ?? "",
-      preferredStaff: values.preferredStaff,
-      preferredService: values.preferredService,
-      preferences: values.preferences,
-      membershipPlan: values.membershipPlan,
-      membershipExpiry: values.membershipExpiry,
-      notes: values.notes,
-      createdAt: previous?.createdAt ?? new Date().toISOString().split("T")[0],
-      source: previous?.source ?? "Walk-in",
-      marketingConsent: previous?.marketingConsent ?? true,
-    };
-    const next = previous
-      ? customers.map(c => c.id === entry.id ? entry : c)
-      : [...customers, entry];
-    setCustomers(next);
-    persist(next);
-    setSelected(entry.id);
-    setEditor(null);
-    showToast("Customer saved in this browser.");
-  }
-
-  function handleRowAction(action: string, customer: Customer) {
-    setSelected(customer.id);
+  async function handleDelete(customer: ApiCustomer) {
     setMenuFor(null);
-    if (action === "edit") openEditor("edit", customer);
-    if (action === "view") selectCustomer(customer.id);
-    if (action === "delete") {
-      if (!window.confirm(`Delete customer ${customer.name}?`)) return;
-      const next = customers.filter(c => c.id !== customer.id);
-      setCustomers(next);
-      persist(next);
+    const confirmed = await confirmDialog({
+      title: "Delete customer?",
+      message: `${customer.name}'s record will be removed. Their past appointments stay, but without the customer's name.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      await apiFetch(`/api/v1/customers/${customer.id}`, { method: "DELETE" });
+      if (selected === customer.id) setSelected(null);
+      await reload();
       showToast("Customer deleted.");
+    } catch {
+      showToast("Could not delete the customer.");
     }
   }
 
   function exportCsv() {
-    const quote = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
     const csv = [
-      ["Name", "Phone", "Email", "Gender", "DOB", "City", "Status", "Visits", "Spend", "Points", "Last Visit", "Source"],
-      ...filtered.map(c => [
-        c.name, c.phone, c.email, c.gender, c.dateOfBirth, c.city,
-        c.status, c.totalVisits, c.totalSpend, c.loyaltyPoints, c.lastVisit, c.source
-      ])
-    ].map(r => r.map(quote).join(",")).join("\r\n");
+      ["Name", "Phone", "Email", "Gender", "DOB", "Visits", "Total Spend", "Last Visit", "Added On"],
+      ...filtered.map((c) => [
+        c.name, c.phone, c.email ?? "", c.gender ?? "", c.dob ?? "",
+        c.visits, c.totalSpend, c.lastVisit ?? "", c.createdAt,
+      ]),
+    ].map((row) => row.map(quote).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = `salondesk-customers-${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `salondesk-customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     showToast("Customers exported to CSV.");
   }
 
-  const allChecked = pagedCustomers.length > 0 && pagedCustomers.every(c => checked.has(c.id));
-
-  function toggleAll() {
-    setChecked(prev => {
-      const next = new Set(prev);
-      if (allChecked) pagedCustomers.forEach(c => next.delete(c.id));
-      else pagedCustomers.forEach(c => next.add(c.id));
-      return next;
-    });
-  }
-
-  function toggleOne(id: number) {
-    setChecked(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
-  }
-
   // -------------------------------------------------------------------------
-  // Render
+  // Details panel
   // -------------------------------------------------------------------------
 
   function renderDetail() {
-    const c = selectedCustomer;
-    if (!c) {
+    if (!selected) {
       return <div className="customers-empty">Select a customer to view details.</div>;
     }
-    const isKnown = c.id === KNOWN_CUSTOMER_ID;
+    // Stale or missing detail while the fetch for this selection is in flight.
+    if (!detail || detail.customer.id !== selected) {
+      return <div className="customers-empty">Loading customer…</div>;
+    }
+    const c = detail.customer;
     const facts = [
-      { icon: <CalendarDays />, text: dateLabel(c.createdAt) },
-      { icon: <Mail />, text: c.email },
-      { icon: <Phone />, text: formatPhone(c.phone) },
-      { icon: <MapPin />, text: `${c.address}, ${c.city} - ${c.pincode}, ${c.state}` },
-      { icon: <Calendar />, text: `DOB: ${dateLabel(c.dateOfBirth)} (Age: ${ageFromDob(c.dateOfBirth)})` },
-      { icon: <Tag />, text: `Source: ${c.source}` },
-      { icon: <Shield />, text: c.marketingConsent ? "Marketing consent: Yes" : "Marketing consent: No" },
+      { icon: <Phone aria-hidden="true" />, text: c.phone },
+      { icon: <Mail aria-hidden="true" />, text: c.email || "No email" },
+      ...(c.dob
+        ? [{ icon: <Calendar aria-hidden="true" />, text: `DOB: ${shortDate(c.dob)} (Age: ${ageFromDob(c.dob)})` }]
+        : []),
+      { icon: <CalendarDays aria-hidden="true" />, text: `Customer since ${shortDate(c.createdAt)}` },
+      ...(c.notes ? [{ icon: <MessageCircle aria-hidden="true" />, text: c.notes }] : []),
     ];
     const summary = [
-      { icon: <CalendarDays />, label: "Total Visits", value: isKnown ? KNOWN_CUSTOMER.visits : c.totalVisits.toString() },
-      { icon: <IndianRupee />, label: "Total Spend", value: isKnown ? KNOWN_CUSTOMER.spend : formatCurrency(c.totalSpend) },
-      { icon: <CalendarDays />, label: "Last Visit", value: isKnown ? KNOWN_CUSTOMER.lastVisit : (c.lastVisit ? dateLabel(c.lastVisit) : "—") },
-      { icon: <Star />, label: "Loyalty Points", value: isKnown ? KNOWN_CUSTOMER.points : c.loyaltyPoints.toLocaleString() },
+      { icon: <CalendarDays aria-hidden="true" />, label: "Total Visits", value: String(c.visits) },
+      { icon: <IndianRupee aria-hidden="true" />, label: "Total Spend", value: formatCurrency(c.totalSpend) },
+      { icon: <Clock aria-hidden="true" />, label: "Last Visit", value: c.lastVisit ? shortDate(c.lastVisit) : "—" },
     ];
     return (
       <>
         <div className="customer-header">
-          {c.avatar ? <img src={c.avatar} alt={c.name} /> : <span className="customer-initials">{initials(c.name)}</span>}
+          <span className="customer-initials" style={{ background: avatarColor(c.phone ?? c.id), color: "#fff" }}>
+            {initials(c.name)}
+          </span>
           <div className="customer-info">
             <h3>{c.name}</h3>
-            <p><span className="gender-badge {c.gender.toLowerCase()}">{c.gender}</span> <span className="status-badge {c.status.toLowerCase()}">{c.status}</span></p>
-            <p>{c.email} · {formatPhone(c.phone)}</p>
-            <p>{c.address}, {c.city} - {c.pincode}, {c.state}</p>
+            {c.gender && <p><span className={`gender-badge ${c.gender.toLowerCase().replace(/\s+/g, "-")}`}>{c.gender}</span></p>}
+            <p>{c.phone}</p>
           </div>
           <div className="contact-actions">
-            <button type="button" aria-label="Call" onClick={() => setInfo({ title: "Call", text: `Sample contact: ${c.phone}.` })}><Phone /></button>
-            <button type="button" className="whatsapp" onClick={() => setInfo({ title: "WhatsApp", text: `Sample contact: ${c.phone}.` })}><MessageSquare /></button>
-            <button type="button" onClick={() => setInfo({ title: "Message", text: `Sample contact: ${c.phone}.` })}><MessageCircle /></button>
+            <button type="button" aria-label="Call" onClick={() => { window.location.href = `tel:${c.phone}`; }}><Phone aria-hidden="true" /></button>
+            <button type="button" aria-label="WhatsApp" className="whatsapp" onClick={() => window.open(`https://wa.me/${c.phone.replace(/\D/g, "")}`, "_blank", "noopener")}><MessageSquare aria-hidden="true" /></button>
+            <button type="button" aria-label="Message" onClick={() => showToast("SMS messaging integration coming soon.")}><MessageCircle aria-hidden="true" /></button>
           </div>
         </div>
 
         <div className="detail-facts">
           {facts.map((fact, i) => <div key={i}>{fact.icon}<span>{fact.text}</span></div>)}
-          <div className="ok"><CircleCheck /><span>Status: <b className={`status-badge ${c.status.toLowerCase()}`}>{c.status}</b></span></div>
-          <div className="ok"><CircleCheck /><span>Marketing: <b>{c.marketingConsent ? "Yes" : "No"}</b></span></div>
         </div>
 
         <div className="detail-actions">
-          <button className="primary" onClick={() => openEditor("edit", c)}><Pencil /> Edit Customer</button>
-          <button onClick={() => setInfo({ title: "History", text: "Visit history and invoices would appear here." })}><Clock /> History</button>
-          <button onClick={() => setInfo({ title: "Loyalty", text: "Loyalty program details would appear here." })}><Star /> Loyalty</button>
-          <button onClick={() => handleRowAction("delete", c)}><X /> Delete</button>
+          <button type="button" onClick={() => handleDelete(c)}><Trash2 aria-hidden="true" /> Delete Customer</button>
         </div>
 
         <div className="divider" />
         <h3 className="summary-title">Customer Summary</h3>
         <div className="summary-grid">
-          {summary.map(s => (
+          {summary.map((s) => (
             <div className="summary-box" key={s.label}>
               <div className="symbol">{s.icon}</div>
               <div><span>{s.label}</span><strong>{s.value}</strong></div>
             </div>
           ))}
         </div>
+
         <div className="divider" style={{ margin: "0.6875em 0 0.5em" }} />
-        <label className="notes-title"><Tag /> Notes</label>
-        <textarea className="notes" placeholder="Add notes…" value={c.notes} onChange={e => { const next = customers.map(x => x.id === c.id ? { ...x, notes: e.target.value } : x); setCustomers(next); persist(next); }} />
+        <h3 className="summary-title">Appointment History</h3>
+        {detail.appointments.length === 0 ? (
+          <p className="customers-empty" style={{ padding: "0.75em 0" }}>No appointments yet.</p>
+        ) : (
+          <ul className="customer-history">
+            {detail.appointments.map((a) => (
+              <li key={a.id}>
+                <div className="customer-history-main">
+                  <strong>{a.services || "Appointment"}</strong>
+                  <small>
+                    {shortDate(a.date)} · {formatTime(a.startTime)} · {a.durationMinutes} min
+                    {a.staffName ? ` · ${a.staffName}` : ""}
+                  </small>
+                </div>
+                <div className="customer-history-side">
+                  <b>{formatCurrency(a.totalPrice)}</b>
+                  <span className={`list-status ${a.status}`}>{STATUS_LABELS[a.status] ?? a.status}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </>
     );
   }
@@ -461,21 +338,12 @@ function CustomersPage() {
   return (
     <div className="customers-page">
       <CustomersPageHeader
-        title="All Customers"
-        subtitle="Manage customer profiles, visits, spend & loyalty."
-        onNewCustomer={() => openEditor("new")}
         onExport={exportCsv}
-        onSearchChange={setQuery}
+        onSearchChange={(value) => { setQuery(value); setPage(1); }}
         searchQuery={query}
-        onStatusFilterChange={setStatusFilter}
-        statusFilter={statusFilter}
-        onGenderFilterChange={setGenderFilter}
+        onGenderFilterChange={(value) => { setGenderFilter(value); setPage(1); }}
         genderFilter={genderFilter}
-        onCityFilterChange={setCityFilter}
-        cityFilter={cityFilter}
-        cities={allCities}
-        onSourceFilterChange={setSourceFilter}
-        sourceFilter={sourceFilter}
+        genders={genderOptions}
       />
 
       <div className="customers-workspace">
@@ -484,54 +352,41 @@ function CustomersPage() {
             <table className="customers-table">
               <thead>
                 <tr>
-                  <th className="check-cell"><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
-                  <th><button className="sort-btn" onClick={() => { setSortField("name"); setSortAsc(!sortAsc); }}>Name <ArrowUpDown className="size-4" /></button></th>
-                  <th><button className="sort-btn" onClick={() => { setSortField("phone"); setSortAsc(!sortAsc); }}>Phone <ArrowUpDown className="size-4" /></button></th>
-                  <th><button className="sort-btn" onClick={() => { setSortField("email"); setSortAsc(!sortAsc); }}>Email <ArrowUpDown className="size-4" /></button></th>
+                  <th>Name</th>
+                  <th>Phone</th>
+                  <th>Email</th>
                   <th>Gender</th>
                   <th>Age</th>
-                  <th>City</th>
-                  <th>Status</th>
                   <th>Visits</th>
                   <th>Spend</th>
-                  <th>Points</th>
                   <th>Last Visit</th>
-                  <th>Source</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {pagedCustomers.map(c => (
+                {pagedCustomers.map((c) => (
                   <tr key={c.id} className={selected === c.id ? "selected" : ""} onClick={() => selectCustomer(c.id)}>
-                    <td className="check-cell"><input type="checkbox" checked={checked.has(c.id)} onChange={() => toggleOne(c.id)} /></td>
                     <td className="name-cell">
-                      {c.avatar ? <img src={c.avatar} alt="" /> : <span className="avatar-fallback">{initials(c.name)}</span>}
-                      <div className="name-info">
-                        <b>{c.name}</b>
-                        {c.tags.length && <span className="tags">{c.tags.slice(0,2).map(t => <Tag className="size-3" key={t} />)} {c.tags.length > 2 && <span>+{c.tags.length - 2}</span>}</span>}
-                      </div>
+                      <span className="avatar-fallback" style={{ background: avatarColor(c.phone ?? c.id), color: "#fff" }}>
+                        {initials(c.name)}
+                      </span>
+                      <div className="name-info"><b>{c.name}</b></div>
                     </td>
-                    <td>{formatPhone(c.phone)}</td>
-                    <td>{c.email}</td>
-                    <td><span className={`gender-badge ${c.gender.toLowerCase()}`}>{c.gender}</span></td>
-                    <td>{ageFromDob(c.dateOfBirth)}</td>
-                    <td>{c.city}</td>
-                    <td><span className={`status-badge ${c.status.toLowerCase()}`}>{c.status}</span></td>
-                    <td>{c.totalVisits}</td>
+                    <td>{c.phone}</td>
+                    <td>{c.email || "—"}</td>
+                    <td>{c.gender ? <span className={`gender-badge ${c.gender.toLowerCase().replace(/\s+/g, "-")}`}>{c.gender}</span> : "—"}</td>
+                    <td>{c.dob ? ageFromDob(c.dob) : "—"}</td>
+                    <td>{c.visits}</td>
                     <td>{formatCurrency(c.totalSpend)}</td>
-                    <td>{c.loyaltyPoints.toLocaleString()}</td>
-                    <td>{c.lastVisit ? dateLabel(c.lastVisit) : "—"}</td>
-                    <td><span className="source-badge">{c.source}</span></td>
-                    <td className="actions-cell" onClick={e => e.stopPropagation()}>
-                      <button aria-label={`Edit ${c.name}`} onClick={() => openEditor("edit", c)}><Pencil className="size-4" /></button>
-                      <button aria-label={`View ${c.name}`} onClick={() => selectCustomer(c.id)}><Eye className="size-4" /></button>
+                    <td>{c.lastVisit ? shortDate(c.lastVisit) : "—"}</td>
+                    <td className="actions-cell" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" aria-label={`View ${c.name}`} onClick={() => selectCustomer(c.id)}><Eye className="size-4" aria-hidden="true" /></button>
                       <div className="row-menu-wrap">
-                        <button aria-label="More" aria-expanded={menuFor === c.id} onClick={() => setMenuFor(menuFor === c.id ? null : c.id)}><MoreHorizontal className="size-4" /></button>
+                        <button type="button" aria-label="More" aria-expanded={menuFor === c.id} onClick={() => setMenuFor(menuFor === c.id ? null : c.id)}><MoreHorizontal className="size-4" aria-hidden="true" /></button>
                         {menuFor === c.id && (
                           <div className="row-menu" role="menu">
-                            <button role="menuitem" onClick={() => handleRowAction("view", c)}><Eye className="size-4" /> View details</button>
-                            <button role="menuitem" onClick={() => handleRowAction("edit", c)}><Pencil className="size-4" /> Edit customer</button>
-                            <button role="menuitem" onClick={() => handleRowAction("delete", c)}><X className="size-4" /> Delete</button>
+                            <button type="button" role="menuitem" onClick={() => selectCustomer(c.id)}><Eye className="size-4" aria-hidden="true" /> View details</button>
+                            <button type="button" role="menuitem" className="danger" onClick={() => handleDelete(c)}><Trash2 className="size-4" aria-hidden="true" /> Delete customer</button>
                           </div>
                         )}
                       </div>
@@ -540,54 +395,42 @@ function CustomersPage() {
                 ))}
               </tbody>
             </table>
-            {pagedCustomers.length === 0 && <div className="customers-empty">No customers found.</div>}
+            {loading && <div className="customers-empty">Loading customers…</div>}
+            {!loading && pagedCustomers.length === 0 && (
+              <div className="customers-empty">
+                <Users className="size-5" aria-hidden="true" />
+                <p>No customers yet. They appear here automatically when appointments are booked.</p>
+              </div>
+            )}
           </div>
 
           <div className="customers-pagination">
             <span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} – {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} customers</span>
             <div className="page-buttons">
-              <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft className="size-4" /></button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                <button key={p} className={p === currentPage ? "active" : ""} onClick={() => setPage(p)}>{p}</button>
+              <button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft className="size-4" aria-hidden="true" /></button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <button key={p} type="button" className={p === currentPage ? "active" : ""} onClick={() => setPage(p)}>{p}</button>
               ))}
-              <button disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}><ChevronRight className="size-4" /></button>
+              <button type="button" aria-label="Next page" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}><ChevronRight className="size-4" aria-hidden="true" /></button>
             </div>
-            <select value={rowsPerPage} onChange={e => { setRowsPerPage(Number(e.target.value)); setPage(1); }}>
-              {ROWS_OPTIONS.map(n => <option key={n}>{n} per page</option>)}
-            </select>
+            <label className="rows-select">Rows per page:{" "}
+              <select aria-label="Rows per page" value={rowsPerPage} onChange={(e) => { setRowsPerPage(Number(e.target.value)); setPage(1); }}>
+                {ROWS_OPTIONS.map((n) => <option key={n}>{n}</option>)}
+              </select>
+            </label>
           </div>
         </section>
 
         <aside className="customers-detail" ref={detailRef}>
-          <div className="customers-detail-header"><h2>Customer Details</h2><button onClick={() => setSelected(null)}><X className="size-5" /></button></div>
+          <div className="customers-detail-header">
+            <h2>Customer Details</h2>
+            <button type="button" aria-label="Close details" onClick={() => setSelected(null)}><X className="size-5" aria-hidden="true" /></button>
+          </div>
           <div className="customers-detail-body">{renderDetail()}</div>
         </aside>
       </div>
 
-      {/* Add / Edit customer modal */}
-      {editor && (
-        <AddCustomerModal
-          mode={editor.mode}
-          customerId={`CUS-${10420 + (editor.customer?.id ?? Math.max(0, ...customers.map(c => c.id)) + 1)}`}
-          initial={editor.customer ?? undefined}
-          onClose={() => setEditor(null)}
-          onSave={saveCustomer}
-        />
-      )}
-
-      {/* Info dialog */}
-      {info && (
-        <div className="customers-dialog-backdrop" onClick={e => { if (e.target === e.currentTarget) setInfo(null); }}>
-          <div className="customers-dialog" role="dialog" aria-modal="true">
-            <button className="dialog-close" onClick={() => setInfo(null)}><X className="size-5" /></button>
-            <h2>{info.title}</h2>
-            <p>{info.text}</p>
-            <div className="form-actions"><button className="primary" onClick={() => setInfo(null)}>Close</button></div>
-          </div>
-        </div>
-      )}
-
-      {toast && <div className="customers-toast">{toast}</div>}
+      {toast && <div className="customers-toast" role="status">{toast}</div>}
     </div>
   );
 }

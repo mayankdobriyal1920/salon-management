@@ -14,6 +14,7 @@ const commissionRoute = require('./commission');
 const performanceRoute = require('./performance');
 const documentRoute = require('./documents');
 const appointmentRoute = require('./appointments');
+const customerRoute = require('./customers');
 
 const router = Router();
 
@@ -33,6 +34,7 @@ router.use('/api/v1/commission', commissionRoute);
 router.use('/api/v1/performance', performanceRoute);
 router.use('/api/v1/documents', documentRoute);
 router.use('/api/v1/appointments', appointmentRoute);
+router.use('/api/v1/customers', customerRoute);
 // Kept for older integrations that call /auth directly.
 router.use('/auth', authRoute);
 

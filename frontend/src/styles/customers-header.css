@@ -41,15 +41,6 @@
   padding: 0 1.125em;
 }
 
-/* Primary action. Declared with the button element included so it wins over
-   each page's scoped `.primary` / `.customers-primary` rules. */
-.customers-head-actions button.customers-primary {
-  background: linear-gradient(10deg, #611bb7, #9635d8);
-  color: #fff;
-  border-color: transparent;
-  box-shadow: 0 0.1875em 0.3125em #6820aa20;
-}
-
 /* ------------------------------------------------------------------ */
 /* Toolbar: search + filters                                           */
 /* ------------------------------------------------------------------ */
@@ -123,57 +114,6 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Sub nav tabs                                                        */
-/* ------------------------------------------------------------------ */
-
-.customers-subnav {
-  display: flex;
-  gap: 0.125em;
-  align-items: center;
-  margin: 0 0.3125em 0.8125em 0.375em;
-}
-
-.customers-subnav a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75em;
-  height: 2.6875em;
-  padding: 0 1.75em;
-  border: 1px solid #dcd3ee;
-  border-radius: 0.625em;
-  background: #fcfbff;
-  color: #100d20;
-  font-size: 0.96875em;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.customers-subnav a:hover {
-  filter: brightness(0.97);
-}
-
-.customers-subnav a:focus-visible {
-  outline: 2px solid #9033e2;
-  outline-offset: 2px;
-}
-
-.customers-subnav a svg {
-  color: #7712cf;
-}
-
-.customers-subnav a.active {
-  color: #fff;
-  background: linear-gradient(10deg, #641bb7, #9636d8);
-  border-color: transparent;
-}
-
-.customers-subnav a.active svg {
-  color: #fff;
-}
-
-/* ------------------------------------------------------------------ */
 /* Responsive                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -194,8 +134,7 @@
     font-size: 1.4375em;
   }
 
-  .customers-head-actions,
-  .customers-subnav {
+  .customers-head-actions {
     overflow-x: auto;
     max-width: 100%;
     width: 100%;
@@ -204,9 +143,5 @@
 
   .customers-head-actions button {
     height: 2.375em;
-  }
-
-  .customers-subnav a {
-    padding: 0 0.8125em;
   }
 }
