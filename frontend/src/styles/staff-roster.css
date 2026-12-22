@@ -77,6 +77,12 @@
 .sr-sort { width: 1.25em; height: 1.25em; padding: 0; border: 0; background: transparent; color: var(--muted); }
 .sr-sort svg { width: 0.875em; height: 0.875em; }
 .sr-staff { display: flex; align-items: center; gap: 0.4375em; min-width: 0; }
+/* Colour fallback avatar when a staff member has no photo. */
+.sr-avatar {
+  display: grid; place-items: center; width: 2.125em; height: 2.125em;
+  border-radius: 50%; color: #fff; font-weight: 700; flex-shrink: 0;
+}
+.sr-empty { padding: 1em; color: var(--muted); font-size: 0.875em; }
 .sr-staff input[type="checkbox"] { width: 1em; height: 1em; accent-color: var(--primary-strong); flex-shrink: 0; }
 .sr-staff img { width: 2em; height: 2em; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .sr-staff > span { display: flex; flex-direction: column; min-width: 0; }

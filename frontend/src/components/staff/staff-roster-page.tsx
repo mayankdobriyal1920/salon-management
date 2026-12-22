@@ -1,5 +1,5 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- staff avatars are static assets */
+/* eslint-disable @next/next/no-img-element -- staff photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -10,29 +10,25 @@ import {
   Clock,
   Download,
   Moon,
-  MoreHorizontal,
   Plus,
   RefreshCw,
   Settings,
   Sun,
   Users,
+  X,
 } from "lucide-react";
 import { StaffPageHeader } from "./staff-subnav";
-import {
-  avatarUrl,
-  buildStaff,
-  codeFor,
-  STORAGE_KEY,
-  type StaffMember,
-} from "./staff-overview-page";
+import { apiFetch } from "@/lib/auth-client";
+import { avatarColor } from "@/lib/avatarColor";
+import type { ApiStaff } from "@/lib/staff";
 import "../../styles/staff-roster.css";
 
 interface ShiftType {
   id: string;
   name: string;
   tag: string;
-  start: string;
-  end: string;
+  startTime: string;
+  endTime: string;
   active: boolean;
   icon: "sun" | "moon" | "clock";
 }
@@ -45,29 +41,27 @@ interface Rules {
   autoAssign: boolean;
 }
 
-interface RosterState {
-  shifts: ShiftType[];
-  rules: Rules;
-  plans: Record<string, string>;
+interface Assignment {
+  staffId: string;
+  day: string;
+  tag: string;
 }
 
-const ROSTER_KEY = "salondesk.roster.v1";
-const BASE_DATE = "2026-12-15";
+interface RosterData {
+  shifts: ShiftType[];
+  rules: Rules;
+  assignments: Assignment[];
+}
 
-const DEFAULT_STATE: RosterState = {
-  shifts: [
-    { id: "M", name: "Morning Shift", tag: "M", start: "09:00", end: "17:00", active: true, icon: "sun" },
-    { id: "E", name: "Evening Shift", tag: "E", start: "14:00", end: "22:00", active: true, icon: "sun" },
-    { id: "F", name: "Full Day", tag: "F", start: "09:00", end: "18:00", active: true, icon: "moon" },
-  ],
-  rules: { breakDuration: 60, checkInGrace: 10, checkOutGrace: 10, overtimeAfter: 9, autoAssign: true },
-  plans: {},
-};
+const PATTERNS = ["MEMMFO", "EMMMEF", "MMEMMF", "FMMEMM", "MEMEMF", "EMEMFM", "MEMMEM", "EEMMME"];
 
-const PATTERNS = ["MEMMFO", "EMMMEF", "MMEMMF", "FMMEMM", "MEMEMF", "EMM MFM".replace(" ", ""), "MEMMEM", "EEMMME"];
+function todayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
 
-function isoDate(offset: number): string {
-  const date = new Date(`${BASE_DATE}T12:00:00`);
+function isoDate(base: string, offset: number): string {
+  const date = new Date(`${base}T12:00:00`);
   date.setDate(date.getDate() + offset);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -81,32 +75,20 @@ function dayName(iso: string): string {
 }
 
 function StaffRosterPage() {
-  const [staff, setStaff] = useState<StaffMember[]>(buildStaff);
-  const [state, setState] = useState<RosterState>(DEFAULT_STATE);
+  const [staff, setStaff] = useState<ApiStaff[]>([]);
+  const [data, setData] = useState<RosterData>({
+    shifts: [],
+    rules: { breakDuration: 60, checkInGrace: 10, checkOutGrace: 10, overtimeAfter: 9, autoAssign: true },
+    assignments: [],
+  });
+  const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"Day" | "Week" | "Month">("Week");
   const [offset, setOffset] = useState(0);
-  const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState<"name" | "shift" | null>(null);
   const [editShift, setEditShift] = useState<ShiftType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-      try {
-        const storedStaff = window.localStorage.getItem(STORAGE_KEY);
-        const parsedStaff = storedStaff ? (JSON.parse(storedStaff) as { staff: StaffMember[] }) : null;
-        const storedRoster = window.localStorage.getItem(ROSTER_KEY);
-        const parsedRoster = storedRoster ? (JSON.parse(storedRoster) as RosterState) : null;
-        if (active && parsedStaff?.staff?.length) setStaff(parsedStaff.staff);
-        if (active && parsedRoster?.shifts?.length) setState(parsedRoster);
-      } catch { /* fall back to sample data */ }
-    });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
   function showToast(message: string) {
     setToast(message);
@@ -114,49 +96,113 @@ function StaffRosterPage() {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }
 
-  function persist(next: RosterState) {
-    setState(next);
-    try { window.localStorage.setItem(ROSTER_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
-  }
+  // Named functions + direct calls: inline `void (async () => {…})()` effects
+  // get dropped from the client bundle by the bundler.
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [staffRes, rosterRes] = await Promise.all([
+          apiFetch<{ staff: ApiStaff[] }>("/api/v1/staff"),
+          apiFetch<RosterData>("/api/v1/roster"),
+        ]);
+        if (active) {
+          setStaff(staffRes.staff);
+          setData(rosterRes);
+        }
+      } catch (err) {
+        if (active) showToast(err instanceof Error ? err.message : "Could not load roster.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
 
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  const baseDay = useMemo(() => todayIso(), []);
   const dates = useMemo(() => {
     const count = view === "Day" ? 1 : view === "Week" ? 7 : 30;
     const start = view === "Month" ? 0 : offset * (view === "Week" ? 7 : 1);
-    return Array.from({ length: count }, (_, index) => isoDate(start + index));
-  }, [view, offset]);
+    return Array.from({ length: count }, (_, index) => isoDate(baseDay, start + index));
+  }, [view, offset, baseDay]);
 
   const listedStaff = useMemo(() => {
     const list = [...staff];
     if (sortBy === "name") list.sort((a, b) => a.name.localeCompare(b.name));
-    if (sortBy === "shift") list.sort((a, b) => a.shift - b.shift);
+    if (sortBy === "shift") list.sort((a, b) => (a.shift ?? "").localeCompare(b.shift ?? ""));
     return list;
   }, [staff, sortBy]);
 
-  function planFor(memberId: number): string {
-    return state.plans[String(memberId)] ?? PATTERNS[(memberId - 1) % PATTERNS.length];
+  const assignmentKey = (staffId: string, day: string) => `${staffId}|${day}`;
+  const assignmentMap = useMemo(() => {
+    const map = new Map<string, Assignment>();
+    for (const entry of data.assignments) map.set(assignmentKey(entry.staffId, entry.day), entry);
+    return map;
+  }, [data.assignments]);
+
+  const tags = useMemo(() => [...data.shifts.map((shift) => shift.tag), "O"], [data.shifts]);
+
+  function tagFor(staffId: string, day: string): string {
+    return assignmentMap.get(assignmentKey(staffId, day))?.tag ?? tags[0] ?? "O";
   }
 
-  function setCell(memberId: number, index: number) {
-    const tags = [...state.shifts.map((shift) => shift.tag), "O"];
-    const plan = planFor(memberId).padEnd(7, "M").split("");
-    const current = tags.indexOf(plan[index % plan.length]);
-    plan[index % plan.length] = tags[(current + 1) % tags.length];
-    persist({ ...state, plans: { ...state.plans, [String(memberId)]: plan.join("") } });
-    showToast("Shift updated in roster.");
+  async function setCell(staffId: string, day: string) {
+    const current = tagFor(staffId, day);
+    const nextTag = tags[(tags.indexOf(current) + 1) % tags.length] ?? "O";
+    try {
+      const result = await apiFetch<{ saved: number; assignments: Assignment[] }>(
+        "/api/v1/roster/assignments",
+        {
+          method: "POST",
+          body: JSON.stringify({ assignments: [{ staffId, day, tag: nextTag }] }),
+        },
+      );
+      setData((prev) => ({ ...prev, assignments: result.assignments }));
+      showToast("Shift updated in roster.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update the roster.");
+    }
+  }
+
+  async function saveAssignments(next: Assignment[], message: string) {
+    try {
+      const result = await apiFetch<{ saved: number; assignments: Assignment[] }>(
+        "/api/v1/roster/assignments",
+        { method: "POST", body: JSON.stringify({ assignments: next }) },
+      );
+      setData((prev) => ({ ...prev, assignments: result.assignments }));
+      showToast(message);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save the roster.");
+    }
   }
 
   function autoGenerate() {
-    const plans = { ...state.plans };
-    staff.forEach((member, index) => { plans[String(member.id)] = PATTERNS[index % PATTERNS.length]; });
-    persist({ ...state, plans });
-    showToast("Roster auto-generated.");
+    const activeTags = data.shifts.filter((shift) => shift.active).map((shift) => shift.tag);
+    const pool = activeTags.length ? activeTags : PATTERNS.join("").split("");
+    const next: Assignment[] = [];
+    staff.forEach((member, memberIndex) => {
+      dates.forEach((day, dayIndex) => {
+        next.push({
+          staffId: member.id,
+          day,
+          tag: pool[(dayIndex + memberIndex) % pool.length] ?? "O",
+        });
+      });
+    });
+    saveAssignments(next, "Roster auto-generated.");
   }
 
   function exportRoster() {
-    const csv = ["Date,Staff,Employee ID,Shift", ...dates.flatMap((date, index) =>
-      staff.map((member) => [date, member.name, codeFor(member.id), planFor(member.id).padEnd(7, "M")[index % 7] ?? "O"].join(","))
-    )].join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const rows = dates.flatMap((date) => staff.map((member) => {
+      const tag = tagFor(member.id, date);
+      const shift = data.shifts.find((item) => item.tag === tag);
+      return [date, member.name, member.employeeCode, shift?.name ?? "Day Off"].join(",");
+    }));
+    const url = URL.createObjectURL(new Blob([["Date,Staff,Employee ID,Shift", ...rows].join("\n")], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `roster-${dates[0]}.csv`;
@@ -165,24 +211,65 @@ function StaffRosterPage() {
     showToast("Roster exported.");
   }
 
-  function saveShift(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editShift) return;
-    const exists = state.shifts.some((shift) => shift.id === editShift.id);
-    const shifts = exists
-      ? state.shifts.map((shift) => (shift.id === editShift.id ? editShift : shift))
-      : [...state.shifts, editShift];
-    persist({ ...state, shifts });
-    setEditShift(null);
-    showToast("Shift saved.");
+  function newShift() {
+    setEditShift({
+      id: "",
+      name: "",
+      tag: "S",
+      startTime: "09:00",
+      endTime: "17:00",
+      active: true,
+      icon: "clock",
+    });
   }
 
-  function updateRule(key: keyof Rules, value: number | boolean) {
-    persist({ ...state, rules: { ...state.rules, [key]: value } });
+  async function saveShift(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editShift) return;
+    const body = JSON.stringify({
+      name: editShift.name,
+      tag: editShift.tag,
+      startTime: editShift.startTime,
+      endTime: editShift.endTime,
+      active: editShift.active,
+      icon: editShift.icon,
+    });
+    try {
+      if (editShift.id) {
+        const result = await apiFetch<{ shift: ShiftType }>(
+          `/api/v1/roster/shifts/${editShift.id}`,
+          { method: "PATCH", body },
+        );
+        setData((prev) => ({ ...prev, shifts: prev.shifts.map((shift) => (shift.id === result.shift.id ? result.shift : shift)) }));
+        showToast("Shift updated.");
+      } else {
+        const result = await apiFetch<{ shift: ShiftType }>("/api/v1/roster/shifts", {
+          method: "POST", body,
+        });
+        setData((prev) => ({ ...prev, shifts: [...prev.shifts, result.shift] }));
+        showToast("Shift created.");
+      }
+      setEditShift(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save the shift.");
+    }
+  }
+
+  async function updateRules(key: keyof Rules, value: number | boolean) {
+    const next = { ...data.rules, [key]: value };
+    setData((prev) => ({ ...prev, rules: next }));
+    try {
+      const result = await apiFetch<{ rules: Rules }>("/api/v1/roster/rules", {
+        method: "PATCH",
+        body: JSON.stringify({ [key]: value }),
+      });
+      setData((prev) => ({ ...prev, rules: result.rules }));
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save shift rules.");
+    }
   }
 
   const assigned = staff.length;
-  const unassigned = 0;
   const rangeLabel = view === "Month"
     ? new Date(`${dates[0]}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" })
     : `${shortDate(dates[0])} – ${shortDate(dates[dates.length - 1])} ${new Date(`${dates[dates.length - 1]}T12:00:00`).getFullYear()}`;
@@ -191,39 +278,38 @@ function StaffRosterPage() {
     <div className="staff-page">
       <StaffPageHeader
         actions={[
-          { label: "Create Shift", icon: Plus, primary: true, onClick: () => setEditShift({ id: `S${state.shifts.length + 1}`, name: "", tag: "S", start: "09:00", end: "17:00", active: true, icon: "clock" }) },
-          { label: "More Actions", icon: MoreHorizontal, onClick: () => showToast("More roster actions are available in settings.") },
+          { label: "Create Shift", icon: Plus, primary: true, onClick: newShift },
         ]}
       />
 
       <div className="sr-metrics">
-        <div className="sr-metric"><span className="sr-metric-icon"><CalendarDays aria-hidden="true" /></span><span>Total Shifts<strong>{state.shifts.filter((shift) => shift.active).length}</strong></span></div>
+        <div className="sr-metric"><span className="sr-metric-icon"><CalendarDays aria-hidden="true" /></span><span>Total Shifts<strong>{data.shifts.filter((shift) => shift.active).length}</strong></span></div>
         <div className="sr-metric"><span className="sr-metric-icon"><Users aria-hidden="true" /></span><span>Assigned Staff<strong>{assigned}</strong></span></div>
-        <div className="sr-metric coverage"><span className="sr-metric-icon"><CalendarDays aria-hidden="true" /></span><span>Roster Coverage<strong>100%</strong></span></div>
-        <div className="sr-metric absent"><span className="sr-metric-icon"><Clock aria-hidden="true" /></span><span>Unassigned Slots<strong>{unassigned}</strong></span></div>
+        <div className="sr-metric coverage"><span className="sr-metric-icon"><CalendarDays aria-hidden="true" /></span><span>Roster Coverage<strong>{assigned ? "100%" : "0%"}</strong></span></div>
+        <div className="sr-metric absent"><span className="sr-metric-icon"><Clock aria-hidden="true" /></span><span>Unassigned Slots<strong>{staff.length * dates.length - data.assignments.filter((entry) => dates.includes(entry.day)).length}</strong></span></div>
       </div>
 
       <div className="sr-layout">
-        {/* Shift management + rules ------------------------------------ */}
+        {/* Shift management + rules */}
         <div className="sr-side">
           <section className="sr-card">
             <header className="sr-card-head">
               <h2><Settings aria-hidden="true" /> Shift Management</h2>
-              <button type="button" className="sr-link" onClick={() => setEditShift({ id: `S${state.shifts.length + 1}`, name: "", tag: "S", start: "09:00", end: "17:00", active: true, icon: "clock" })}><Plus aria-hidden="true" /> Add Shift</button>
+              <button type="button" className="sr-link" onClick={newShift}><Plus aria-hidden="true" /> Add Shift</button>
             </header>
             <div className="sr-shift-list">
-              {state.shifts.map((shift) => (
+              {data.shifts.length === 0 && <p className="sr-empty">No shifts yet — create one to build the roster.</p>}
+              {data.shifts.map((shift) => (
                 <div className="sr-shift" key={shift.id}>
                   <span className={`sr-shift-icon ${shift.icon}`}>
                     {shift.icon === "moon" ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
                   </span>
                   <div className="sr-shift-info">
                     <strong>{shift.name}</strong>
-                    <small>{shift.start} – {shift.end} ({shift.tag === "F" ? "9" : "8"} hrs)</small>
+                    <small>{shift.startTime} – {shift.endTime}</small>
                   </div>
                   <span className="sr-active">{shift.active ? "Active" : "Inactive"}</span>
                   <button type="button" aria-label={`Edit ${shift.name}`} onClick={() => setEditShift(shift)}><span className="sr-pencil">✎</span></button>
-                  <button type="button" aria-label={`Options for ${shift.name}`} onClick={() => showToast(`Options for ${shift.name}`)}><MoreHorizontal aria-hidden="true" /></button>
                 </div>
               ))}
             </div>
@@ -232,16 +318,16 @@ function StaffRosterPage() {
           <section className="sr-card">
             <header className="sr-card-head"><h2><Settings aria-hidden="true" /> Shift Rules</h2></header>
             <div className="sr-rules">
-              <label><span>Break Duration</span><input type="number" min="0" value={state.rules.breakDuration} onChange={(event) => updateRule("breakDuration", Number(event.target.value))} /><b>minutes</b></label>
-              <label><span>Grace Period (Check-in)</span><input type="number" min="0" value={state.rules.checkInGrace} onChange={(event) => updateRule("checkInGrace", Number(event.target.value))} /><b>minutes</b></label>
-              <label><span>Grace Period (Check-out)</span><input type="number" min="0" value={state.rules.checkOutGrace} onChange={(event) => updateRule("checkOutGrace", Number(event.target.value))} /><b>minutes</b></label>
-              <label><span>Overtime After</span><input type="number" min="0" value={state.rules.overtimeAfter} onChange={(event) => updateRule("overtimeAfter", Number(event.target.value))} /><b>hours</b></label>
-              <label className="sr-toggle-row"><span>Auto Assign (Suggested)</span><button type="button" role="switch" aria-checked={state.rules.autoAssign} className={`sr-switch ${state.rules.autoAssign ? "on" : ""}`} onClick={() => updateRule("autoAssign", !state.rules.autoAssign)}><span /></button></label>
+              <label><span>Break Duration</span><input type="number" min="0" value={data.rules.breakDuration} onChange={(event) => updateRules("breakDuration", Number(event.target.value))} /><b>minutes</b></label>
+              <label><span>Grace Period (Check-in)</span><input type="number" min="0" value={data.rules.checkInGrace} onChange={(event) => updateRules("checkInGrace", Number(event.target.value))} /><b>minutes</b></label>
+              <label><span>Grace Period (Check-out)</span><input type="number" min="0" value={data.rules.checkOutGrace} onChange={(event) => updateRules("checkOutGrace", Number(event.target.value))} /><b>minutes</b></label>
+              <label><span>Overtime After</span><input type="number" min="1" value={data.rules.overtimeAfter} onChange={(event) => updateRules("overtimeAfter", Number(event.target.value))} /><b>hours</b></label>
+              <label className="sr-toggle-row"><span>Auto Assign (Suggested)</span><button type="button" role="switch" aria-checked={data.rules.autoAssign} className={`sr-switch ${data.rules.autoAssign ? "on" : ""}`} onClick={() => updateRules("autoAssign", !data.rules.autoAssign)}><span /></button></label>
             </div>
           </section>
         </div>
 
-        {/* Roster ------------------------------------------------------ */}
+        {/* Roster */}
         <section className="sr-card sr-roster">
           <header className="sr-card-head">
             <h2><CalendarDays aria-hidden="true" /> Staff Roster ({view === "Week" ? "Weekly" : view === "Day" ? "Daily" : "Monthly"} Schedule)</h2>
@@ -286,18 +372,25 @@ function StaffRosterPage() {
                           else next.add(member.id);
                           return next;
                         })} aria-label={`Select ${member.name}`} />
-                        {avatarUrl(member) && <img src={avatarUrl(member)!} alt="" />}
+                        {member.photoUrl
+                          ? <img src={member.photoUrl} alt="" />
+                          : <span className="sr-avatar" style={{ backgroundColor: avatarColor(member.id) }}>{member.name[0]}</span>}
                         <span><strong>{member.name}</strong></span>
                       </span>
                     </td>
-                    {dates.map((date, index) => {
-                      const tag = planFor(member.id).padEnd(7, "M")[index % 7] ?? "O";
-                      const shift = state.shifts.find((item) => item.tag === tag);
+                    {dates.map((date) => {
+                      const tag = tagFor(member.id, date);
+                      const shift = data.shifts.find((item) => item.tag === tag);
                       return (
                         <td key={date}>
-                          <button type="button" className={`sr-cell ${tag === "O" ? "off" : tag.toLowerCase()}`} onClick={() => setCell(member.id, index)} aria-label={`${member.name} ${shortDate(date)} ${tag}`}>
+                          <button
+                            type="button"
+                            className={`sr-cell ${tag === "O" ? "off" : tag.toLowerCase()}`}
+                            onClick={() => setCell(member.id, date)}
+                            aria-label={`${member.name} ${shortDate(date)} ${tag}`}
+                          >
                             {tag !== "O" && <strong>{tag}</strong>}
-                            <small>{shift ? `${shift.start} – ${shift.end}` : "Off"}</small>
+                            <small>{shift ? `${shift.startTime} – ${shift.endTime}` : "Off"}</small>
                           </button>
                         </td>
                       );
@@ -306,14 +399,15 @@ function StaffRosterPage() {
                 ))}
               </tbody>
             </table>
+            {staff.length === 0 && !loading && <p className="sr-empty">No staff members yet — add staff to build a roster.</p>}
           </div>
 
           <footer className="sr-roster-foot">
             <div className="sr-legend">
-              {state.shifts.map((shift) => (
-                <span key={shift.id}><i className={shift.tag.toLowerCase()}>{shift.tag}</i> {shift.name.replace(" Shift", "")} ({shift.start} – {shift.end})</span>
+              {data.shifts.map((shift) => (
+                <span key={shift.id}><i className={shift.tag.toLowerCase()}>{shift.tag}</i> {shift.name} ({shift.startTime} – {shift.endTime})</span>
               ))}
-              <span><i className="off">Off</i> Day Off</span>
+              <span><i className="off">O</i> Day Off</span>
             </div>
             <div className="sr-foot-actions">
               <button type="button" onClick={autoGenerate}><RefreshCw aria-hidden="true" /> Auto Generate</button>
@@ -327,15 +421,15 @@ function StaffRosterPage() {
         <div className="sr-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditShift(null); }}>
           <form className="sr-dialog" role="dialog" aria-modal="true" aria-labelledby="sr-shift-title" onSubmit={saveShift}>
             <header className="sr-dialog-head">
-              <h2 id="sr-shift-title">{state.shifts.some((shift) => shift.id === editShift.id) ? "Edit Shift" : "Create Shift"}</h2>
-              <button type="button" aria-label="Close" onClick={() => setEditShift(null)}>×</button>
+              <h2 id="sr-shift-title">{editShift.id ? "Edit Shift" : "Create Shift"}</h2>
+              <button type="button" aria-label="Close" onClick={() => setEditShift(null)}><X aria-hidden="true" /></button>
             </header>
             <div className="sr-dialog-body">
               <label><span>Shift name</span><input value={editShift.name} onChange={(event) => setEditShift({ ...editShift, name: event.target.value })} required placeholder="e.g. Morning Shift" /></label>
               <label><span>Tag</span><input value={editShift.tag} maxLength={2} onChange={(event) => setEditShift({ ...editShift, tag: event.target.value.toUpperCase() })} required /></label>
               <div className="sr-dialog-row">
-                <label><span>Start</span><input type="time" value={editShift.start} onChange={(event) => setEditShift({ ...editShift, start: event.target.value })} /></label>
-                <label><span>End</span><input type="time" value={editShift.end} onChange={(event) => setEditShift({ ...editShift, end: event.target.value })} /></label>
+                <label><span>Start</span><input type="time" value={editShift.startTime} onChange={(event) => setEditShift({ ...editShift, startTime: event.target.value })} /></label>
+                <label><span>End</span><input type="time" value={editShift.endTime} onChange={(event) => setEditShift({ ...editShift, endTime: event.target.value })} /></label>
               </div>
               <label className="sr-dialog-check"><input type="checkbox" checked={editShift.active} onChange={(event) => setEditShift({ ...editShift, active: event.target.checked })} /> Active</label>
             </div>
