@@ -1,0 +1,147 @@
+/* New/Edit Appointment wizard. Prefix: apf-. */
+
+.apf-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center; padding: 1em;
+  background: var(--surface-overlay, #24163666);
+}
+.apf-dialog {
+  display: flex; flex-direction: column;
+  width: min(40em, 100%); max-height: calc(100dvh - 2em);
+  border: 1px solid var(--border); border-radius: var(--radius-card);
+  background: var(--surface); box-shadow: var(--shadow-overlay); overflow: hidden;
+}
+.apf-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75em;
+  padding: 1em 1.25em; border-bottom: 1px solid var(--border-soft);
+}
+.apf-head h2 { margin: 0; font-size: 1.125em; font-weight: 800; }
+.apf-head p { margin: 0.125em 0 0; color: var(--muted); font-size: 0.8125em; }
+.apf-head > button {
+  display: grid; place-items: center; width: 2em; height: 2em; padding: 0;
+  border: 0; border-radius: var(--radius-control);
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.apf-head > button:hover { background: var(--surface-muted); color: var(--foreground); }
+.apf-head > button svg { width: 1.125em; height: 1.125em; }
+
+.apf-steps {
+  display: flex; gap: 0.25em; padding: 0.75em 1.25em 0;
+  border-bottom: 1px solid var(--border-soft); overflow-x: auto;
+}
+.apf-step {
+  display: inline-flex; align-items: center; gap: 0.4375em;
+  padding: 0.5em 0.75em; border: 0; border-radius: var(--radius-control);
+  background: transparent; color: var(--muted); font: inherit;
+  font-size: 0.8125em; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.apf-step:hover { background: var(--surface-muted); color: var(--foreground); }
+.apf-step.active { background: var(--primary-soft); color: var(--primary-strong); }
+.apf-step-num {
+  display: grid; place-items: center; width: 1.375em; height: 1.375em;
+  border-radius: 50%; background: var(--surface-muted); color: var(--muted);
+  font-size: 0.85em; font-weight: 700; flex-shrink: 0;
+}
+.apf-step.active .apf-step-num { background: var(--primary-strong); color: var(--text-inverse); }
+.apf-step.done .apf-step-num { background: var(--success); color: #fff; }
+.apf-step-num svg { width: 0.8125em; height: 0.8125em; }
+
+.apf-body { flex: 1; overflow-y: auto; padding: 1.25em; }
+.apf-section { display: flex; flex-direction: column; gap: 1em; }
+.apf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.875em 1em; }
+.apf-field { display: flex; flex-direction: column; gap: 0.3125em; min-width: 0; }
+.apf-field > span { display: inline-flex; align-items: center; gap: 0.375em; font-size: 0.8125em; font-weight: 600; }
+.apf-field > span svg { width: 0.9375em; height: 0.9375em; color: var(--primary); }
+.apf-field input, .apf-field select, .apf-field textarea {
+  width: 100%; padding: 0.5625em 0.625em;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface-muted); color: var(--foreground);
+  font: inherit; font-size: 0.875em;
+}
+.apf-field input:disabled, .apf-field select:disabled { opacity: 0.55; cursor: not-allowed; }
+.apf-field textarea { resize: vertical; }
+.apf-field :where(input, select, textarea):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.apf-phone input { font-size: 1em; font-weight: 600; }
+.apf-hint { display: inline-flex; align-items: center; gap: 0.3125em; color: var(--muted); font-size: 0.75em; }
+.apf-hint svg { width: 0.875em; height: 0.875em; }
+.apf-hint.good { color: var(--success-text); }
+
+.apf-types { display: flex; gap: 0.5em; }
+.apf-type {
+  flex: 1; padding: 0.5625em; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--surface);
+  color: var(--foreground); font: inherit; font-size: 0.875em; font-weight: 700; cursor: pointer;
+}
+.apf-type:hover { background: var(--surface-muted); }
+.apf-type.active { background: var(--primary-strong); color: var(--text-inverse); border-color: transparent; }
+
+.apf-note { margin: 0; color: var(--muted); font-size: 0.8125em; }
+.apf-services { display: flex; flex-direction: column; gap: 0.5em; }
+.apf-service {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75em;
+  padding: 0.625em 0.75em; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--surface);
+}
+.apf-service.selected { border-color: var(--primary-light); background: var(--primary-soft); }
+.apf-service-main { display: flex; align-items: center; gap: 0.625em; cursor: pointer; min-width: 0; }
+.apf-service-main input { width: 1.0625em; height: 1.0625em; accent-color: var(--primary-strong); cursor: pointer; flex-shrink: 0; }
+.apf-service-main span { display: flex; flex-direction: column; min-width: 0; }
+.apf-service-main strong { font-size: 0.875em; }
+.apf-service-main small { color: var(--muted); font-size: 0.75em; }
+.apf-qty { display: inline-flex; align-items: center; gap: 0.5em; flex-shrink: 0; }
+.apf-qty button {
+  display: grid; place-items: center; width: 1.625em; height: 1.625em; padding: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--foreground); font: inherit; font-weight: 700; cursor: pointer;
+}
+.apf-qty span { min-width: 1.25em; text-align: center; font-size: 0.875em; font-weight: 700; }
+.apf-total {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.75em 0.875em; border-radius: var(--radius-control);
+  background: var(--primary-soft); color: var(--primary-strong);
+}
+.apf-total strong { font-size: 1.125em; }
+
+.apf-summary { display: flex; flex-direction: column; gap: 0.5em; }
+.apf-summary > div:not(.apf-summary-services):not(.apf-summary-total) {
+  display: flex; align-items: center; justify-content: space-between; gap: 1em;
+  padding: 0.5em 0; border-bottom: 1px solid var(--border-soft); font-size: 0.875em;
+}
+.apf-summary > div > span { color: var(--muted); font-weight: 600; }
+.apf-summary-services { padding: 0.5em 0; border-bottom: 1px solid var(--border-soft); font-size: 0.875em; }
+.apf-summary-services > span { color: var(--muted); font-weight: 600; display: block; margin-bottom: 0.375em; }
+.apf-summary-services ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.25em; }
+.apf-summary-services li { display: flex; justify-content: space-between; gap: 1em; }
+.apf-summary-services li b { font-weight: 700; }
+.apf-summary-total {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.75em 0.875em; border-radius: var(--radius-control);
+  background: var(--primary-soft); color: var(--primary-strong);
+}
+.apf-summary-total strong { font-size: 1.25em; }
+
+.apf-error {
+  margin: 0.875em 0 0; padding: 0.5625em 0.75em;
+  border-radius: var(--radius-control);
+  background: var(--error-soft); color: var(--error-text);
+  font-size: 0.8125em; font-weight: 600;
+}
+
+.apf-foot {
+  display: flex; justify-content: space-between; gap: 0.625em;
+  padding: 0.875em 1.25em; border-top: 1px solid var(--border-soft);
+}
+.apf-foot button {
+  display: inline-flex; align-items: center; gap: 0.4375em;
+  padding: 0.5625em 1.125em; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--surface);
+  color: var(--foreground); font: inherit; font-size: 0.875em; font-weight: 700; cursor: pointer;
+}
+.apf-foot button svg { width: 1em; height: 1em; }
+.apf-foot button:disabled { opacity: 0.6; cursor: default; }
+.apf-foot .apf-primary {
+  border-color: transparent; background: var(--primary-strong); color: var(--text-inverse);
+}
+.apf-foot .apf-primary:hover:not(:disabled) { filter: brightness(1.06); }
+
+@media (max-width: 560px) { .apf-grid { grid-template-columns: 1fr; } }

@@ -11,8 +11,8 @@ interface AppointmentsPageHeaderProps {
   subtitle?: string;
   /** Opens the new-appointment editor on the current page. */
   onNewAppointment: () => void;
-  /** Opens the walk-in editor on the current page. */
-  onWalkIn: () => void;
+  /** Opens the walk-in editor. Omit to hide the button. */
+  onWalkIn?: () => void;
   /** Opens the block-time editor. Omit to hide the button. */
   onBlockTime?: () => void;
   /** Exports the current view to CSV. */
