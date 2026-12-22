@@ -100,6 +100,8 @@ function StaffPerformancePage() {
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [editFor, setEditFor] = useState<ApiStaff | null>(null);
   const [editValues, setEditValues] = useState({ revenue: "0", services: "0", packages: "0", score: "0", target: "0", rating: "0" });
+  const [saving, setSaving] = useState(false);
+  const dialogRef = useRef<HTMLFormElement>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -134,6 +136,34 @@ function StaffPerformancePage() {
   }, []);
 
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  // Escape closes the edit popup; focus is trapped inside while it's open.
+  useEffect(() => {
+    if (!editFor) return;
+    const restore = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.querySelector<HTMLElement>("input")?.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") { event.preventDefault(); setEditFor(null); return; }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])"),
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      restore?.focus?.();
+    };
+  }, [editFor]);
 
   const recordMap = useMemo(() => {
     const map = new Map<string, PerformanceRecord>();
@@ -194,7 +224,8 @@ function StaffPerformancePage() {
 
   async function saveEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editFor) return;
+    if (!editFor || saving) return;
+    setSaving(true);
     try {
       const result = await apiFetch<{ records: PerformanceRecord[] }>(
         `/api/v1/performance/records/${editFor.id}`,
@@ -205,6 +236,8 @@ function StaffPerformancePage() {
       showToast(`${editFor.name}'s performance updated.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not update performance.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -395,16 +428,36 @@ function StaffPerformancePage() {
 
       {editFor && (
         <div className="spf-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditFor(null); }}>
-          <form className="spf-dialog" role="dialog" aria-modal="true" aria-labelledby="spf-edit-title" onSubmit={saveEdit}>
-            <header className="spf-dialog-head"><h2 id="spf-edit-title">Edit Performance · {editFor.name}</h2><button type="button" aria-label="Close" onClick={() => setEditFor(null)}><X aria-hidden="true" /></button></header>
+          <form ref={dialogRef} className="spf-dialog" role="dialog" aria-modal="true" aria-labelledby="spf-edit-title" onSubmit={saveEdit}>
+            <header className="spf-dialog-head">
+              <h2 id="spf-edit-title">Edit Performance · {editFor.name}</h2>
+              <button type="button" aria-label="Close" onClick={() => setEditFor(null)}><X aria-hidden="true" /></button>
+            </header>
             <div className="spf-dialog-body">
-              {(["revenue", "services", "packages", "score", "target", "rating"] as const).map((key) => (
-                <label key={key}><span>{key[0].toUpperCase() + key.slice(1)}</span>
-                  <input type="number" min="0" value={editValues[key]} onChange={(event) => setEditValues({ ...editValues, [key]: event.target.value })} />
+              {([
+                ["revenue", "Total Revenue (₹)", "0"],
+                ["services", "Services Count", "1"],
+                ["packages", "Packages Sold", "1"],
+                ["score", "Performance Score (0–100)", "0.1"],
+                ["target", "Target (₹)", "0"],
+                ["rating", "Rating (0–5)", "0.1"],
+              ] as const).map(([key, label, step]) => (
+                <label key={key}>
+                  <span>{label}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step={step}
+                    value={editValues[key]}
+                    onChange={(event) => setEditValues({ ...editValues, [key]: event.target.value })}
+                  />
                 </label>
               ))}
             </div>
-            <footer className="spf-dialog-foot"><button type="button" onClick={() => setEditFor(null)}>Cancel</button><button type="submit" className="primary-save">Save Performance</button></footer>
+            <footer className="spf-dialog-foot">
+              <button type="button" onClick={() => setEditFor(null)} disabled={saving}>Cancel</button>
+              <button type="submit" className="primary-save" disabled={saving}>{saving ? "Saving…" : "Save Performance"}</button>
+            </footer>
           </form>
         </div>
       )}

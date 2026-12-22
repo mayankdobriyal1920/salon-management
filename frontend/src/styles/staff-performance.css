@@ -133,6 +133,59 @@
 .spf-footer select { height: 2em; padding: 0 0.5em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); color: var(--foreground); font: inherit; font-size: 0.8125em; }
 .spf-toast { position: fixed; bottom: 1.25em; left: 50%; transform: translateX(-50%); z-index: 70; padding: 0.75em 1.25em; border-radius: var(--radius-control); background: var(--foreground); color: var(--text-inverse); box-shadow: var(--shadow-overlay); font-size: 0.875em; white-space: nowrap; }
 
+/* Edit Performance modal popup. */
+.spf-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center; padding: 1em;
+  background: var(--surface-overlay, #24163666);
+}
+.spf-dialog {
+  display: flex; flex-direction: column;
+  width: min(28em, 100%); max-height: calc(100dvh - 2em);
+  border: 1px solid var(--border); border-radius: var(--radius-card);
+  background: var(--surface); box-shadow: var(--shadow-overlay); overflow: hidden;
+}
+.spf-dialog-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75em;
+  padding: 1em 1.25em; border-bottom: 1px solid var(--border-soft);
+}
+.spf-dialog-head h2 { margin: 0; font-size: 1.0625em; font-weight: 800; }
+.spf-dialog-head button {
+  display: grid; place-items: center; width: 2em; height: 2em; padding: 0;
+  border: 0; border-radius: var(--radius-control);
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.spf-dialog-head button:hover { background: var(--surface-muted); color: var(--foreground); }
+.spf-dialog-head button svg { width: 1.125em; height: 1.125em; }
+.spf-dialog-body {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.875em 1em;
+  padding: 1.25em; overflow-y: auto;
+}
+.spf-dialog-body label { display: flex; flex-direction: column; gap: 0.3125em; min-width: 0; }
+.spf-dialog-body label > span { font-size: 0.8125em; font-weight: 600; }
+.spf-dialog-body input {
+  width: 100%; padding: 0.5em 0.625em;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface-muted); color: var(--foreground);
+  font: inherit; font-size: 0.875em;
+}
+.spf-dialog-body input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.spf-dialog-foot {
+  display: flex; justify-content: flex-end; gap: 0.625em;
+  padding: 0.875em 1.25em; border-top: 1px solid var(--border-soft);
+}
+.spf-dialog-foot button {
+  padding: 0.5em 1.125em; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--surface);
+  color: var(--foreground); font: inherit; font-size: 0.875em;
+  font-weight: 700; cursor: pointer;
+}
+.spf-dialog-foot button:disabled { opacity: 0.6; cursor: default; }
+.spf-dialog-foot .primary-save {
+  border-color: transparent; background: var(--primary-strong); color: var(--text-inverse);
+}
+@media (max-width: 560px) { .spf-dialog-body { grid-template-columns: 1fr; } }
+
 @media (max-width: 1400px) {
   .spf-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .spf-card:last-child { grid-column: 1 / -1; }

@@ -110,17 +110,19 @@ async function updateRecord(req, res) {
   const input = validateRecords(body);
   const id = salonId(req);
 
-  const { rows } = await query(
-    `UPDATE staff_performance
-        SET revenue = $3, services = $4, packages = $5, score = $6,
-            target = $7, rating = $8, updated_at = now()
-      WHERE salon_id = $1 AND staff_id = $2 AND period = $9
-      RETURNING staff_id`,
-    [id, staffId, input.records[0].revenue, input.records[0].services,
-      input.records[0].packages, input.records[0].score,
-      input.records[0].target, input.records[0].rating, input.period],
+  const entry = input.records[0];
+  // Upsert so editing works even for a staff member who has no record yet.
+  await query(
+    `INSERT INTO staff_performance
+       (salon_id, staff_id, period, revenue, services, packages, score, target, rating)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+     ON CONFLICT (salon_id, staff_id, period) DO UPDATE SET
+       revenue = EXCLUDED.revenue, services = EXCLUDED.services,
+       packages = EXCLUDED.packages, score = EXCLUDED.score,
+       target = EXCLUDED.target, rating = EXCLUDED.rating, updated_at = now()`,
+    [id, staffId, input.period, entry.revenue, entry.services,
+      entry.packages, entry.score, entry.target, entry.rating],
   );
-  if (!rows[0]) throw new ApiError(404, 'Performance record not found.', { code: 'RECORD_NOT_FOUND' });
   res.json({ records: await recordsFor(id, input.period) });
 }
 
