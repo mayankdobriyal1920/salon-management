@@ -104,6 +104,14 @@
 .sa-dialog-body label { display: flex; flex-direction: column; gap: 0.375em; font-size: 0.8125em; font-weight: 600; }
 .sa-dialog-body input, .sa-dialog-body select { width: 100%; padding: 0.625em; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); color: var(--foreground); font: inherit; font-size: 0.875em; }
 .sa-hint { margin: 0; color: var(--muted); font-size: 0.8125em; }
+/* Selected staff names shown at the top of the Mark Attendance form. */
+.sa-mark-names {
+  display: flex; flex-direction: column; gap: 0.25em;
+  padding: 0.75em; border-radius: var(--radius-control);
+  background: var(--primary-soft); color: var(--primary);
+}
+.sa-mark-names span { font-size: 0.75em; font-weight: 600; opacity: 0.85; }
+.sa-mark-names strong { font-size: 0.875em; line-height: 1.45; }
 .sa-dialog-foot { display: flex; justify-content: flex-end; gap: 0.625em; padding: 1rem 1.25rem; border-top: 1px solid var(--border-soft); }
 .sa-dialog-foot .primary-save { border-color: transparent; background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong)); color: var(--text-inverse); }
 .sa-toast { position: fixed; bottom: 1.25em; left: 50%; transform: translateX(-50%); z-index: 70; padding: 0.75em 1.25em; border-radius: var(--radius-control); background: var(--foreground); color: var(--text-inverse); box-shadow: var(--shadow-overlay); font-size: 0.875em; white-space: nowrap; }
