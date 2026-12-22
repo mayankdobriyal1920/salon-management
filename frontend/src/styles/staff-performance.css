@@ -68,8 +68,12 @@
 .spf-rank.r1 { background: var(--warning-soft); color: var(--warning-text); }
 .spf-rank.r2 { background: var(--info-soft); color: var(--info-text); }
 .spf-rank.r3 { background: var(--error-soft); color: var(--error-text); }
-.spf-top-row img { width: 2.125em; height: 2.125em; border-radius: 50%; object-fit: cover; }
-.spf-top-row > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.spf-top-row img, .spf-top-row .spf-avatar {
+  width: 2.125em; height: 2.125em; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+}
+.spf-top-row .spf-rank { flex-shrink: 0; }
+/* Only the name container flexes — rank and avatar circles must stay round. */
+.spf-top-row > span:not(.spf-rank):not(.spf-avatar) { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .spf-top-row strong { font-size: 0.875em; }
 .spf-top-row small { color: var(--muted); font-size: 0.75em; }
 .spf-top-row b { padding: 0.1875em 0.625em; border-radius: 1em; background: var(--success-soft); color: var(--success-text); font-size: 0.8125em; }
