@@ -11,6 +11,14 @@ const app = express();
 
 // --- Global middleware ---
 app.use(cors({ origin: config.cors.origin }));
+// Authenticated API responses must never be cached. The browser was storing
+// them (Express sends an ETag by default) and revalidating with 304s, so after
+// a logout/login it could serve a stale or empty body and leave pages blank.
+// no-store forces a fresh fetch on every call; it also disables ETag reuse.
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 // Keep the exact bytes of every JSON body so the Paddle webhook can verify
 // its HMAC signature. req.rawBody is only used by that one endpoint.
 app.use(

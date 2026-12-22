@@ -98,7 +98,13 @@ async function request<T>(
   }
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const response = await fetch(`${baseUrl}${path}`, { ...options, headers });
+  // Always bypass the browser HTTP cache for API calls: cached (304) bodies
+  // went stale after logout/login and blanked out data-driven pages.
+  const response = await fetch(`${baseUrl}${path}`, {
+    ...options,
+    cache: "no-store",
+    headers,
+  });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401 && token) clearSession();
