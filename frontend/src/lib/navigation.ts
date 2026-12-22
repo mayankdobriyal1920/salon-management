@@ -74,7 +74,6 @@ const ownerNav: NavItem[] = [
   { label: "Services & Pricing", href: "/services", icon: Scissors },
   { label: "Staff & Attendance", href: "/staff", icon: UsersRound },
   { label: "Billing", href: "/billing/new", icon: Receipt },
-  { label: "Memberships", href: "/memberships", icon: Crown, release: "R2" },
   { label: "Packages & Offers", href: "/packages", icon: Gift, release: "R2" },
   {
     label: "Inventory",

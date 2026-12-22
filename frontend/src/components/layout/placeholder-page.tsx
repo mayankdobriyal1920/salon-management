@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
 
 const UPCOMING_PREFIXES = [
-  "memberships",
   "packages",
   "inventory",
   "marketing",
