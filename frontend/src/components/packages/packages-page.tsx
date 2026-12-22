@@ -1,19 +1,18 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- package photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BarChart3,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
   CircleX,
   Clock3,
-  Copy,
   Crown,
   Download,
   Hand,
-  History,
+  HandCoins,
   Layers,
   MoreHorizontal,
   Pencil,
@@ -21,63 +20,53 @@ import {
   Scissors,
   Search,
   Sparkles,
-  Tag,
+  Trash2,
   UserRound,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { SectionTabs } from "@/components/layout/section-tabs";
-import OffersDashboard from "./offers-dashboard";
-import CreatePackageWizard from "./create-package-wizard";
-import type { PackageWizardValues } from "./create-package-wizard";
-import CreateOfferModal from "./create-offer-modal";
-import type {
-  OfferDashboardItem,
-  OfferDetails,
-  OfferFormValues,
-  OfferStatus,
-  OfferType,
-} from "./offer-types";
+import CreatePackageWizard, {
+  type PackageServiceOption,
+  type PackageWizardRecord,
+  type PackageWizardValues,
+} from "./create-package-wizard";
+import { apiFetch } from "@/lib/auth-client";
+import { useServicesStore } from "@/store/servicesStore";
 import { useConfirmStore } from "@/store/confirmStore";
 import "../../styles/packages.css";
 
-// ---------------------------------------------------------------------------
-// Types & seed data (UI phase — the API lands in the next step)
-// ---------------------------------------------------------------------------
+type PackageStatus = "active" | "draft" | "inactive";
 
-type PackageKind = "package" | "offer";
-type PackageStatus = "Active" | "Draft" | "Inactive";
-
-interface PackageRecord {
-  id: number;
+interface PackageItem {
+  serviceId: string;
   name: string;
-  description: string;
-  category: string;
-  /** Sale price in rupees. */
   price: number;
-  /** Original (pre-discount) price in rupees. */
-  originalPrice: number;
+  durationMinutes: number;
+  sessions: number;
+}
+
+interface ApiPackage {
+  id: string;
+  name: string;
+  packageCode: string;
+  description: string | null;
+  category: string;
+  regularPrice: number;
+  price: number;
   validityMonths: number;
-  servicesCount: number;
-  sold: number;
-  redeemed: number;
   status: PackageStatus;
-  kind: PackageKind;
-  packageCode?: string;
-  /** YYYY-MM-DD — the date the range filter works on. */
-  date: string;
-  offerStartDate?: string;
-  offerEndDate?: string;
-  offerValue?: string;
-  offerDetails?: OfferDetails;
-  offerRevenue?: number;
-  offerStatus?: OfferStatus;
+  imageUrl: string | null;
+  createdAt: string;
+  items: PackageItem[];
 }
 
 const CATEGORIES = ["Hair", "Skin", "Nails", "Grooming", "Bridal"];
-const STATUSES: PackageStatus[] = ["Active", "Draft", "Inactive"];
+const STATUS_LABELS: Record<PackageStatus, string> = {
+  active: "Active",
+  draft: "Draft",
+  inactive: "Inactive",
+};
 const ROWS_OPTIONS = [6, 12, 24];
-const STORAGE_KEY = "salondesk-packages-offers-v1";
 
 const CATEGORY_STYLE: Record<string, { icon: LucideIcon; background: string; color: string }> = {
   Hair: { icon: Scissors, background: "var(--primary-soft)", color: "var(--primary)" },
@@ -87,284 +76,44 @@ const CATEGORY_STYLE: Record<string, { icon: LucideIcon; background: string; col
   Bridal: { icon: Crown, background: "var(--success-soft)", color: "var(--success-text)" },
 };
 
-const STATUS_TONE: Record<PackageStatus | OfferStatus, string> = {
-  Active: "active",
-  Draft: "draft",
-  Inactive: "inactive",
-  Scheduled: "scheduled",
-  Expired: "expired",
-};
-
-// Base rows from the design reference:
-// [name, description, price, originalPrice, months, services, sold, redeemed, category]
-const BASE_ROWS: Array<[string, string, number, number, number, number, number, number, string]> = [
-  ["Hair Care Package", "Haircut + Hair Spa + Styling (3 Sessions)", 2999, 3999, 3, 3, 286, 242, "Hair"],
-  ["Skin Glow Package", "Cleanup + Face Massage + Facial (3 Sessions)", 4499, 5999, 3, 3, 198, 173, "Skin"],
-  ["Manicure & Pedicure Combo", "Manicure + Pedicure (2 Sessions)", 1599, 1999, 2, 2, 312, 289, "Nails"],
-  ["Grooming Essentials", "Haircut + Beard Styling + Cleanup (5 Sessions)", 3499, 4999, 6, 3, 144, 126, "Grooming"],
-  ["Hair Colour Package", "Global Colour + Hair Spa (2 Sessions)", 5999, 7499, 3, 2, 0, 0, "Hair"],
-  ["Bridal Makeover Package", "Makeup + Hair Styling + Trial (1 Session)", 12999, 15999, 1, 3, 46, 43, "Bridal"],
-];
-
-const EXTRA_PACKAGES = [
-  "Hair Repair Ritual", "Radiance Facial", "Nail Spa Duo",
-  "Classic Grooming", "Balayage & Spa", "Engagement Look",
-];
-const EXTRA_PACKAGE_USED = [71, 66, 72, 60, 75, 69];
-const OFFER_SEED: Array<Omit<OfferDashboardItem, "code">> = [
-  {
-    id: 13,
-    name: "Flat 25% Off – Hair Services",
-    offerType: "Discount",
-    offerValue: "25% OFF",
-    startDate: "2026-12-01",
-    endDate: "2026-12-31",
-    redemptions: 242,
-    revenue: 182_500,
-    status: "Active",
-    featured: true,
-  },
-  {
-    id: 14,
-    name: "Facial + Cleanup Combo",
-    offerType: "Combo",
-    offerValue: "₹1,999 (Save 33%)",
-    startDate: "2026-12-01",
-    endDate: "2027-01-15",
-    redemptions: 173,
-    revenue: 101_827,
-    status: "Active",
-    featured: true,
-  },
-  {
-    id: 15,
-    name: "Couple Package – Save 30%",
-    offerType: "Seasonal",
-    offerValue: "30% OFF",
-    startDate: "2026-12-15",
-    endDate: "2027-02-28",
-    redemptions: 86,
-    revenue: 78_400,
-    status: "Scheduled",
-    featured: true,
-  },
-  {
-    id: 16,
-    name: "Gift a Salon Experience",
-    offerType: "Festive",
-    offerValue: "10% Extra Value",
-    startDate: "2026-12-01",
-    endDate: "2027-01-05",
-    redemptions: 58,
-    revenue: 46_200,
-    status: "Active",
-    featured: true,
-  },
-  {
-    id: 17,
-    name: "New Customer Offer",
-    offerType: "New Customer",
-    offerValue: "20% OFF (First Visit)",
-    startDate: "2026-12-01",
-    endDate: "2026-12-31",
-    redemptions: 115,
-    revenue: 58_800,
-    status: "Active",
-    featured: false,
-  },
-  {
-    id: 18,
-    name: "Membership Renewal Offer",
-    offerType: "Loyalty",
-    offerValue: "Extra 15% OFF",
-    startDate: "2026-12-01",
-    endDate: "2027-01-31",
-    redemptions: 67,
-    revenue: 72_900,
-    status: "Active",
-    featured: false,
-  },
-  {
-    id: 19,
-    name: "Festive Combo – Hair + Skin",
-    offerType: "Combo",
-    offerValue: "₹4,499 (Save 25%)",
-    startDate: "2026-12-01",
-    endDate: "2026-12-31",
-    redemptions: 41,
-    revenue: 44_600,
-    status: "Expired",
-    featured: false,
-  },
-  {
-    id: 20,
-    name: "Birthday Special",
-    offerType: "Loyalty",
-    offerValue: "₹500 OFF",
-    startDate: "2026-12-01",
-    endDate: "2026-12-31",
-    redemptions: 24,
-    revenue: 18_973,
-    status: "Active",
-    featured: false,
-  },
-];
-
-const OFFER_DETAIL_SEED: Record<number, Omit<OfferDetails, "code">> = {
-  13: { type: "Discount", benefitType: "percentage", benefitValue: 25, applyToAllServices: true, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
-  14: { type: "Combo", benefitType: "combo", benefitValue: 1999, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
-  15: { type: "Seasonal", benefitType: "percentage", benefitValue: 30, applyToAllServices: true, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: true },
-  16: { type: "Festive", benefitType: "percentage", benefitValue: 10, applyToAllServices: true, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
-  17: { type: "New Customer", benefitType: "percentage", benefitValue: 20, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "new", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
-  18: { type: "Loyalty", benefitType: "percentage", benefitValue: 15, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "existing", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
-  19: { type: "Combo", benefitType: "combo", benefitValue: 4499, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "all", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
-  20: { type: "Loyalty", benefitType: "flat", benefitValue: 500, applyToAllServices: false, redemptionLimit: null, perCustomerLimit: 1, audience: "existing", showOnlineBooking: true, showPosBilling: true, scheduleForLater: false },
-};
-
-const OFFER_SERVICE_CATEGORY: Record<number, string> = {
-  13: "Hair",
-  14: "Skin",
-  15: "Hair",
-  16: "Bridal",
-  17: "Hair",
-  18: "Hair",
-  19: "Hair",
-  20: "Skin",
-};
-
-function offerCodeForId(id: number): string {
-  return `OFR-${String(Math.max(0, 1021 - id)).padStart(4, "0")}`;
-}
-
-function nextOfferStatus(values: OfferFormValues, status?: PackageStatus): OfferStatus {
-  if (status === "Draft") return "Draft";
-  if (values.offerDetails.scheduleForLater || values.offerStartDate > isoOffset(0)) return "Scheduled";
-  return values.offerEndDate < isoOffset(0) ? "Expired" : "Active";
-}
-
-function isoOffset(days: number): string {
-  const t = new Date();
-  t.setDate(t.getDate() + days);
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-}
-
-function discountOf(price: number, originalPrice: number): number {
-  if (!originalPrice) return 0;
-  return Math.max(0, Math.round(100 - (100 * price) / originalPrice));
-}
-
-function buildSeed(): PackageRecord[] {
-  const records: PackageRecord[] = [];
-  let id = 0;
-  const make = (
-    row: typeof BASE_ROWS[number], rowIndex: number, kind: PackageKind, name?: string,
-    sold = row[6], redeemed = row[7],
-  ): PackageRecord => {
-    id += 1;
-    return {
-      id,
-      name: name ?? row[0],
-      description: row[1],
-      category: row[8],
-      price: row[2],
-      originalPrice: row[3],
-      validityMonths: row[4],
-      servicesCount: row[5],
-      sold,
-      redeemed,
-      // The hair colour package ships as a draft, like the reference.
-      status: rowIndex === 4 && !name && kind === "package" ? "Draft" : "Active",
-      kind,
-      // Seed dates sit inside the default 12-day filter window.
-      date: isoOffset(kind === "offer" ? -(7 - rowIndex) - 2 : -(11 - rowIndex)),
-    };
-  };
-
-  BASE_ROWS.forEach((row, index) => records.push(make(row, index, "package")));
-  EXTRA_PACKAGES.forEach((name, index) => {
-    records.push(make(BASE_ROWS[index], index + 6, "package", name, 85, EXTRA_PACKAGE_USED[index]));
-  });
-  OFFER_SEED.forEach((offer) => {
-    id += 1;
-    records.push({
-      id: offer.id,
-      name: offer.name,
-      description: offer.offerValue,
-      category: offer.offerType,
-      price: 0,
-      originalPrice: 0,
-      validityMonths: 1,
-      servicesCount: 0,
-      sold: 0,
-      redeemed: offer.redemptions,
-      status: "Active",
-      kind: "offer",
-      date: offer.startDate,
-      offerStartDate: offer.startDate,
-      offerEndDate: offer.endDate,
-      offerValue: offer.offerValue,
-      offerDetails: {
-        ...OFFER_DETAIL_SEED[offer.id],
-        code: offerCodeForId(offer.id),
-        serviceCategory: OFFER_SERVICE_CATEGORY[offer.id],
-      },
-      offerRevenue: offer.revenue,
-      offerStatus: offer.status,
-    });
-  });
-  return records;
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function money(value: number): string {
   return `₹${Number(value || 0).toLocaleString("en-IN")}`;
 }
 
-function shortDate(date: string): string {
-  return new Date(`${date}T12:00:00`)
-    .toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+function discountOf(price: number, regularPrice: number): number {
+  if (!regularPrice || regularPrice <= price) return 0;
+  return Math.round(((regularPrice - price) / regularPrice) * 100);
 }
 
-function codeOf(record: PackageRecord): string {
-  if (record.kind === "offer") {
-    return record.offerDetails?.code ?? offerCodeForId(record.id);
-  }
-  return record.packageCode ?? `PKG-${String(record.id).padStart(3, "0")}`;
+function totalDuration(pkg: ApiPackage): number {
+  return pkg.items.reduce((sum, item) => sum + item.durationMinutes * item.sessions, 0);
 }
 
-function isOfferType(value: string): value is OfferType {
-  return OFFER_SEED.some((offer) => offer.offerType === value);
+function servicesSummary(pkg: ApiPackage): string {
+  return pkg.items
+    .map((item) => `${item.name}${item.sessions > 1 ? ` × ${item.sessions}` : ""}`)
+    .join(", ");
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 function PackagesPage() {
-  const [records, setRecords] = useState<PackageRecord[]>(buildSeed);
-  const [tab, setTab] = useState<PackageKind>("package");
+  const [packages, setPackages] = useState<ApiPackage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const services = useServicesStore((store) => store.services);
+  const fetchServices = useServicesStore((store) => store.fetchServices);
+  const confirmDialog = useConfirmStore((store) => store.confirm);
+
+  const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [query, setQuery] = useState("");
-  const [start, setStart] = useState(() => isoOffset(-11));
-  const [end, setEnd] = useState(() => isoOffset(0));
-  const [dateDraft, setDateDraft] = useState({ start: "", end: "" });
+  const [listView, setListView] = useState(false);
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(6);
-  const [listView, setListView] = useState(false);
-
-  const [editing, setEditing] = useState<PackageRecord | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [viewing, setViewing] = useState<PackageRecord | null>(null);
-  const [datesOpen, setDatesOpen] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [editing, setEditing] = useState<ApiPackage | null>(null);
+  const [viewing, setViewing] = useState<ApiPackage | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const confirmDialog = useConfirmStore((store) => store.confirm);
 
   function showToast(message: string) {
     setToast(message);
@@ -372,345 +121,255 @@ function PackagesPage() {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }
 
-  // Restore saved records once on mount (queueMicrotask keeps the first
-  // render identical to the server's for clean hydration).
+  // Packages + the service catalog (for the wizard picker) load once.
+  // Named function + direct call: an inline `void (async () => {…})()` gets
+  // dropped from the client bundle by the bundler, so the API never fires.
   useEffect(() => {
-    queueMicrotask(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setLoadError(null);
       try {
-        const stored = window.localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          const parsed = JSON.parse(stored) as PackageRecord[];
-          if (Array.isArray(parsed) && parsed.length) setRecords(parsed);
-        }
-      } catch {
-        // fall back to the seed data
+        const data = await apiFetch<{ packages: ApiPackage[] }>("/api/v1/packages");
+        if (active) setPackages(data.packages);
+      } catch (err) {
+        if (active) setLoadError(err instanceof Error ? err.message : "Could not load packages.");
+      } finally {
+        if (active) setLoading(false);
       }
-    });
-  }, []);
+      try {
+        await fetchServices();
+      } catch { /* no services offered yet */ }
+    }
+    load();
+    return () => { active = false; };
+  }, [fetchServices]);
 
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
-  // Close open dialogs on Escape.
+  /** Retry handler for the load-error state (user-initiated, not an effect). */
+  async function retryLoad() {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await apiFetch<{ packages: ApiPackage[] }>("/api/v1/packages");
+      setPackages(data.packages);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not load packages.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Close the details modal on Escape.
   useEffect(() => {
-    const open = formOpen || viewing !== null || datesOpen || reportOpen;
-    if (!open) return;
+    if (!viewing) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setFormOpen(false);
-        setViewing(null);
-        setDatesOpen(false);
-        setReportOpen(false);
-      }
+      if (event.key === "Escape") setViewing(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [formOpen, viewing, datesOpen, reportOpen]);
+  }, [viewing]);
 
-  function persist(next: PackageRecord[]) {
-    setRecords(next);
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* unavailable */ }
-  }
-
-  const tabRecords = useMemo(() => records.filter((r) => r.kind === tab), [records, tab]);
-
-  const stats = useMemo(() => {
-    const packages = records.filter((r) => r.kind === "package");
-    const offers = records.filter((r) => r.kind === "offer");
-    return {
-      packages: packages.length,
-      offers: offers.length,
-      // Sales metrics are sample dashboard values until the reporting API is connected.
-      sales: 1_284_500,
-      redemptions: 1_286,
-    };
-  }, [records]);
-
-  const offerRows = useMemo<OfferDashboardItem[]>(
+  const serviceOptions: PackageServiceOption[] = useMemo(
     () =>
-      records
-        .filter((record) => record.kind === "offer")
-        .map((record) => {
-          const sample = OFFER_SEED.find((offer) => offer.id === record.id);
-          const offerType = record.offerDetails?.type ?? (
-            isOfferType(record.category) ? record.category : sample?.offerType ?? "Discount"
-          );
-          return {
-            id: record.id,
-            code: codeOf(record),
-            name: record.name,
-            offerType,
-            offerValue: record.offerValue || sample?.offerValue || record.description || "Special offer",
-            startDate: record.offerStartDate ?? sample?.startDate ?? record.date,
-            endDate: record.offerEndDate ?? sample?.endDate ?? record.date,
-            redemptions: record.redeemed,
-            revenue: record.offerRevenue ?? sample?.revenue ?? record.price * record.sold,
-            status: record.offerStatus ?? sample?.status ?? (record.status === "Active" ? "Active" : "Scheduled"),
-            featured: sample?.featured ?? false,
-          };
-        }),
-    [records],
+      services
+        .filter((service) => service.isActive)
+        .map((service) => ({
+          id: service.id,
+          name: service.name,
+          price: service.price,
+          durationMinutes: service.durationMinutes,
+        })),
+    [services],
   );
 
-  const offerMetrics = {
-    active: offerRows.filter((offer) => offer.status === "Active").length,
-    scheduled: offerRows.filter((offer) => offer.status === "Scheduled").length,
-    expired: offerRows.filter((offer) => offer.status === "Expired").length,
-  };
-  const viewingOffer = viewing?.kind === "offer"
-    ? offerRows.find((offer) => offer.id === viewing.id)
-    : undefined;
-  const viewingStatus = viewingOffer?.status ?? viewing?.status;
+  const stats = useMemo(() => ({
+    total: packages.length,
+    active: packages.filter((pkg) => pkg.status === "active").length,
+    dormant: packages.filter((pkg) => pkg.status !== "active").length,
+    savings: packages.reduce(
+      (sum, pkg) => sum + Math.max(0, pkg.regularPrice - pkg.price),
+      0,
+    ),
+  }), [packages]);
+
+  const STATS: Array<{ label: string; icon: LucideIcon; value: string }> = [
+    { label: "Total Packages", icon: Layers, value: String(stats.total) },
+    { label: "Active", icon: CircleCheck, value: String(stats.active) },
+    { label: "Draft / Inactive", icon: CircleX, value: String(stats.dormant) },
+    { label: "Customer Savings", icon: HandCoins, value: money(stats.savings) },
+  ];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return tabRecords.filter((r) =>
-      (!category || r.category === category) &&
-      (!statusFilter || r.status === statusFilter) &&
-      r.date >= start && r.date <= end &&
-      (!q || `${r.name} ${r.description} ${codeOf(r)}`.toLowerCase().includes(q)),
+    return packages.filter((pkg) =>
+      (!category || pkg.category === category) &&
+      (!statusFilter || pkg.status === statusFilter) &&
+      (!q ||
+        `${pkg.name} ${pkg.packageCode} ${pkg.description ?? ""} ${pkg.category} ${servicesSummary(pkg)}`
+          .toLowerCase()
+          .includes(q)),
     );
-  }, [tabRecords, category, statusFilter, start, end, query]);
+  }, [packages, query, category, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, totalPages);
-  const pagedRecords = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+  const paged = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
-  function changeTab(next: PackageKind) {
-    setTab(next);
-    setPage(1);
-    setCategory("");
-    setStatusFilter("");
-    setQuery("");
-  }
+  /** Next free PKG-### code based on the highest numeric suffix in use. */
+  const initialCode = useMemo(() => {
+    const max = packages.reduce((highest, pkg) => {
+      const digits = Number(pkg.packageCode.replace(/\D/g, ""));
+      return Number.isFinite(digits) ? Math.max(highest, digits) : highest;
+    }, 0);
+    return `PKG-${String(max + 1).padStart(3, "0")}`;
+  }, [packages]);
 
   function openCreate() {
     setEditing(null);
-    setFormOpen(true);
+    setWizardOpen(true);
+  }
+
+  function openEdit(pkg: ApiPackage) {
+    setEditing(pkg);
     setViewing(null);
+    setWizardOpen(true);
   }
 
-  function openEdit(record: PackageRecord) {
-    setEditing(record);
-    setFormOpen(true);
-    setViewing(null);
-  }
+  /** Creates (POST) or updates (PATCH) via multipart, same shape as bundles. */
+  async function savePackage(values: PackageWizardValues, status: "active" | "draft") {
+    const form = new FormData();
+    form.set("name", values.name);
+    form.set("packageCode", values.packageCode);
+    form.set("category", values.category);
+    form.set("description", values.description);
+    form.set("price", String(values.price));
+    form.set("validityMonths", String(values.validityMonths));
+    form.set("status", status);
+    form.set("items", JSON.stringify(values.items));
+    if (values.imageFile) form.set("image", values.imageFile);
 
-  function findRecord(id: number): PackageRecord | undefined {
-    return records.find((record) => record.id === id);
-  }
-
-  function openOfferDetails(id: number) {
-    const record = findRecord(id);
-    if (record) setViewing(record);
-  }
-
-  function editOffer(id: number) {
-    const record = findRecord(id);
-    if (record) openEdit(record);
-  }
-
-  function duplicateOffer(id: number) {
-    const record = findRecord(id);
-    if (record) duplicate(record);
-  }
-
-  async function deleteOffer(id: number) {
-    const record = findRecord(id);
-    if (record) await handleDelete(record);
-  }
-
-  function saveRecord(values: FormValues, nextStatus?: PackageStatus) {
     if (editing) {
-      persist(
-        records.map((r) =>
-          r.id === editing.id
-            ? {
-                ...r,
-                ...values,
-                date: values.kind === "offer" ? values.offerStartDate : r.date,
-                status: nextStatus ?? r.status,
-                offerStatus: values.kind === "offer"
-                  ? nextOfferStatus(values, nextStatus)
-                  : r.offerStatus,
-              }
-            : r,
-        ),
+      if (values.removeImage) form.set("removeImage", "true");
+      const data = await apiFetch<{ package: ApiPackage }>(
+        `/api/v1/packages/${editing.id}`,
+        { method: "PATCH", body: form },
       );
+      setPackages((prev) => prev.map((pkg) => (pkg.id === data.package.id ? data.package : pkg)));
       showToast(`${values.name} updated.`);
     } else {
-      const nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
-      const record: PackageRecord = {
-        id: nextId,
-        ...values,
-        sold: 0,
-        redeemed: 0,
-        status: nextStatus ?? "Active",
-        date: values.kind === "offer" ? values.offerStartDate : isoOffset(0),
-        offerStartDate: values.kind === "offer" ? values.offerStartDate : undefined,
-        offerEndDate: values.kind === "offer" ? values.offerEndDate : undefined,
-        offerStatus: values.kind === "offer" ? nextOfferStatus(values, nextStatus) : undefined,
-        offerRevenue: values.kind === "offer" ? 0 : undefined,
-      };
-      persist([record, ...records]);
-      setTab(values.kind);
+      const data = await apiFetch<{ package: ApiPackage }>("/api/v1/packages", {
+        method: "POST",
+        body: form,
+      });
+      setPackages((prev) => [...prev, data.package]);
       showToast(`${values.name} created.`);
     }
-    setFormOpen(false);
+    setWizardOpen(false);
     setEditing(null);
   }
 
-  function toggleStatus(record: PackageRecord) {
-    const next = record.status === "Active" ? "Inactive" : "Active";
-    persist(records.map((r) => (r.id === record.id ? { ...r, status: next } : r)));
-    showToast(`${record.name} is now ${next.toLowerCase()}.`);
+  /** Active ⇄ inactive toggle (drafts activate). */
+  async function toggleStatus(pkg: ApiPackage) {
+    const next: PackageStatus = pkg.status === "active" ? "inactive" : "active";
+    const form = new FormData();
+    form.set("status", next);
+    try {
+      const data = await apiFetch<{ package: ApiPackage }>(`/api/v1/packages/${pkg.id}`, {
+        method: "PATCH",
+        body: form,
+      });
+      setPackages((prev) => prev.map((item) => (item.id === data.package.id ? data.package : item)));
+      showToast(next === "active" ? `${pkg.name} activated.` : `${pkg.name} deactivated.`);
+    } catch {
+      showToast("Could not update the status.");
+    }
   }
 
-  function duplicate(record: PackageRecord) {
-    const nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
-    const copy: PackageRecord = record.kind === "offer"
-      ? {
-          ...record,
-          id: nextId,
-          name: `${record.name} copy`,
-          status: "Active",
-          offerStatus: "Scheduled",
-          offerDetails: record.offerDetails
-            ? { ...record.offerDetails, code: offerCodeForId(nextId) }
-            : undefined,
-          offerRevenue: 0,
-          sold: 0,
-          redeemed: 0,
-        }
-      : {
-          ...record,
-          id: nextId,
-          name: `${record.name} copy`,
-          status: "Draft",
-          packageCode: `PKG-${String(122 + nextId).padStart(4, "0")}`,
-          sold: 0,
-          redeemed: 0,
-        };
-    persist([copy, ...records]);
-    changeTab(record.kind);
-    showToast(`${record.name} duplicated as a draft.`);
-  }
-
-  async function handleDelete(record: PackageRecord) {
+  /** Deletes via the global custom confirm popup (never window.confirm). */
+  async function handleDelete(pkg: ApiPackage) {
     const confirmed = await confirmDialog({
-      title: `Delete ${record.kind}?`,
-      message: `${codeOf(record)} · ${record.name} will be permanently removed.`,
+      title: "Delete package?",
+      message: `${pkg.name} will be permanently removed. This action cannot be undone.`,
       confirmLabel: "Delete",
       tone: "danger",
     });
     if (!confirmed) return;
-    persist(records.filter((r) => r.id !== record.id));
-    setViewing(null);
-    showToast(`${record.name} deleted.`);
+    try {
+      await apiFetch(`/api/v1/packages/${pkg.id}`, { method: "DELETE" });
+      setPackages((prev) => prev.filter((item) => item.id !== pkg.id));
+      setViewing(null);
+      showToast(`${pkg.name} deleted.`);
+    } catch {
+      showToast("Could not delete the package.");
+    }
   }
 
   function exportCsv() {
     const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const rows =
-      tab === "offer"
-        ? [
-            ["Code", "Name", "Type", "Offer", "Valid from", "Valid through", "Redemptions", "Revenue"],
-            ...offerRows.map((offer) => [
-              offer.code,
-              offer.name,
-              offer.offerType,
-              offer.offerValue,
-              offer.startDate,
-              offer.endDate,
-              offer.redemptions,
-              offer.revenue,
-            ]),
-          ]
-        : [
-            ["Code", "Name", "Category", "Price", "Status", "Sold", "Redeemed"],
-            ...filtered.map((r) => [codeOf(r), r.name, r.category, r.price, r.status, r.sold, r.redeemed]),
-          ];
-    const csv = rows.map((row) => row.map(quote).join(",")).join("\r\n");
+    const csv = [
+      ["Name", "Code", "Category", "Services", "Regular Price", "Package Price", "Discount %", "Validity (months)", "Status"],
+      ...filtered.map((pkg) => [
+        pkg.name, pkg.packageCode, pkg.category, servicesSummary(pkg),
+        pkg.regularPrice, pkg.price, discountOf(pkg.price, pkg.regularPrice),
+        pkg.validityMonths, STATUS_LABELS[pkg.status],
+      ]),
+    ].map((row) => row.map(quote).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = tab === "offer" ? "offers.csv" : "packages.csv";
+    link.download = `salondesk-packages-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    showToast(`${tab === "offer" ? "Offers" : "Packages"} exported.`);
+    showToast("Packages exported to CSV.");
   }
 
-  const STATS: Array<{ label: string; icon: LucideIcon; value: string; delta?: string }> =
-    tab === "offer"
-      ? [
-          { label: "Total Offers", icon: Tag, value: String(stats.offers) },
-          { label: "Active Offers", icon: CircleCheck, value: String(offerMetrics.active) },
-          { label: "Scheduled Offers", icon: Clock3, value: String(offerMetrics.scheduled) },
-          { label: "Expired Offers", icon: CircleX, value: String(offerMetrics.expired) },
-          { label: "Offer Revenue", icon: BarChart3, value: money(486_200), delta: "↑ +22.6%" },
-        ]
-      : [
-          { label: "Total Packages", icon: Layers, value: String(stats.packages) },
-          { label: "Total Offers", icon: Tag, value: String(stats.offers) },
-          { label: "Total Sales", icon: BarChart3, value: money(stats.sales) },
-          { label: "Total Redemptions", icon: History, value: stats.redemptions.toLocaleString("en-IN") },
-        ];
+  function wizardRecord(): PackageWizardRecord | null {
+    if (!editing) return null;
+    return {
+      name: editing.name,
+      packageCode: editing.packageCode,
+      description: editing.description ?? "",
+      category: editing.category,
+      price: editing.price,
+      validityMonths: editing.validityMonths,
+      imageUrl: editing.imageUrl,
+      items: editing.items.map((item) => ({ serviceId: item.serviceId, sessions: item.sessions })),
+    };
+  }
 
   return (
     <div className="packages-page">
       {/* Intro ------------------------------------------------------------ */}
       <section className="pk-intro">
         <div>
-          <h1>Packages &amp; Offers</h1>
-          <p>Create and manage service packages and promotional offers to boost sales and customer retention.</p>
+          <h1>Packages</h1>
+          <p>Bundle existing salon services into packages with special pricing and validity.</p>
         </div>
         <div className="pk-actions">
-          <button type="button" onClick={() => setReportOpen(true)}>
-            <BarChart3 aria-hidden="true" /> Reports
-          </button>
           <button type="button" onClick={exportCsv}>
             <Download aria-hidden="true" /> Export
           </button>
           <button type="button" className="pk-primary" onClick={openCreate}>
-            <Plus aria-hidden="true" /> Create Package / Offer
+            <Plus aria-hidden="true" /> Create Package
           </button>
         </div>
       </section>
 
       {/* Stats -------------------------------------------------------------- */}
-      <section className={`pk-stats${tab === "offer" ? " offer-stats" : ""}`}>
-        {STATS.map(({ label, icon: Icon, value, delta }) => (
+      <section className="pk-stats">
+        {STATS.map(({ label, icon: Icon, value }) => (
           <div className="pk-stat" key={label}>
             <span className="pk-stat-icon"><Icon aria-hidden="true" /></span>
             <div>
               <span>{label}</span>
-              <strong>{value}{delta && <em>{delta}</em>}</strong>
+              <strong>{value}</strong>
             </div>
           </div>
         ))}
       </section>
 
-      {/* Inner menu (common component) -------------------------------------- */}
-      <SectionTabs
-        ariaLabel="Package sections"
-        active={tab}
-        onChange={(key) => {
-          if (key === "package" || key === "offer") changeTab(key);
-        }}
-        tabs={[
-          { key: "package", label: "Packages", icon: Layers, count: stats.packages },
-          { key: "offer", label: "Offers", icon: Tag, count: stats.offers },
-        ]}
-      />
-
-      {tab === "offer" ? (
-        <OffersDashboard
-          offers={offerRows}
-          onView={openOfferDetails}
-          onEdit={editOffer}
-          onDuplicate={duplicateOffer}
-          onDelete={(id) => void deleteOffer(id)}
-        />
-      ) : (
       <section className="pk-panel">
         {/* Filters ---------------------------------------------------------- */}
         <div className="pk-filters">
@@ -720,16 +379,10 @@ function PackagesPage() {
           </select>
           <select aria-label="Status" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
             <option value="">All Status</option>
-            {STATUSES.map((s) => <option key={s}>{s}</option>)}
+            {(Object.keys(STATUS_LABELS) as PackageStatus[]).map((s) => (
+              <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+            ))}
           </select>
-          <button
-            type="button"
-            className="pk-period"
-            onClick={() => { setDateDraft({ start, end }); setDatesOpen(true); }}
-          >
-            <CalendarDays aria-hidden="true" />
-            <span>{shortDate(start)} – {shortDate(end)}</span>
-          </button>
           <label className="pk-search">
             <Search aria-hidden="true" />
             <input
@@ -741,7 +394,7 @@ function PackagesPage() {
             />
           </label>
           <div className="pk-view-toggle">
-            <button type="button" aria-label="Grid view" className={listView ? "" : "active"} onClick={() => setListView(false)}>
+            <button type="button" aria-label="Card view" className={listView ? "" : "active"} onClick={() => setListView(false)}>
               <Layers aria-hidden="true" />
             </button>
             <button type="button" aria-label="List view" className={listView ? "active" : ""} onClick={() => setListView(true)}>
@@ -754,35 +407,43 @@ function PackagesPage() {
         </div>
 
         {/* Cards / list ------------------------------------------------------ */}
-        {!listView ? (
+        {loading ? (
+          <p className="pk-nothing">Loading packages…</p>
+        ) : loadError ? (
+          <p className="pk-nothing">
+            {loadError}{" "}
+            <button type="button" onClick={() => void retryLoad()}>
+              Retry
+            </button>
+          </p>
+        ) : !listView ? (
           <div className="pk-cards">
-            {pagedRecords.map((record) => {
-              const cat = CATEGORY_STYLE[record.category] ?? CATEGORY_STYLE.Hair;
-              const active = record.status === "Active";
+            {paged.map((pkg) => {
+              const cat = CATEGORY_STYLE[pkg.category] ?? CATEGORY_STYLE.Hair;
+              const off = discountOf(pkg.price, pkg.regularPrice);
               return (
-                <article className="pk-card" key={record.id}>
+                <article className="pk-card" key={pkg.id}>
                   <div className="pk-card-info">
                     <span className="pk-cat-tile" style={{ background: cat.background, color: cat.color }}>
-                      <cat.icon aria-hidden="true" />
+                      {pkg.imageUrl
+                        ? <img src={pkg.imageUrl} alt="" />
+                        : <cat.icon aria-hidden="true" />}
                     </span>
                     <div className="pk-card-body">
                       <div className="pk-card-top">
-                        <h2 title={record.name}>{record.name}</h2>
-                        <span className={`pk-badge ${STATUS_TONE[record.status]}`}>{record.status}</span>
+                        <h2 title={pkg.name}>{pkg.name}</h2>
+                        <span className={`pk-badge ${pkg.status}`}>{STATUS_LABELS[pkg.status]}</span>
                       </div>
-                      <div className="pk-desc" title={record.description}>{record.description}</div>
+                      <div className="pk-desc" title={pkg.description ?? ""}>{pkg.description || `Code ${pkg.packageCode}`}</div>
                       <div className="pk-price">
-                        <strong>{money(record.price)}</strong>
-                        {record.originalPrice > record.price && <s>{money(record.originalPrice)}</s>}
-                        {record.originalPrice > record.price && (
-                          <span className="pk-off">{discountOf(record.price, record.originalPrice)}% OFF</span>
-                        )}
+                        <strong>{money(pkg.price)}</strong>
+                        {off > 0 && <s>{money(pkg.regularPrice)}</s>}
+                        {off > 0 && <span className="pk-off">{off}% OFF</span>}
                       </div>
                       <div className="pk-details">
-                        <span><CalendarDays aria-hidden="true" /> Validity: {record.validityMonths} Month{record.validityMonths === 1 ? "" : "s"}</span>
-                        <span><Layers aria-hidden="true" /> Services: {record.servicesCount}</span>
-                        <span><UserRound aria-hidden="true" /> Sold: {record.sold}</span>
-                        <span><History aria-hidden="true" /> Redeemed: {record.redeemed}</span>
+                        <span><CalendarDays aria-hidden="true" /> Validity: {pkg.validityMonths} Month{pkg.validityMonths === 1 ? "" : "s"}</span>
+                        <span><Layers aria-hidden="true" /> Services: {pkg.items.length}</span>
+                        <span><Clock3 aria-hidden="true" /> {totalDuration(pkg)} min total</span>
                       </div>
                     </div>
                   </div>
@@ -790,25 +451,30 @@ function PackagesPage() {
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={active}
-                      className={`pk-switch ${active ? "on" : ""}`}
-                      onClick={() => toggleStatus(record)}
+                      aria-checked={pkg.status === "active"}
+                      className={`pk-switch ${pkg.status === "active" ? "on" : ""}`}
+                      onClick={() => void toggleStatus(pkg)}
                     >
-                      <i aria-hidden="true" /> {active ? "Active" : "Inactive"}
+                      <i aria-hidden="true" /> {pkg.status === "active" ? "Active" : "Inactive"}
                     </button>
-                    <button type="button" aria-label={`Edit ${record.name}`} onClick={() => openEdit(record)}><Pencil aria-hidden="true" /></button>
-                    <button type="button" aria-label={`Duplicate ${record.name}`} onClick={() => duplicate(record)}><Copy aria-hidden="true" /></button>
-                    <button type="button" aria-label={`More about ${record.name}`} onClick={() => setViewing(record)}><MoreHorizontal aria-hidden="true" /></button>
+                    <button type="button" aria-label={`Edit ${pkg.name}`} onClick={() => openEdit(pkg)}><Pencil aria-hidden="true" /></button>
+                    <button type="button" aria-label={`More about ${pkg.name}`} onClick={() => setViewing(pkg)}><MoreHorizontal aria-hidden="true" /></button>
                   </div>
                 </article>
               );
             })}
-            {pagedRecords.length === 0 && (
+            {paged.length === 0 && (
               <p className="pk-nothing">
-                No matches found.{" "}
-                <button type="button" onClick={() => { setCategory(""); setStatusFilter(""); setQuery(""); }}>
-                  Clear filters
-                </button>
+                {packages.length === 0
+                  ? "No packages yet."
+                  : "No matches found."}{" "}
+                {packages.length === 0 ? (
+                  <button type="button" onClick={openCreate}>Create your first package</button>
+                ) : (
+                  <button type="button" onClick={() => { setCategory(""); setStatusFilter(""); setQuery(""); }}>
+                    Clear filters
+                  </button>
+                )}
               </p>
             )}
           </div>
@@ -820,41 +486,38 @@ function PackagesPage() {
                   <th>Code</th>
                   <th>Name</th>
                   <th>Category</th>
+                  <th>Services</th>
                   <th>Price</th>
                   <th>Validity</th>
-                  <th>Sold</th>
-                  <th>Redeemed</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {pagedRecords.map((record) => (
-                  <tr key={record.id}>
-                    <td className="pk-code">{codeOf(record)}</td>
+                {paged.map((pkg) => (
+                  <tr key={pkg.id}>
+                    <td className="pk-code">{pkg.packageCode}</td>
                     <td>
-                      <b>{record.name}</b>
-                      <small>{record.description}</small>
+                      <b>{pkg.name}</b>
+                      <small>{pkg.description || servicesSummary(pkg)}</small>
                     </td>
-                    <td>{record.category}</td>
+                    <td>{pkg.category}</td>
+                    <td>{pkg.items.length}<small>{servicesSummary(pkg)}</small></td>
                     <td className="pk-amount">
-                      {money(record.price)}
-                      {record.originalPrice > record.price && <s>{money(record.originalPrice)}</s>}
+                      {money(pkg.price)}
+                      {discountOf(pkg.price, pkg.regularPrice) > 0 && <s>{money(pkg.regularPrice)}</s>}
                     </td>
-                    <td>{record.validityMonths} mo</td>
-                    <td>{record.sold}</td>
-                    <td>{record.redeemed}</td>
-                    <td><span className={`pk-badge ${STATUS_TONE[record.status]}`}>{record.status}</span></td>
+                    <td>{pkg.validityMonths} mo</td>
+                    <td><span className={`pk-badge ${pkg.status}`}>{STATUS_LABELS[pkg.status]}</span></td>
                     <td className="pk-tools">
-                      <button type="button" aria-label={`Edit ${record.name}`} onClick={() => openEdit(record)}><Pencil aria-hidden="true" /></button>
-                      <button type="button" aria-label={`Duplicate ${record.name}`} onClick={() => duplicate(record)}><Copy aria-hidden="true" /></button>
-                      <button type="button" aria-label={`More about ${record.name}`} onClick={() => setViewing(record)}><MoreHorizontal aria-hidden="true" /></button>
+                      <button type="button" aria-label={`Edit ${pkg.name}`} onClick={() => openEdit(pkg)}><Pencil aria-hidden="true" /></button>
+                      <button type="button" aria-label={`More about ${pkg.name}`} onClick={() => setViewing(pkg)}><MoreHorizontal aria-hidden="true" /></button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {pagedRecords.length === 0 && <div className="pk-nothing">No matches found.</div>}
+            {paged.length === 0 && <div className="pk-nothing">No matches found.</div>}
           </div>
         )}
 
@@ -884,24 +547,15 @@ function PackagesPage() {
           </label>
         </footer>
       </section>
-      )}
 
-      {/* Create / edit modal -------------------------------------------------- */}
-      {formOpen && (
-        <RecordFormModal
-          record={editing}
-          defaultKind={tab}
-          initialCode={
-            editing?.kind === "package"
-              ? editing.packageCode ?? codeOf(editing)
-              : editing?.kind === "offer"
-                ? codeOf(editing)
-                : tab === "offer"
-                  ? offerCodeForId(records.reduce((max, r) => Math.max(max, r.id), 0) + 1)
-                  : `PKG-${String(123 + stats.packages).padStart(4, "0")}`
-          }
-          onClose={() => { setFormOpen(false); setEditing(null); }}
-          onSave={saveRecord}
+      {/* Create / edit wizard -------------------------------------------------- */}
+      {wizardOpen && (
+        <CreatePackageWizard
+          services={serviceOptions}
+          record={wizardRecord()}
+          initialCode={editing?.packageCode ?? initialCode}
+          onClose={() => { setWizardOpen(false); setEditing(null); }}
+          onSave={savePackage}
         />
       )}
 
@@ -915,101 +569,28 @@ function PackagesPage() {
             </header>
             <div className="pk-modal-body">
               <p className="pk-view-meta">
-                {codeOf(viewing)} · {viewing.category} ·{" "}
-                <span className={`pk-badge ${STATUS_TONE[viewingStatus ?? viewing.status]}`}>
-                  {viewingStatus ?? viewing.status}
-                </span>
+                {viewing.packageCode} · {viewing.category} ·{" "}
+                <span className={`pk-badge ${viewing.status}`}>{STATUS_LABELS[viewing.status]}</span>
               </p>
-              <p className="pk-view-desc">{viewing.description}</p>
+              {viewing.description && <p className="pk-view-desc">{viewing.description}</p>}
               <div className="pk-view-details">
-                {viewing.kind === "offer" && viewingOffer ? (
-                  <>
-                    <span>Offer: <b>{viewingOffer.offerValue}</b></span>
-                    <span>Valid through: <b>{shortDate(viewingOffer.endDate)}</b></span>
-                    <span>Redemptions: <b>{viewingOffer.redemptions}</b></span>
-                    <span>Revenue: <b>{money(viewingOffer.revenue)}</b></span>
-                  </>
-                ) : (
-                  <>
-                    <span>Price: <b>{money(viewing.price)}</b></span>
-                    <span>Validity: <b>{viewing.validityMonths} month{viewing.validityMonths === 1 ? "" : "s"}</b></span>
-                    <span>Services: <b>{viewing.servicesCount}</b></span>
-                    <span>Sold: <b>{viewing.sold}</b></span>
-                    <span>Redeemed: <b>{viewing.redeemed}</b></span>
-                  </>
+                <span>Package price: <b>{money(viewing.price)}</b></span>
+                <span>Regular price: <b>{money(viewing.regularPrice)}</b></span>
+                {discountOf(viewing.price, viewing.regularPrice) > 0 && (
+                  <span>Savings: <b>{money(viewing.regularPrice - viewing.price)} ({discountOf(viewing.price, viewing.regularPrice)}% off)</b></span>
                 )}
+                <span>Validity: <b>{viewing.validityMonths} month{viewing.validityMonths === 1 ? "" : "s"}</b></span>
+                <span>Total duration: <b>{totalDuration(viewing)} min</b></span>
+                {viewing.items.map((item) => (
+                  <span key={item.serviceId}>
+                    {item.name}{item.sessions > 1 ? ` × ${item.sessions}` : ""}: <b>{money(item.price * item.sessions)}</b>
+                  </span>
+                ))}
               </div>
               <div className="pk-view-actions">
                 <button type="button" onClick={() => openEdit(viewing)}><Pencil aria-hidden="true" /> Edit</button>
-                <button type="button" onClick={() => duplicate(viewing)}><Copy aria-hidden="true" /> Duplicate</button>
-                <button type="button" className="danger" onClick={() => handleDelete(viewing)}>
-                  <X aria-hidden="true" /> Delete {viewing.kind}
-                </button>
+                <button type="button" className="danger" onClick={() => void handleDelete(viewing)}><Trash2 aria-hidden="true" /> Delete</button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Date range modal -------------------------------------------------------- */}
-      {datesOpen && (
-        <div className="pk-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setDatesOpen(false); }}>
-          <div className="pk-modal" role="dialog" aria-modal="true" aria-labelledby="pk-dates-title">
-            <header className="pk-modal-head">
-              <h2 id="pk-dates-title">Date range</h2>
-              <button type="button" aria-label="Close" onClick={() => setDatesOpen(false)}><X aria-hidden="true" /></button>
-            </header>
-            <form
-              className="pk-modal-body pk-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (dateDraft.start > dateDraft.end) {
-                  showToast("Choose an end date on or after the start date.");
-                  return;
-                }
-                setStart(dateDraft.start);
-                setEnd(dateDraft.end);
-                setPage(1);
-                setDatesOpen(false);
-              }}
-            >
-              <label>
-                From
-                <input type="date" required value={dateDraft.start} onChange={(e) => setDateDraft((d) => ({ ...d, start: e.target.value }))} />
-              </label>
-              <label>
-                Through
-                <input type="date" required value={dateDraft.end} onChange={(e) => setDateDraft((d) => ({ ...d, end: e.target.value }))} />
-              </label>
-              <button type="submit" className="pk-primary">Apply</button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Report modal ------------------------------------------------------------- */}
-      {reportOpen && (
-        <div className="pk-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setReportOpen(false); }}>
-          <div className="pk-modal" role="dialog" aria-modal="true" aria-labelledby="pk-report-title">
-            <header className="pk-modal-head">
-              <h2 id="pk-report-title">Filtered report</h2>
-              <button type="button" aria-label="Close" onClick={() => setReportOpen(false)}><X aria-hidden="true" /></button>
-            </header>
-            <div className="pk-modal-body">
-              {tab === "offer" ? (
-                <p>
-                  {offerRows.length} offers ·{" "}
-                  {offerRows.reduce((sum, offer) => sum + offer.redemptions, 0).toLocaleString("en-IN")} redemptions ·{" "}
-                  {money(486_200)} in offer revenue.
-                </p>
-              ) : (
-                <p>
-                  {filtered.length} packages match the current filters ·{" "}
-                  {filtered.reduce((sum, r) => sum + r.sold, 0).toLocaleString("en-IN")} sold ·{" "}
-                  {filtered.reduce((sum, r) => sum + r.redeemed, 0).toLocaleString("en-IN")} redeemed ·{" "}
-                  {money(filtered.reduce((sum, r) => sum + r.price * r.sold, 0))} in sales.
-                </p>
-              )}
             </div>
           </div>
         </div>
@@ -1017,46 +598,6 @@ function PackagesPage() {
 
       {toast && <div className="pk-toast" role="status">{toast}</div>}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Create / edit form
-// ---------------------------------------------------------------------------
-
-type FormValues = PackageWizardValues | OfferFormValues;
-
-function RecordFormModal({
-  record,
-  defaultKind,
-  initialCode,
-  onClose,
-  onSave,
-}: {
-  record: PackageRecord | null;
-  defaultKind: PackageKind;
-  initialCode: string;
-  onClose: () => void;
-  onSave: (values: FormValues, status?: PackageStatus) => void;
-}) {
-  const kind = record?.kind ?? defaultKind;
-  if (kind === "package") {
-    return (
-      <CreatePackageWizard
-        record={record?.kind === "package" ? record : null}
-        initialCode={initialCode}
-        onClose={onClose}
-        onSave={onSave}
-      />
-    );
-  }
-  return (
-    <CreateOfferModal
-      record={record?.kind === "offer" ? record : null}
-      initialCode={initialCode}
-      onClose={onClose}
-      onSave={onSave}
-    />
   );
 }
 
