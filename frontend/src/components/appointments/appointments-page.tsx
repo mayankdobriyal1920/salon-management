@@ -376,7 +376,7 @@ function AppointmentsPage() {
     return (
       <>
         <div className="appointments-customer">
-          <span className="appointments-initials" style={{ background: avatarColor(a.customerPhone ?? a.id) }}>
+          <span className="appointments-initials" style={{ background: avatarColor(a.customerPhone ?? a.id), color: "#fff" }}>
             {(a.customerName ?? "?").split(" ").map((part) => part[0]).slice(0, 2).join("")}
           </span>
           <div>
