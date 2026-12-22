@@ -53,8 +53,28 @@
 .sc-plan-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .sc-plan-info strong { font-size: 0.875em; }
 .sc-plan-info small { color: var(--muted); font-size: 0.75em; }
-.sc-chip { padding: 0.1875em 0.625em; border-radius: 1em; background: var(--surface-muted); color: var(--muted); font-size: 0.75em; font-weight: 700; }
+.sc-chip {
+  display: inline-flex; align-items: center; padding: 0.1875em 0.625em;
+  border: 0; border-radius: 1em;
+  background: var(--surface-muted); color: var(--muted);
+  font: inherit; font-size: 0.75em; font-weight: 700; cursor: pointer;
+}
+.sc-chip:hover { filter: brightness(0.95); }
 .sc-chip.active { background: var(--success-soft); color: var(--success-text); }
+/* Row selection area (chip is a sibling, so nested buttons are avoided). */
+.sc-plan-select {
+  display: flex; align-items: center; gap: 0.625em; flex: 1; min-width: 0;
+  padding: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.sc-plan-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.625em; margin-top: 0.875em; flex-wrap: wrap; }
+.sc-delete {
+  padding: 0.4375em 0.875em; border: 1px solid var(--error-soft);
+  border-radius: var(--radius-control); background: var(--error-soft);
+  color: var(--error-text); font: inherit; font-size: 0.8125em;
+  font-weight: 700; cursor: pointer;
+}
+.sc-delete:hover { filter: brightness(0.95); }
 
 /* Rules ---------------------------------------------------------------- */
 .sc-active-control { display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.8125em; font-weight: 600; }

@@ -142,6 +142,25 @@ async function updatePlan(req, res) {
   res.json({ state: await serializeState(id) });
 }
 
+/** DELETE /api/v1/commission/plans/:id — remove a plan (rules cascade).
+ *  Earnings/targets are kept: they are period records, not plan-owned. */
+async function deletePlan(req, res) {
+  const planId = Number(req.params.id);
+  if (!Number.isInteger(planId) || planId <= 0) {
+    throw new ApiError(400, 'Invalid plan id.', { code: 'INVALID_PLAN_ID' });
+  }
+  const id = salonId(req);
+  const { rows } = await query(
+    'SELECT name FROM commission_plans WHERE id = $1 AND salon_id = $2',
+    [planId, id],
+  );
+  if (!rows[0]) throw new ApiError(404, 'Plan not found.', { code: 'PLAN_NOT_FOUND' });
+
+  await query('DELETE FROM commission_plans WHERE id = $1 AND salon_id = $2', [planId, id]);
+  await logActivity(id, `Commission plan "${rows[0].name}" deleted.`);
+  res.json({ state: await serializeState(id) });
+}
+
 /** PATCH /api/v1/commission/rules/:planId — partial rule update. */
 async function updateRules(req, res) {
   const planId = Number(req.params.planId);
@@ -259,6 +278,7 @@ module.exports = {
   get,
   createPlan,
   updatePlan,
+  deletePlan,
   updateRules,
   updateTargets,
   saveEarnings,

@@ -8,6 +8,7 @@ const router = Router();
 router.get('/', requireAuth, asyncHandler(commissionController.get));
 router.post('/plans', requireAuth, asyncHandler(commissionController.createPlan));
 router.patch('/plans/:id', requireAuth, asyncHandler(commissionController.updatePlan));
+router.delete('/plans/:id', requireAuth, asyncHandler(commissionController.deletePlan));
 router.patch('/rules/:planId', requireAuth, asyncHandler(commissionController.updateRules));
 router.patch('/targets', requireAuth, asyncHandler(commissionController.updateTargets));
 router.post('/earnings', requireAuth, asyncHandler(commissionController.saveEarnings));

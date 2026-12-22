@@ -283,24 +283,53 @@ function StaffCommissionPage() {
     }
   }
 
-  async function removePlan(plan: Plan) {
+  /** Toggle the green Active chip on a plan (PATCH /plans/:id). */
+  async function togglePlan(plan: Plan) {
+    try {
+      const result = await apiFetch<{ state: CommissionState }>(
+        `/api/v1/commission/plans/${plan.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            name: plan.name,
+            hint: plan.hint,
+            icon: plan.icon,
+            active: !plan.active,
+          }),
+        },
+      );
+      setState(result.state);
+      showToast(`${plan.name} ${plan.active ? "deactivated" : "activated"}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update the plan.");
+    }
+  }
+
+  async function deactivatePlan(plan: Plan) {
+    if (plan.active) await togglePlan(plan);
+  }
+
+  /** Delete a plan after a custom confirm alert. */
+  async function deletePlan(plan: Plan) {
     const confirmed = await confirmDialog({
-      title: "Deactivate plan?",
-      message: `${plan.name} will be marked inactive. Existing earnings are kept.`,
-      confirmLabel: "Deactivate",
+      title: "Delete commission plan?",
+      message: `${plan.name} and its rules will be permanently deleted. Existing staff earnings are kept.`,
+      confirmLabel: "Delete",
       tone: "danger",
     });
     if (!confirmed) return;
     try {
       const result = await apiFetch<{ state: CommissionState }>(
-        `/api/v1/commission/rules/${plan.id}`,
-        { method: "PATCH", body: JSON.stringify({ active: false }) },
+        `/api/v1/commission/plans/${plan.id}`,
+        { method: "DELETE" },
       );
       setState(result.state);
-      setSelectedPlan(result.state.plans.find((item) => item.id !== plan.id)?.id ?? null);
-      showToast(`${plan.name} deactivated.`);
+      if (selectedPlan === plan.id) {
+        setSelectedPlan(result.state.plans[0]?.id ?? null);
+      }
+      showToast(`${plan.name} deleted.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not deactivate the plan.");
+      showToast(err instanceof Error ? err.message : "Could not delete the plan.");
     }
   }
 
@@ -359,11 +388,21 @@ function StaffCommissionPage() {
             {state.plans.map((plan) => {
               const Icon = PLAN_ICONS[plan.icon] ?? Sparkles;
               return (
-                <button key={plan.id} type="button" className={`sc-plan ${selectedPlan === plan.id ? "selected" : ""}`} onClick={() => setSelectedPlan(plan.id)}>
-                  <span className={`sc-plan-icon ${plan.icon}`}><Icon aria-hidden="true" /></span>
-                  <span className="sc-plan-info"><strong>{plan.name}</strong><small>{plan.hint}</small></span>
-                  <span className={`sc-chip ${plan.active ? "active" : ""}`}>{plan.active ? "Active" : "Inactive"}</span>
-                </button>
+                <div key={plan.id} className={`sc-plan ${selectedPlan === plan.id ? "selected" : ""}`}>
+                  <button type="button" className="sc-plan-select" onClick={() => setSelectedPlan(plan.id)} aria-label={`Configure ${plan.name}`}>
+                    <span className={`sc-plan-icon ${plan.icon}`}><Icon aria-hidden="true" /></span>
+                    <span className="sc-plan-info"><strong>{plan.name}</strong><small>{plan.hint}</small></span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`sc-chip ${plan.active ? "active" : ""}`}
+                    onClick={() => togglePlan(plan)}
+                    aria-label={`${plan.active ? "Deactivate" : "Activate"} ${plan.name}`}
+                    title={plan.active ? "Active — click to deactivate" : "Inactive — click to activate"}
+                  >
+                    {plan.active ? "Active" : "Inactive"}
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -409,7 +448,10 @@ function StaffCommissionPage() {
                 </div>
               )}
               {selected && (
-                <button type="button" className="sc-link" onClick={() => removePlan(selected)}>Deactivate {selected.name}</button>
+                <div className="sc-plan-actions">
+                  <button type="button" className="sc-link" onClick={() => deactivatePlan(selected)} disabled={!selected.active}>Deactivate {selected.name}</button>
+                  <button type="button" className="sc-delete" onClick={() => deletePlan(selected)}>Delete Plan</button>
+                </div>
               )}
             </>
           ) : (
