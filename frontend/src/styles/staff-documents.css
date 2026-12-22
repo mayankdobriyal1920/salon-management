@@ -64,6 +64,9 @@
 .sd-file b { position: absolute; bottom: -0.125em; font-size: 0.5em; background: var(--error-text); color: var(--text-inverse); padding: 0 0.15em; border-radius: 0.125em; }
 .sd-file.doc { background: var(--info-soft); color: var(--info-text); }
 .sd-file.xls { background: var(--success-soft); color: var(--success-text); }
+.sd-file.txt { background: var(--surface-muted); color: var(--muted); }
+.sd-file.img { background: var(--primary-soft); color: var(--primary); }
+.sd-empty { padding: 2em; text-align: center; color: var(--muted); font-size: 0.875em; }
 .sd-file.large { width: 3.5em; height: 3.5em; }
 .sd-file.large svg { width: 1.75em; height: 1.75em; }
 .sd-doc-name strong { font-weight: 600; }
@@ -105,6 +108,8 @@
 .sd-dialog-body label { display: flex; flex-direction: column; gap: 0.375em; font-size: 0.8125em; font-weight: 600; }
 .sd-dialog-body input, .sd-dialog-body select { width: 100%; padding: 0.625em; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); color: var(--foreground); font: inherit; font-size: 0.875em; }
 .sd-dialog-body p { margin: 0; font-size: 0.875em; color: var(--muted); }
+.sd-file-field input[type="file"] { padding: 0.5em; cursor: pointer; }
+.sd-file-field small { font-weight: 400; color: var(--muted); }
 .sd-preview-body { align-items: flex-start; }
 .sd-note { font-size: 0.75em !important; }
 .sd-dialog-foot { display: flex; justify-content: flex-end; gap: 0.625em; padding: 1rem 1.25rem; border-top: 1px solid var(--border-soft); }

@@ -2,9 +2,17 @@
 // Files stay in memory and are streamed straight to R2 by the controller.
 const multer = require('multer');
 const ApiError = require('./ApiError');
-const { MAX_PHOTO_BYTES } = require('./storage');
+const { MAX_PHOTO_BYTES, MAX_DOCUMENT_BYTES } = require('./storage');
 
 const IMAGE_TYPES = /^image\/(jpeg|png|webp)$/;
+const DOCUMENT_TYPES = new Set([
+  'image/jpeg', 'image/png', 'image/webp',
+  'application/pdf', 'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain', 'text/csv',
+]);
 
 function imageUpload(field) {
   const upload = multer({
@@ -39,4 +47,38 @@ function imageUpload(field) {
   };
 }
 
-module.exports = { imageUpload };
+/** Multipart document upload middleware (single named field, up to 10 MB). */
+function documentUpload(field) {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 },
+    fileFilter: (_req, file, cb) => {
+      if (DOCUMENT_TYPES.has(file.mimetype)) return cb(null, true);
+      cb(
+        new ApiError(400, 'Unsupported file type. Upload PDF, Word, Excel, text or an image.', {
+          code: 'INVALID_DOCUMENT_TYPE',
+        })
+      );
+    },
+  });
+
+  return (req, res, next) => {
+    upload.single(field)(req, res, (err) => {
+      if (err) {
+        const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+        return next(
+          new ApiError(
+            400,
+            tooLarge
+              ? `Document must be ${MAX_DOCUMENT_BYTES / (1024 * 1024)} MB or smaller.`
+              : 'Document upload failed.',
+            { code: tooLarge ? 'DOCUMENT_TOO_LARGE' : 'INVALID_DOCUMENT' }
+          )
+        );
+      }
+      next();
+    });
+  };
+}
+
+module.exports = { imageUpload, documentUpload };

@@ -16,7 +16,20 @@ const ALLOWED_TYPES = {
   'image/webp': '.webp',
 };
 
+// Accepted document types (staff/business documents).
+const DOCUMENT_TYPES = {
+  ...ALLOWED_TYPES,
+  'application/pdf': '.pdf',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.ms-excel': '.xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'text/plain': '.txt',
+  'text/csv': '.csv',
+};
+
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024; // 10 MB
 
 let client;
 
@@ -80,7 +93,45 @@ async function uploadImage({ folder, salonId, buffer, mimeType }) {
 }
 
 /**
- * Remove an object that was uploaded via `uploadImage`.
+ * Upload a document (PDF, Office, text or image) and return its public URL.
+ * Key layout: {folder}/{salonId}/{uuid}{ext}, same as photos.
+ */
+async function uploadDocument({ folder, salonId, buffer, mimeType, originalName }) {
+  const extension = DOCUMENT_TYPES[mimeType];
+  if (!extension) {
+    throw new ApiError(400, 'Unsupported file type. Upload PDF, Word, Excel, text or an image.', {
+      code: 'INVALID_DOCUMENT_TYPE',
+    });
+  }
+  if (!buffer || !buffer.length) {
+    throw new ApiError(400, 'Document file is empty.', { code: 'INVALID_DOCUMENT' });
+  }
+  if (buffer.length > MAX_DOCUMENT_BYTES) {
+    throw new ApiError(400, 'Document must be 10 MB or smaller.', {
+      code: 'DOCUMENT_TOO_LARGE',
+    });
+  }
+
+  const safeName = (originalName || '')
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9-_ ]/g, '')
+    .trim()
+    .slice(0, 60);
+  const key = `${folder}/${salonId}/${randomUUID()}${safeName ? `-${safeName.replace(/ +/g, '-')}` : ''}${extension}`;
+  await getClient().send(
+    new PutObjectCommand({
+      Bucket: config.r2.bucket,
+      Key: key,
+      Body: buffer,
+      ContentType: mimeType,
+      CacheControl: 'public, max-age=86400',
+    })
+  );
+  return { url: `${config.r2.publicUrl}/${key}`, key };
+}
+
+/**
+ * Remove an object that was uploaded via `uploadImage` / `uploadDocument`.
  * Best-effort: a cleanup failure never blocks a DB update/delete.
  */
 async function deleteImageByUrl(url) {
@@ -107,6 +158,9 @@ async function deleteImageByUrl(url) {
 module.exports = {
   isConfigured,
   uploadImage,
+  uploadDocument,
   deleteImageByUrl,
+  deleteFileByUrl: deleteImageByUrl,
   MAX_PHOTO_BYTES,
+  MAX_DOCUMENT_BYTES,
 };
