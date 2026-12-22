@@ -42,7 +42,10 @@ function StaffListPage() {
 
   useEffect(() => {
     let active = true;
-    void (async () => {
+    // Use a named function + a direct call. An inline `void (async () => {…})()`
+    // was dropped by the bundler from the client build, so the staff + services
+    // APIs never fired on page load (the effect compiled to `() => () => {}`).
+    async function load() {
       try {
         const data = await apiFetch<{ staff: ApiStaff[] }>("/api/v1/staff");
         if (active) setStaff(data.staff);
@@ -58,7 +61,8 @@ function StaffListPage() {
         );
         if (active && Array.isArray(data.services)) setServiceOptions(data.services);
       } catch { /* no services offered yet */ }
-    });
+    }
+    load();
     return () => { active = false; };
   }, []);
 

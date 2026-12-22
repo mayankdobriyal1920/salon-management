@@ -161,16 +161,19 @@ function StaffOverviewPage() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Real salon services feed the Add Staff modal; failure is non-fatal.
+  // Named function + direct call: an inline `void (async () => {…})()` gets
+  // dropped from the client bundle by the bundler, so the API never fires.
   useEffect(() => {
     let active = true;
-    void (async () => {
+    async function loadServices() {
       try {
         const data = await apiFetch<{ services?: Array<{ id: string; name: string }> }>(
           "/api/v1/onboarding/status",
         );
         if (active && Array.isArray(data.services)) setServiceOptions(data.services);
       } catch { /* no services offered yet */ }
-    });
+    }
+    loadServices();
     return () => { active = false; };
   }, []);
 
