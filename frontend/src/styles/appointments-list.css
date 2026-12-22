@@ -142,14 +142,18 @@
 }
 
 .status-chip.confirmed { background: var(--success-soft); color: var(--success-text); border-color: transparent; }
+.status-chip.waiting,
 .status-chip.pending { background: var(--warning-soft); color: var(--warning-text); border-color: transparent; }
 .status-chip.completed { background: var(--info-soft); color: var(--info-text); border-color: transparent; }
-.status-chip.cancelled { background: var(--error-soft); color: var(--error-text); border-color: transparent; }
+.status-chip.cancelled,
+.status-chip.no-show { background: var(--error-soft); color: var(--error-text); border-color: transparent; }
 
 .status-chip.confirmed span { background: var(--surface); color: var(--success-text); }
+.status-chip.waiting span,
 .status-chip.pending span { background: var(--surface); color: var(--warning-text); }
 .status-chip.completed span { background: var(--surface); color: var(--info-text); }
-.status-chip.cancelled span { background: var(--surface); color: var(--error-text); }
+.status-chip.cancelled span,
+.status-chip.no-show span { background: var(--surface); color: var(--error-text); }
 
 .status-chip.active:not(.all) {
   box-shadow: 0 0 0 2px var(--primary-light);
@@ -341,9 +345,23 @@
 }
 
 .list-status.confirmed { background: var(--success-soft); color: var(--success-text); }
+.list-status.waiting,
 .list-status.pending { background: var(--warning-soft); color: var(--warning-text); }
 .list-status.completed { background: var(--info-soft); color: var(--info-text); }
-.list-status.cancelled { background: var(--error-soft); color: var(--error-text); }
+.list-status.cancelled,
+.list-status.no-show { background: var(--error-soft); color: var(--error-text); }
+
+/* Notes shown in the details panel facts list. */
+.list-notes-block { padding: 0.375em 0; }
+.list-notes-block > span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.list-notes-block p { margin: 0.25em 0 0; font-size: 0.875em; line-height: 1.5; }
 
 /* Row action buttons */
 .list-table .actions-cell {
@@ -388,6 +406,9 @@
 }
 
 .row-menu button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375em;
   width: 100%;
   justify-content: flex-start;
   border: 0;
@@ -403,6 +424,12 @@
 .row-menu button:hover:not(:disabled) {
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.row-menu button.danger { color: var(--error-text); }
+.row-menu button.danger:hover:not(:disabled) {
+  background: var(--error-soft);
+  color: var(--error-text);
 }
 
 .row-menu button svg {
@@ -577,6 +604,11 @@
 
 .list-contact-actions button.whatsapp {
   color: var(--success-text);
+}
+
+.list-contact-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .list-facts {
