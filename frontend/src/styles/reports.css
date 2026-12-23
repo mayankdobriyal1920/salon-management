@@ -1,0 +1,167 @@
+/* Reports & Analytics dashboard */
+
+.rp-page {
+  width: min(100%, 1440px); margin: 0 auto;
+  color: var(--foreground); font-family: var(--font-body);
+}
+.rp-intro {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;
+}
+.rp-intro h1 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.035em; }
+.rp-intro p { margin: 0.375rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+.rp-intro-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.rp-intro-actions button {
+  display: inline-flex; align-items: center; gap: 0.4375rem;
+  padding: 0.5rem 0.875rem; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--surface);
+  color: var(--foreground); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+}
+.rp-intro-actions button:hover { background: var(--surface-muted); }
+.rp-intro-actions button.active {
+  border-color: transparent; background: var(--primary-soft); color: var(--primary-strong);
+}
+.rp-intro-actions button.primary {
+  border: 0; background: var(--primary-strong); color: var(--text-inverse);
+}
+.rp-intro-actions svg { width: 0.9375rem; height: 0.9375rem; }
+.rp-date-range {
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  padding: 0 0.5rem; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--surface);
+  color: var(--muted); font-size: 0.8125rem;
+}
+.rp-date-range input {
+  height: 2.125rem; border: 0; background: transparent;
+  color: var(--foreground); font: inherit; font-size: 0.8125rem;
+}
+
+/* Tabs ------------------------------------------------------------------- */
+.rp-tabs {
+  display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 1.125rem;
+  border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;
+}
+.rp-tabs button {
+  display: inline-flex; align-items: center; gap: 0.4375rem;
+  padding: 0.5rem 0.875rem; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--surface);
+  color: var(--foreground); font: inherit; font-size: 0.8125rem;
+  font-weight: 600; cursor: pointer;
+}
+.rp-tabs button:hover { background: var(--surface-muted); }
+.rp-tabs button.active {
+  border-color: transparent;
+  background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
+  color: var(--text-inverse);
+}
+.rp-tabs svg { width: 0.9375rem; height: 0.9375rem; }
+
+/* KPI cards -------------------------------------------------------------- */
+.rp-kpis {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.875rem; margin-bottom: 1rem;
+}
+.rp-kpi {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 1rem 1.125rem; border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card); background: var(--surface);
+  box-shadow: 0 2px 6px #7056da0d;
+}
+.rp-kpi-icon {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 2.75rem; height: 2.75rem; border-radius: var(--radius-control);
+  background: var(--primary-soft); color: var(--primary);
+}
+.rp-kpi-icon.green { background: var(--success-soft); color: var(--success-text); }
+.rp-kpi-icon.orange { background: var(--warning-soft); color: var(--warning-text); }
+.rp-kpi-icon.red { background: var(--error-soft); color: var(--error-text); }
+.rp-kpi-icon svg { width: 1.375rem; height: 1.375rem; }
+.rp-kpi > div { display: flex; flex-direction: column; min-width: 0; }
+.rp-kpi > div > span { color: var(--muted); font-size: 0.8125rem; }
+.rp-kpi > div > strong { font-size: 1.3125rem; font-weight: 800; letter-spacing: -0.02em; }
+
+/* Grid / panels ---------------------------------------------------------- */
+.rp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.rp-grid-3 { grid-template-columns: 2fr 1fr; }
+.rp-panel {
+  min-width: 0; border: 1px solid var(--border-soft); border-radius: var(--radius-card);
+  background: var(--surface); box-shadow: 0 2px 6px #7056da0d; overflow: hidden;
+}
+.rp-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.875rem 1rem; border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-muted);
+}
+.rp-panel-head h2 { margin: 0; font-size: 0.9375rem; font-weight: 800; }
+.rp-panel-head small { color: var(--muted); font-size: 0.75rem; }
+.rp-panel-body { padding: 1rem; }
+
+/* Bar lists -------------------------------------------------------------- */
+.rp-bars { display: flex; flex-direction: column; gap: 0.6875rem; }
+.rp-bar-row { display: flex; flex-direction: column; gap: 0.3125rem; }
+.rp-bar-label {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.5rem; font-size: 0.8125rem;
+}
+.rp-bar-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-bar-label strong { flex-shrink: 0; font-weight: 700; }
+.rp-bar-track { height: 0.4375rem; border-radius: 1rem; background: var(--surface-muted); overflow: hidden; }
+.rp-bar-fill { height: 100%; border-radius: 1rem; background: var(--primary-strong); }
+.rp-bar-fill.green { background: var(--success-text); }
+.rp-bar-fill.orange { background: var(--warning-text); }
+.rp-bar-fill.red { background: var(--error-text); }
+.rp-empty { color: var(--muted); font-size: 0.8125rem; text-align: center; padding: 1rem 0; }
+
+/* Daily trend (vertical bars) -------------------------------------------- */
+.rp-trend {
+  display: flex; align-items: flex-end; gap: 0.25rem;
+  min-height: 9.5rem; padding-top: 0.5rem; overflow-x: auto;
+}
+.rp-trend-col {
+  display: flex; flex-direction: column; align-items: center; gap: 0.375rem;
+  flex: 1 0 1.5rem; min-width: 1.5rem;
+}
+.rp-trend-pair { display: flex; align-items: flex-end; gap: 0.125rem; height: 7.5rem; }
+.rp-trend-bar { width: 0.625rem; border-radius: 0.25rem 0.25rem 0 0; background: var(--primary-strong); min-height: 2px; }
+.rp-trend-bar.expense { background: var(--error-text); opacity: 0.75; }
+.rp-trend-label { color: var(--muted); font-size: 0.6875rem; white-space: nowrap; }
+.rp-legend { display: flex; gap: 0.75rem; margin-bottom: 0.5rem; font-size: 0.75rem; color: var(--muted); }
+.rp-legend i { display: inline-block; width: 0.5625rem; height: 0.5625rem; border-radius: 2px; margin-right: 0.3125rem; }
+.rp-legend i.rev { background: var(--primary-strong); }
+.rp-legend i.exp { background: var(--error-text); }
+
+/* Tables ----------------------------------------------------------------- */
+.rp-table-wrap { overflow-x: auto; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.rp-table th {
+  padding: 0.5625rem 0.75rem; border-bottom: 1px solid var(--border);
+  color: var(--muted); font-size: 0.75rem; font-weight: 700;
+  text-align: left; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap;
+}
+.rp-table td { padding: 0.5625rem 0.75rem; border-bottom: 1px solid var(--border-soft); }
+.rp-table td:last-child, .rp-table th:last-child { text-align: right; }
+.rp-table tbody tr:hover { background: var(--surface-muted); }
+.rp-table td strong { font-weight: 700; }
+.rp-table small { display: block; color: var(--muted); font-size: 0.75rem; }
+.rp-pill {
+  display: inline-block; padding: 0.125rem 0.5rem; border-radius: 1rem;
+  background: var(--primary-soft); color: var(--primary-strong);
+  font-size: 0.75rem; font-weight: 700; text-transform: capitalize;
+}
+.rp-nothing { padding: 2.5rem; color: var(--muted); text-align: center; }
+.rp-nothing button {
+  margin-left: 0.5rem; padding: 0.375rem 0.75rem; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--surface);
+  color: var(--foreground); font: inherit; cursor: pointer;
+}
+.rp-toast {
+  position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 100;
+  padding: 0.6875rem 1.125rem; border-radius: var(--radius-control);
+  background: var(--foreground); color: var(--surface);
+  font-size: 0.875rem; font-weight: 600; box-shadow: var(--shadow-overlay);
+}
+
+@media (max-width: 980px) {
+  .rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-grid, .rp-grid-3 { grid-template-columns: 1fr; }
+}
