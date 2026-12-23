@@ -30,7 +30,7 @@ const SUB_NAV_TABS: Array<{
   { label: "Staff List", icon: Users, href: "/staff/list" },
   { label: "Attendance", icon: CalendarDays, href: "/staff/attendance" },
   { label: "Commission & Incentives", icon: HandCoins, href: "/staff/commission" },
-  { label: "Performance", icon: BarChart3, href: "/staff/performancea" },
+  { label: "Performance", icon: BarChart3, href: "/staff/performance" },
   { label: "Documents", icon: FileText, href: "/staff/documents" },
 ];
 

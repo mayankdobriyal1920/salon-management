@@ -272,7 +272,7 @@ function StaffOverviewPage() {
   const QUICK_ACTIONS: Array<{ label: string; icon: LucideIcon; href: string }> = [
     { label: "Mark Attendance", icon: CalendarCheck, href: "/staff/attendance" },
     { label: "Set Commission", icon: HandCoins, href: "/staff/commission" },
-    { label: "Performance", icon: BarChart3, href: "/staff/performancea" },
+    { label: "Performance", icon: BarChart3, href: "/staff/performance" },
     { label: "Documents", icon: FileText, href: "/staff/documents" },
     { label: "Staff List", icon: Users, href: "/staff/list" },
     { label: "Appointments", icon: CalendarDays, href: "/appointments" },
