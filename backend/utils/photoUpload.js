@@ -81,4 +81,24 @@ function documentUpload(field) {
   };
 }
 
-module.exports = { imageUpload, documentUpload };
+/** Parse multipart form fields without accepting any uploaded files. */
+function fieldsOnly() {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { files: 0 },
+  });
+  return (req, res, next) => {
+    upload.none()(req, res, (err) => {
+      if (err) {
+        return next(
+          new ApiError(400, 'Could not read the request fields.', {
+            code: 'INVALID_FORM',
+          })
+        );
+      }
+      next();
+    });
+  };
+}
+
+module.exports = { imageUpload, documentUpload, fieldsOnly };

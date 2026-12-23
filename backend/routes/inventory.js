@@ -1,10 +1,13 @@
 const { Router } = require('express');
 const asyncHandler = require('../utils/asyncHandler');
 const inventoryProductController = require('../controllers/inventoryProductController');
+const purchaseOrderRoute = require('./purchaseOrders');
 const { requireAuth } = require('../middleware/auth');
 const { imageUpload } = require('../utils/photoUpload');
 
 const router = Router();
+
+router.use('/purchase-orders', purchaseOrderRoute);
 
 // Every inventory route is tenant-scoped by the JWT's salon claim.
 router.get('/products', requireAuth, asyncHandler(inventoryProductController.list));
