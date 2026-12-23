@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/auth-client";
 import { useConfirmStore } from "@/store/confirmStore";
 import PurchaseOrderModal, { type PurchaseOrderFormValues } from "./purchase-order-modal";
+import SupplierFormModal, { type SupplierFormValues } from "./supplier-form-modal";
 import {
   ArrowDownToLine,
   Bell,
@@ -25,6 +26,7 @@ import {
   Search,
   SlidersHorizontal,
   ScanLine,
+  Trash2,
   Upload,
   UsersRound,
   X,
@@ -115,18 +117,31 @@ interface PurchaseOrder {
   items: PurchaseOrderItem[];
 }
 
+/** Supplier profile as returned by GET /api/v1/inventory/suppliers. */
 export interface Supplier {
-  id: number;
+  id: string;
+  code: string;
   name: string;
+  type: "Product Supplier" | "Brand Distributor" | "Distributor" | "General Supplier";
+  status: "Active" | "On Hold" | "Inactive" | "Draft";
+  storedStatus: string;
+  category: string | null;
   contact: string;
   phone: string;
   email: string;
-  type?: "Product Supplier" | "Brand Distributor" | "Distributor" | "General Supplier";
-  code?: string;
-  status?: "Active" | "On Hold" | "Inactive";
-  category?: string;
-  location?: string;
-  gstin?: string;
+  billingAddress: string;
+  sameAsBilling: boolean;
+  shippingAddress: string | null;
+  location: string;
+  gstin: string | null;
+  pan: string | null;
+  paymentTerms: string;
+  creditLimit: number;
+  deliveryLeadDays: number;
+  currency: string;
+  notes: string;
+  attachmentUrl: string | null;
+  createdAt: string;
 }
 
 /** Product row as returned by the API (adds optional uploaded photo). */
@@ -144,7 +159,7 @@ type DialogMode =
   | { type: "view"; product: Product }
   | { type: "adjust"; productId: string | null }
   | { type: "order"; productId: string | null }
-  | { type: "supplier" }
+  | { type: "supplier"; supplier: Supplier | null }
   | { type: "report" };
 
 const TABS: Array<{ label: InventoryTab; icon: typeof Package }> = [
@@ -173,31 +188,11 @@ function today(): string {
   return daysFromNow(0);
 }
 
-function seedSuppliers(): Supplier[] {
-  const initial: Supplier[] = [
-    { id: 37, code: "SUP-0037", name: "Beauty Supplies Pvt. Ltd.", type: "Product Supplier", contact: "Rakesh Mehta", phone: "+91 98765 43210", email: "sales@beautysupplies.in", gstin: "27AABCB1234F1Z5", category: "Hair Care", location: "Pune", status: "Active" },
-    { id: 36, code: "SUP-0036", name: "L’Oréal India Pvt. Ltd.", type: "Brand Distributor", contact: "Priya Desai", phone: "+91 98201 77821", email: "orders@loreal.in", gstin: "27AAACL0171N1Z4", category: "Hair Care", location: "Mumbai", status: "Active" },
-    { id: 35, code: "SUP-0035", name: "Schwarzkopf Professional", type: "Brand Distributor", contact: "Anil Kapoor", phone: "+91 98190 33445", email: "b2b@schwarzkopf.in", gstin: "27AABCS9823K1Z6", category: "Hair Care", location: "Mumbai", status: "Active" },
-    { id: 34, code: "SUP-0034", name: "Matrix Haircare Distributors", type: "Distributor", contact: "Sanjay Verma", phone: "+91 98672 11009", email: "sales@matrixhair.in", gstin: "27AAECM4455P1Z1", category: "Hair Care", location: "Pune", status: "Active" },
-    { id: 33, code: "SUP-0033", name: "Lotus Herbals Pvt. Ltd.", type: "Product Supplier", contact: "Neha Joshi", phone: "+91 98920 55678", email: "orders@lotusherbals.in", gstin: "27AABCL9987Q1Z2", category: "Skin Care", location: "Pune", status: "Active" },
-    { id: 32, code: "SUP-0032", name: "Rica Wax India", type: "Product Supplier", contact: "Vikram Sinha", phone: "+91 99308 44122", email: "support@ricawax.in", gstin: "27AAHCR2215L1Z8", category: "Waxing", location: "Mumbai", status: "On Hold" },
-    { id: 31, code: "SUP-0031", name: "O3+ Professional", type: "Brand Distributor", contact: "Kavita Rai", phone: "+91 98102 77660", email: "b2b@o3plus.in", gstin: "27AAACO3321M1Z7", category: "Skin Care", location: "Delhi", status: "Active" },
-    { id: 30, code: "SUP-0030", name: "Generic Supplies Co.", type: "General Supplier", contact: "Manoj Iyer", phone: "+91 98500 22991", email: "info@genericsupplies.in", gstin: "27AABCG7711R1Z3", category: "Salon Essentials", location: "Pune", status: "Active" },
-  ];
-  const extra = Array.from({ length: 28 }, (_, index): Supplier => ({
-    id: 29 - index,
-    code: `SUP-${String(29 - index).padStart(4, "0")}`,
-    name: `Salon Supplier ${String(index + 1).padStart(2, "0")}`,
-    type: (["Product Supplier", "Brand Distributor", "Distributor", "General Supplier"] as const)[index % 4],
-    contact: ["Aarav Shah", "Meera Patel", "Rohan Mehta"][index % 3],
-    phone: `+91 98000 ${String(10000 + index).slice(-5)}`,
-    email: `orders${index + 1}@supplier.example`,
-    gstin: `27AABCS${String(9000 + index)}K1Z1`,
-    category: CATEGORIES[index % CATEGORIES.length],
-    location: ["Pune", "Mumbai", "Delhi"][index % 3],
-    status: index < 25 ? "Active" : "Inactive",
-  }));
-  return [...initial, ...extra];
+function statusToStored(status: SupplierFormValues["status"]): string {
+  if (status === "On Hold") return "on_hold";
+  if (status === "Inactive") return "inactive";
+  if (status === "Draft") return "draft";
+  return "active";
 }
 
 function stockState(product: Product): StockState {
@@ -236,7 +231,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
   const [products, setProducts] = useState<ApiProduct[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
-  const [suppliers, setSuppliers] = useState<Supplier[]>(seedSuppliers);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<InventoryTab>(initialTab);
@@ -259,15 +254,17 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
       setLoading(true);
       setLoadError(null);
       try {
-        const [productData, movementData, orderData] = await Promise.all([
+        const [productData, movementData, orderData, supplierData] = await Promise.all([
           apiFetch<{ products: ApiProduct[] }>("/api/v1/inventory/products"),
           apiFetch<{ movements: Movement[] }>("/api/v1/inventory/movements"),
           apiFetch<{ orders: PurchaseOrder[] }>("/api/v1/inventory/purchase-orders"),
+          apiFetch<{ suppliers: Supplier[] }>("/api/v1/inventory/suppliers"),
         ]);
         if (active) {
           setProducts(productData.products);
           setMovements(movementData.movements);
           setOrders(orderData.orders);
+          setSuppliers(supplierData.suppliers);
         }
       } catch (err) {
         if (active) {
@@ -286,27 +283,21 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     setLoading(true);
     setLoadError(null);
     try {
-      const [productData, movementData, orderData] = await Promise.all([
+      const [productData, movementData, orderData, supplierData] = await Promise.all([
         apiFetch<{ products: ApiProduct[] }>("/api/v1/inventory/products"),
         apiFetch<{ movements: Movement[] }>("/api/v1/inventory/movements"),
         apiFetch<{ orders: PurchaseOrder[] }>("/api/v1/inventory/purchase-orders"),
+        apiFetch<{ suppliers: Supplier[] }>("/api/v1/inventory/suppliers"),
       ]);
       setProducts(productData.products);
       setMovements(movementData.movements);
       setOrders(orderData.orders);
+      setSuppliers(supplierData.suppliers);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Could not load inventory.");
     } finally {
       setLoading(false);
     }
-  }
-
-  // Local-only state for the Purchase Orders / Suppliers mock tabs.
-  // Products, adjustments and stock movements are served by the API.
-  function persist(next: { orders?: PurchaseOrder[]; suppliers?: Supplier[] }): boolean {
-    if (next.orders) setOrders(next.orders);
-    if (next.suppliers) setSuppliers(next.suppliers);
-    return true;
   }
 
   function notify(message: string) {
@@ -377,7 +368,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
         ]
       : activeTab === "Purchase Orders"
         ? [["PO Number", "Products", "Supplier", "Quantity", "Amount", "Received", "Status", "Expected Date", "Created"], ...orders.map((order) => [order.poNumber, order.items.map((item) => item.productName).join("; "), order.supplier, order.quantity, order.amount, order.received, order.status, order.expectedDate, order.createdAt])]
-        : [["Supplier ID", "Supplier", "Type", "Contact", "Phone", "Email", "GSTIN", "Category", "Location", "Status"], ...suppliers.map((supplier) => [supplier.code ?? "", supplier.name, supplier.type ?? "", supplier.contact, supplier.phone, supplier.email, supplier.gstin ?? "", supplier.category ?? "", supplier.location ?? "", supplier.status ?? "Active"])];
+        : [["Supplier ID", "Supplier", "Type", "Contact", "Phone", "Email", "GSTIN", "Category", "Address", "Status"], ...suppliers.map((supplier) => [supplier.code, supplier.name, supplier.type, supplier.contact, supplier.phone, supplier.email, supplier.gstin ?? "", supplier.category ?? "", supplier.billingAddress, supplier.status])];
     const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -527,18 +518,73 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     }
   }
 
-  function saveSupplier(supplier: Omit<Supplier, "id">) {
-    const id = Math.max(0, ...suppliers.map((item) => item.id)) + 1;
-    const created = {
-      ...supplier,
-      id,
-      code: `SUP-${String(id).padStart(4, "0")}`,
-      type: supplier.type ?? "Product Supplier",
-      status: supplier.status ?? "Active",
-    };
-    const saved = persist({ suppliers: [created, ...suppliers] });
+  /** Next SUP-#### code based on the highest numeric suffix in use. */
+  const initialSupplierCode = useMemo(() => {
+    const max = suppliers.reduce((highest, supplier) => {
+      const digits = Number(supplier.code.replace(/\D/g, ""));
+      return Number.isFinite(digits) ? Math.max(highest, digits) : highest;
+    }, 37);
+    return `SUP-${String(max + 1).padStart(4, "0")}`;
+  }, [suppliers]);
+
+  /** Creates (POST) or updates (PATCH) a supplier profile via multipart. */
+  async function saveSupplier(values: SupplierFormValues, editing: Supplier | null) {
+    const form = new FormData();
+    form.set("supplierCode", values.supplierCode);
+    form.set("name", values.name);
+    form.set("type", values.type);
+    form.set("status", statusToStored(values.status));
+    form.set("category", values.category || "");
+    form.set("contact", values.contact);
+    form.set("phone", values.phone);
+    form.set("email", values.email);
+    form.set("billingAddress", values.billingAddress);
+    form.set("sameAsBilling", String(values.sameAsBilling));
+    form.set("shippingAddress", values.shippingAddress);
+    form.set("gstin", values.gstin);
+    form.set("pan", values.pan);
+    form.set("paymentTerms", values.paymentTerms);
+    form.set("creditLimit", String(values.creditLimit));
+    form.set("deliveryLeadDays", String(values.deliveryLeadDays));
+    form.set("currency", values.currency);
+    form.set("notes", values.notes);
+    if (values.attachmentFile) form.set("attachment", values.attachmentFile);
+    if (values.removeAttachment) form.set("removeAttachment", "true");
+
+    const data = editing
+      ? await apiFetch<{ supplier: Supplier }>(
+          `/api/v1/inventory/suppliers/${editing.id}`,
+          { method: "PATCH", body: form },
+        )
+      : await apiFetch<{ supplier: Supplier }>(
+          "/api/v1/inventory/suppliers",
+          { method: "POST", body: form },
+        );
+    setSuppliers((current) => editing
+      ? current.map((item) => item.id === data.supplier.id ? data.supplier : item)
+      : [data.supplier, ...current]);
     setDialog(null);
-    if (saved) notify(`${supplier.name} added.`);
+    notify(values.status === "Draft"
+      ? `${values.name} saved as a draft.`
+      : `${values.name} ${editing ? "updated." : "added."}`);
+  }
+
+  /** Deletes a supplier via the global custom confirm popup. */
+  async function removeSupplier(supplier: Supplier) {
+    const confirmed = await confirmDialog({
+      title: "Delete supplier?",
+      message: `${supplier.name} (${supplier.code}) will be permanently removed. This action cannot be undone.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      await apiFetch(`/api/v1/inventory/suppliers/${supplier.id}`, { method: "DELETE" });
+      setSuppliers((current) => current.filter((item) => item.id !== supplier.id));
+      notify(`${supplier.name} deleted.`);
+    } catch {
+      notify("Could not delete the supplier.");
+    }
   }
 
   /** Deletes via the global custom confirm popup (never window.confirm). */
@@ -569,7 +615,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
   const tabActions = activeTab === "Purchase Orders"
     ? [{ label: "Create Purchase Order", action: () => setDialog({ type: "order", productId: null }) }]
     : activeTab === "Suppliers"
-      ? [{ label: "Add Supplier", action: () => setDialog({ type: "supplier" }) }]
+      ? [{ label: "Add Supplier", action: () => setDialog({ type: "supplier", supplier: null }) }]
       : [];
   const orderCounts = {
     pending: orders.filter((item) => item.status === "Pending").length,
@@ -799,6 +845,8 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
             orders={orders}
             suppliers={suppliers}
             onReceive={receiveOrder}
+            onEditSupplier={(supplier) => setDialog({ type: "supplier", supplier })}
+            onDeleteSupplier={(supplier) => void removeSupplier(supplier)}
             onViewProduct={(productId) => {
               const product = products.find((item) => String(item.id) === String(productId));
               if (product) setDialog({ type: "view", product });
@@ -816,7 +864,6 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
           onClose={() => setDialog(null)}
           onSaveProduct={saveProduct}
           onAdjust={adjustStock}
-          onSaveSupplier={saveSupplier}
           onStartAdjustment={(productId) => setDialog({ type: "adjust", productId })}
         />
       )}
@@ -828,6 +875,14 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
           suppliers={suppliers}
           onClose={() => setDialog(null)}
           onSave={savePurchaseOrder}
+        />
+      )}
+      {dialog?.type === "supplier" && (
+        <SupplierFormModal
+          initialCode={initialSupplierCode}
+          supplier={dialog.supplier}
+          onClose={() => setDialog(null)}
+          onSave={(values) => saveSupplier(values, dialog.supplier)}
         />
       )}
       {toast && <div className="inventory-toast" role="status">{toast}</div>}
@@ -866,12 +921,16 @@ function AuxiliaryTab({
   orders,
   suppliers,
   onReceive,
+  onEditSupplier,
+  onDeleteSupplier,
   onViewProduct,
 }: {
   tab: InventoryTab;
   orders: PurchaseOrder[];
   suppliers: Supplier[];
   onReceive: (id: string) => void;
+  onEditSupplier: (supplier: Supplier) => void;
+  onDeleteSupplier: (supplier: Supplier) => void;
   onViewProduct: (id: number | string) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -959,14 +1018,20 @@ function AuxiliaryTab({
     <AuxiliaryPanel title="Supplier Directory" empty={!supplierRows.length} emptyMessage="No suppliers match these filters.">
       {toolbar}
       <div className="inventory-data-wrap"><table className="inventory-data-table supplier-table">
-        <thead><tr><th>Supplier ID</th><th>Supplier Name</th><th>Supplier Type</th><th>Contact Person</th><th>Category</th><th>Location</th><th>Phone / Email</th><th>Status</th></tr></thead>
+        <thead><tr><th>Supplier ID</th><th>Supplier Name</th><th>Supplier Type</th><th>Contact Person</th><th>Category</th><th>Location</th><th>Phone / Email</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{supplierRows.slice(start, end).map((item) => (
           <tr key={item.id}>
-            <td className="inventory-mono">{item.code ?? `SUP-${String(item.id).padStart(4, "0")}`}</td>
+            <td className="inventory-mono">{item.code}</td>
             <td><strong>{item.name}</strong><small>{item.gstin ?? "GSTIN not provided"}</small></td>
-            <td>{item.type ?? "Product Supplier"}</td><td>{item.contact}</td><td>{item.category ?? "—"}</td><td>{item.location ?? "—"}</td>
+            <td>{item.type}</td><td>{item.contact}</td><td>{item.category ?? "—"}</td><td>{item.billingAddress}</td>
             <td><span>{item.phone}</span><small>{item.email}</small></td>
-            <td><span className={`inventory-status ${(item.status ?? "Active").toLowerCase().replaceAll(" ", "-")}`}>{item.status ?? "Active"}</span></td>
+            <td><span className={`inventory-status ${item.storedStatus}`}>{item.status}</span></td>
+            <td>
+              <div className="inventory-row-actions">
+                <button type="button" aria-label={`Edit ${item.name}`} title="Edit supplier" onClick={() => onEditSupplier(item)}><Pencil aria-hidden="true" /></button>
+                <button type="button" className="danger" aria-label={`Delete ${item.name}`} title="Delete supplier" onClick={() => onDeleteSupplier(item)}><Trash2 aria-hidden="true" /></button>
+              </div>
+            </td>
           </tr>
         ))}</tbody>
       </table></div>
@@ -1003,7 +1068,6 @@ function InventoryDialog({
   onClose,
   onSaveProduct,
   onAdjust,
-  onSaveSupplier,
   onStartAdjustment,
 }: {
   mode: DialogMode;
@@ -1013,7 +1077,6 @@ function InventoryDialog({
   onClose: () => void;
   onSaveProduct: (product: SaveProductInput, id: string | null, draft: boolean) => Promise<void>;
   onAdjust: (id: string, direction: "in" | "out", quantity: number, reason: string) => Promise<void>;
-  onSaveSupplier: (supplier: Omit<Supplier, "id">) => void;
   onStartAdjustment: (productId: string) => void;
 }) {
   const title = mode.type === "product"
@@ -1037,7 +1100,6 @@ function InventoryDialog({
           {mode.type === "product" && <ProductForm product={mode.product} suppliers={suppliers} onClose={onClose} onSave={onSaveProduct} />}
           {mode.type === "view" && <ProductDetails product={mode.product} movements={movements} onAdjust={() => onStartAdjustment(mode.product.id)} />}
           {mode.type === "adjust" && <AdjustmentForm products={products} productId={mode.productId} onClose={onClose} onSave={onAdjust} />}
-          {mode.type === "supplier" && <SupplierForm onClose={onClose} onSave={onSaveSupplier} />}
           {mode.type === "report" && <ReportSummary products={products} movements={movements} />}
         </div>
       </section>
@@ -1294,45 +1356,6 @@ function AdjustmentForm({
       <FormField label="Reason"><input name="reason" maxLength={80} defaultValue="Stock count" /></FormField>
       {error && <p className="inventory-form-error" role="alert">{error}</p>}
       <div className="inventory-dialog-actions"><button type="button" className="inventory-button" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="inventory-button primary" disabled={saving}>{saving ? "Saving…" : "Save Adjustment"}</button></div>
-    </form>
-  );
-}
-
-function SupplierForm({
-  onClose,
-  onSave,
-}: {
-  onClose: () => void;
-  onSave: (supplier: Omit<Supplier, "id">) => void;
-}) {
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    onSave({
-      name: String(data.get("name") ?? "").trim(),
-      contact: String(data.get("contact") ?? "").trim(),
-      phone: String(data.get("phone") ?? "").trim(),
-      email: String(data.get("email") ?? "").trim(),
-      type: String(data.get("type") ?? "Product Supplier") as Supplier["type"],
-      category: String(data.get("category") ?? ""),
-      location: String(data.get("location") ?? "").trim(),
-      gstin: String(data.get("gstin") ?? "").trim(),
-      status: "Active",
-    });
-  }
-  return (
-    <form className="inventory-form" onSubmit={submit}>
-      <div className="inventory-form-grid">
-        <FormField label="Supplier Name" required><input name="name" required maxLength={80} /></FormField>
-        <FormField label="Supplier Type" required><select name="type"><option>Product Supplier</option><option>Brand Distributor</option><option>Distributor</option><option>General Supplier</option></select></FormField>
-        <FormField label="Contact Person" required><input name="contact" required maxLength={80} /></FormField>
-        <FormField label="Phone" required><input name="phone" type="tel" required maxLength={30} /></FormField>
-        <FormField label="Email"><input name="email" type="email" maxLength={120} /></FormField>
-        <FormField label="GSTIN"><input name="gstin" maxLength={20} /></FormField>
-        <FormField label="Product Category"><select name="category"><option value="">Select category</option>{CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></FormField>
-        <FormField label="Location"><input name="location" maxLength={80} placeholder="City, State" /></FormField>
-      </div>
-      <div className="inventory-dialog-actions"><button type="button" className="inventory-button" onClick={onClose}>Cancel</button><button type="submit" className="inventory-button primary">Add Supplier</button></div>
     </form>
   );
 }
