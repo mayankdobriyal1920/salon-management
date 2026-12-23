@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
@@ -9,12 +10,13 @@ import {
   Users as UsersIcon2,
   BarChart3,
   Receipt,
+  RefreshCw,
   Wallet,
   Zap,
 } from "lucide-react";
+import { apiFetch } from "@/lib/auth-client";
 import "../../styles/dashboard.css";
 
-// Simple placeholder icons
 function CalendarPlus({ ...props }: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -28,160 +30,248 @@ function CalendarPlus({ ...props }: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-const TODAYS_APPOINTMENTS = [
-  { time: "10:00 AM", customer: "Rohit Verma", service: "Haircut + Beard Trim", staff: "Aman", avatar: "/dashboard/dashboard-3.png", status: "In Service" },
-  { time: "10:30 AM", customer: "Priya Sharma", service: "Hair Colour", staff: "Neha", avatar: "/dashboard/dashboard-4.png", status: "In Service" },
-  { time: "11:00 AM", customer: "Vikas Jain", service: "Haircut", staff: "Raj", avatar: "/dashboard/dashboard-5.png", status: "Waiting" },
-  { time: "11:30 AM", customer: "Sneha Gupta", service: "Facial", staff: "Pooja", avatar: "/dashboard/dashboard-6.png", status: "Confirmed" },
-  { time: "12:00 PM", customer: "Karan Mehta", service: "Hair Spa", staff: "Aman", avatar: "/dashboard/dashboard-7.png", status: "Confirmed" },
-];
+interface DashboardData {
+  today: string;
+  user: { fullName: string; salonName: string | null };
+  stats: {
+    todayRevenue: number; yesterdayRevenue: number; revenueChangePct: number;
+    todayBills: number; todayAppointments: number; yesterdayAppointments: number;
+    appointmentsChangePct: number; walkIns: number; servicesCompleted: number;
+    todayExpenses: number; lowStock: number; outOfStock: number;
+  };
+  revenueTrend: Array<{ date: string; revenue: number; bills: number }>;
+  todayAppointments: Array<{
+    id: string; time: string; customerName: string; services: string;
+    staffName: string; status: string; storedStatus: string; customerType: string;
+  }>;
+  recentBills: Array<{
+    id: string; billNumber: string; customerName: string;
+    amount: number; paymentMethod: string; createdAt: string;
+  }>;
+}
 
-const RECENT_BILLS = [
-  { no: "SD-1028", customer: "Anjali Singh", amount: "₹800", payment: "UPI", time: "11:42 AM" },
-  { no: "SD-1027", customer: "Karan Mehta", amount: "₹350", payment: "Cash", time: "11:20 AM" },
-  { no: "SD-1026", customer: "Vikas Jain", amount: "₹1,200", payment: "Card", time: "10:55 AM" },
-  { no: "SD-1025", customer: "Rohit Verma", amount: "₹350", payment: "UPI", time: "10:30 AM" },
-  { no: "SD-1024", customer: "Priya Sharma", amount: "₹2,200", payment: "Card", time: "10:05 AM" },
-];
+function money(value: number): string {
+  return `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
 
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good Morning";
+  if (hour < 17) return "Good Afternoon";
+  return "Good Evening";
+}
+
+function trendClass(pct: number): string {
+  return `dashboard-stat-trend ${pct >= 0 ? "positive" : "negative"}`;
+}
+
+function trendText(pct: number): string {
+  return `${pct >= 0 ? "↑ +" : "↓ "}${pct}% vs yesterday`;
+}
+
+function statusPill(status: string): string {
+  if (status === "completed") return "mint";
+  if (status === "waiting") return "yellow";
+  if (status === "confirmed") return "lavender";
+  if (status === "cancelled" || status === "no-show") return "red";
+  return "mint";
+}
+
+function paymentPill(method: string): string {
+  if (method === "cash") return "mint";
+  if (method === "card") return "blue";
+  return "lavender";
+}
+
+/** Live salon dashboard — all stats, chart and tables from /api/v1/dashboard. */
 function DashboardPage() {
   const router = useRouter();
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [range, setRange] = useState<7 | 30>(7);
 
-  // The shared sidebar and header come from AppShell, exactly like the
-  // appointments page — this component renders content only.
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const result = await apiFetch<DashboardData>("/api/v1/dashboard");
+        if (active) { setData(result); setError(null); }
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : "Could not load dashboard.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+
+  async function retryLoad() {
+    setLoading(true);
+    try {
+      const result = await apiFetch<DashboardData>("/api/v1/dashboard");
+      setData(result);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load dashboard.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (loading) return <div className="dashboard-page"><p className="dashboard-link">Loading dashboard…</p></div>;
+  if (error || !data) {
+    return (
+      <div className="dashboard-page">
+        <p className="dashboard-link">
+          {error}{" "}
+          <button type="button" onClick={() => void retryLoad()}><RefreshCw aria-hidden="true" /> Retry</button>
+        </p>
+      </div>
+    );
+  }
+
+  const firstName = (data.user.fullName || "there").split(" ")[0];
+  const series = data.revenueTrend.slice(-range);
+  const rangeTotal = series.reduce((sum, point) => sum + point.revenue, 0);
+  const maxRevenue = Math.max(...series.map((point) => point.revenue), 1);
+
+  // Build a responsive SVG sparkline from the real daily revenue series.
+  const width = 540;
+  const height = 100;
+  const chartPoints = series.length
+    ? series.map((point, index) => ({
+        x: series.length === 1 ? width / 2 : 18 + (index / (series.length - 1)) * (width - 36),
+        y: 77 - (point.revenue / maxRevenue) * 68,
+        label: point.date.slice(5),
+        value: point.revenue,
+      }))
+    : [];
+  const linePath = chartPoints.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+  const areaPath = chartPoints.length
+    ? `${linePath} L${chartPoints[chartPoints.length - 1].x.toFixed(1)} 77 L${chartPoints[0].x.toFixed(1)} 77 Z`
+    : "";
+
   return (
     <div className="dashboard-page">
       <div className="dashboard-welcome">
-        <h1>Good Morning, Amit! 👋</h1>
-        <p>Here&rsquo;s what&rsquo;s happening at your salon today.</p>
+        <h1>{greeting()}, {firstName}! 👋</h1>
+        <p>Here&rsquo;s what&rsquo;s happening at {data.user.salonName || "your salon"} today.</p>
       </div>
 
-      {/* Stats */}
       <div className="dashboard-stats">
         <div className="dashboard-stat-card card">
-          <div className="dashboard-tileicon">
-            <RupeeIcon width={28} height={28} aria-hidden="true" />
-          </div>
+          <div className="dashboard-tileicon"><RupeeIcon width={28} height={28} aria-hidden="true" /></div>
           <div>
             <div>Today&rsquo;s Revenue</div>
-            <div className="dashboard-stat-value">₹18,450</div>
-            <b className="dashboard-stat-trend positive">↑ +12% vs yesterday</b>
+            <div className="dashboard-stat-value">{money(data.stats.todayRevenue)}</div>
+            <b className={trendClass(data.stats.revenueChangePct)}>{trendText(data.stats.revenueChangePct)}</b>
           </div>
         </div>
-
         <div className="dashboard-stat-card card">
-          <div className="dashboard-tileicon">
-            <CalendarCheck width={28} height={28} aria-hidden="true" />
-          </div>
+          <div className="dashboard-tileicon"><CalendarCheck width={28} height={28} aria-hidden="true" /></div>
           <div>
             <div>Total Appointments</div>
-            <div className="dashboard-stat-value">24</div>
-            <b className="dashboard-stat-trend positive">↑ +20% vs yesterday</b>
+            <div className="dashboard-stat-value">{data.stats.todayAppointments}</div>
+            <b className={trendClass(data.stats.appointmentsChangePct)}>{trendText(data.stats.appointmentsChangePct)}</b>
           </div>
         </div>
-
         <div className="dashboard-stat-card card">
-          <div className="dashboard-tileicon">
-            <UsersIcon2 width={28} height={28} aria-hidden="true" />
-          </div>
+          <div className="dashboard-tileicon"><UsersIcon2 width={28} height={28} aria-hidden="true" /></div>
           <div>
             <div>Walk-ins</div>
-            <div className="dashboard-stat-value">9</div>
-            <b className="dashboard-stat-trend positive">↑ +13% vs yesterday</b>
+            <div className="dashboard-stat-value">{data.stats.walkIns}</div>
+            <b className="dashboard-stat-trend">{data.stats.todayBills} bill{data.stats.todayBills === 1 ? "" : "s"} today</b>
           </div>
         </div>
-
         <div className="dashboard-stat-card card">
-          <div className="dashboard-tileicon">
-            <ScissorsIcon width={28} height={28} aria-hidden="true" />
-          </div>
+          <div className="dashboard-tileicon"><ScissorsIcon width={28} height={28} aria-hidden="true" /></div>
           <div>
             <div>Services Completed</div>
-            <div className="dashboard-stat-value">18</div>
-            <b className="dashboard-stat-trend positive">↑ +10% vs yesterday</b>
+            <div className="dashboard-stat-value">{data.stats.servicesCompleted}</div>
+            <b className="dashboard-stat-trend">
+              {data.stats.todayExpenses > 0 ? `${money(data.stats.todayExpenses)} expenses today` : "No expenses today"}
+            </b>
           </div>
         </div>
       </div>
 
-      {/* Revenue Trend */}
-      <section className="dashboard-card">
+      {(data.stats.lowStock > 0 || data.stats.outOfStock > 0) && (
+        <button type="button" className="dashboard-card" style={{ width: "100%", textAlign: "left", cursor: "pointer", marginBottom: "1em" }} onClick={() => router.push("/inventory/products")}>
           <div className="dashboard-spread">
             <div className="dashboard-section-title">
-              <BarChart3 width={20} height={20} aria-hidden="true" />
-              Revenue Trend
+              <Wallet width={20} height={20} aria-hidden="true" /> Inventory Alert
             </div>
-            <select className="dashboard-outline-select">
-              <option>Last 7 Days</option>
-              <option>Last 30 Days</option>
-            </select>
+            <span className="dashboard-pill yellow">{data.stats.lowStock} low · {data.stats.outOfStock} out of stock →</span>
           </div>
-          <div className="dashboard-value">
-            ₹1,24,600 <span className="dashboard-pill mint" style={{ fontSize: "0.45em" }}>↑ +16%</span>
-          </div>
-          <div style={{ height: 100, width: "100%" }}>
-            <svg viewBox="0 0 540 100" width="100%" style={{ display: "block" }}>
+        </button>
+      )}
+
+      <section className="dashboard-card">
+        <div className="dashboard-spread">
+          <div className="dashboard-section-title"><BarChart3 width={20} height={20} aria-hidden="true" /> Revenue Trend</div>
+          <select
+            className="dashboard-outline-select"
+            value={range}
+            onChange={(event) => setRange(Number(event.target.value) as 7 | 30)}
+            aria-label="Revenue trend range"
+          >
+            <option value={7}>Last 7 Days</option>
+            <option value={30}>Last 30 Days</option>
+          </select>
+        </div>
+        <div className="dashboard-value">{money(rangeTotal)}</div>
+        <div style={{ height: 100, width: "100%" }}>
+          {chartPoints.length ? (
+            <svg viewBox={`0 0 ${width} ${height}`} width="100%" style={{ display: "block" }}>
               <defs>
                 <linearGradient id="g" x2="0" y2="1">
                   <stop stopColor="#c47cf0" stopOpacity=".55" />
                   <stop offset="1" stopColor="#f4e7ff" stopOpacity=".15" />
                 </linearGradient>
               </defs>
-              <path
-                d="M18 52 L102 46 L185 50 L268 39 L352 29 L436 16 L478 14 L520 2 V77 H18Z"
-                fill="url(#g)"
-              />
-              <path
-                d="M18 52 L102 46 L185 50 L268 39 L352 29 L436 16 L478 14 L520 2"
-                fill="none"
-                stroke="#8800df"
-                strokeWidth="2.4"
-              />
-              {[
-                { x: 18, y: 52, label: "9 Dec" },
-                { x: 102, y: 46, label: "10 Dec" },
-                { x: 185, y: 50, label: "11 Dec" },
-                { x: 268, y: 39, label: "12 Dec" },
-                { x: 352, y: 29, label: "13 Dec" },
-                { x: 436, y: 16, label: "14 Dec" },
-                { x: 520, y: 2, label: "15 Dec" },
-              ].map((p) => (
-                <g key={p.x}>
-                  <circle cx={p.x} cy={p.y} r={4} fill="white" stroke="#8800df" strokeWidth="2" />
-                  <text x={p.x} y="96" textAnchor="middle" fontSize="12" fill="#49415c">{p.label}</text>
+              <path d={areaPath} fill="url(#g)" />
+              <path d={linePath} fill="none" stroke="#8800df" strokeWidth="2.4" />
+              {chartPoints.map((point) => (
+                <g key={point.label}>
+                  <circle cx={point.x} cy={point.y} r={4} fill="white" stroke="#8800df" strokeWidth="2" />
+                  {(series.length <= 7 || point.value > 0) && (
+                    <text x={point.x} y="96" textAnchor="middle" fontSize="12" fill="#49415c">{point.label}</text>
+                  )}
                 </g>
               ))}
             </svg>
-          </div>
+          ) : (
+            <p className="dashboard-link" style={{ textAlign: "center", paddingTop: "2em" }}>No bills in the last {range} days yet.</p>
+          )}
+        </div>
       </section>
 
-      {/* Second split: Today's Appointments + Recent Bills */}
       <div className="dashboard-split" style={{ gridTemplateColumns: "1.24fr 1fr" }}>
-        {/* Today's Appointments */}
         <section className="dashboard-card">
           <div className="dashboard-spread">
             <div className="dashboard-section-title">
               <CalendarDays width={20} height={20} aria-hidden="true" />
-              Today&rsquo;s Appointments (24)
+              Today&rsquo;s Appointments ({data.stats.todayAppointments})
             </div>
-            <button className="dashboard-pill lavender" onClick={() => router.push("/appointments/new")}>
+            <button className="dashboard-pill lavender" onClick={() => router.push("/appointments")}>
               ＋ Add Appointment
             </button>
           </div>
           <table className="dashboard-table">
             <tbody>
-              {TODAYS_APPOINTMENTS.map((apt, i) => (
-                <tr key={i}>
+              {data.todayAppointments.length ? data.todayAppointments.map((apt) => (
+                <tr key={apt.id}>
                   <td><span className="dashboard-time">{apt.time}</span></td>
-                  <td><b>{apt.customer}</b></td>
-                  <td>{apt.service}</td>
-                  <td><img src={apt.avatar} alt="" className="size-7 rounded-full object-cover" /> {apt.staff}</td>
-                  <td>
-                    <span className={`dashboard-pill ${apt.status === "In Service" ? "lavender" : apt.status === "Waiting" ? "yellow" : "mint"}`}>
-                      {apt.status}
-                    </span>
-                  </td>
+                  <td><b>{apt.customerName}</b></td>
+                  <td>{apt.services || "—"}</td>
+                  <td>{apt.staffName}</td>
+                  <td><span className={`dashboard-pill ${statusPill(apt.storedStatus)}`}>{apt.status}</span></td>
                 </tr>
-              ))}
+              )) : (
+                <tr><td colSpan={5} className="dashboard-link" style={{ textAlign: "center", padding: "1.5em" }}>No appointments scheduled for today.</td></tr>
+              )}
             </tbody>
           </table>
           <button className="dashboard-link" style={{ marginTop: "0.5em" }} onClick={() => router.push("/appointments")}>
@@ -189,64 +279,39 @@ function DashboardPage() {
           </button>
         </section>
 
-        {/* Recent Bills */}
         <section className="dashboard-card">
           <div className="dashboard-spread">
-            <div className="dashboard-section-title">
-              <Receipt width={20} height={20} aria-hidden="true" />
-              Recent Bills
-            </div>
-            <button className="dashboard-link" onClick={() => router.push("/billing/new")}>
-              View All Bills →
-            </button>
+            <div className="dashboard-section-title"><Receipt width={20} height={20} aria-hidden="true" /> Recent Bills</div>
+            <button className="dashboard-link" onClick={() => router.push("/billing/new")}>View All Bills →</button>
           </div>
           <table className="dashboard-table">
             <tbody>
-              {RECENT_BILLS.map((bill, i) => (
-                <tr key={i}>
-                  <td>{bill.no}</td>
-                  <td><b>{bill.customer}</b></td>
-                  <td>{bill.amount}</td>
-                  <td>
-                    <span className={`dashboard-pill ${bill.payment === "Cash" ? "mint" : bill.payment === "Card" ? "blue" : "lavender"}`}>
-                      {bill.payment}
-                    </span>
-                  </td>
-                  <td><span className="dashboard-time">{bill.time}</span></td>
+              {data.recentBills.length ? data.recentBills.map((bill) => (
+                <tr key={bill.id}>
+                  <td>{bill.billNumber}</td>
+                  <td><b>{bill.customerName}</b></td>
+                  <td>{money(bill.amount)}</td>
+                  <td><span className={`dashboard-pill ${paymentPill(bill.paymentMethod)}`}>{bill.paymentMethod}</span></td>
+                  <td><span className="dashboard-time">{bill.createdAt.slice(11, 16)}</span></td>
                 </tr>
-              ))}
+              )) : (
+                <tr><td colSpan={5} className="dashboard-link" style={{ textAlign: "center", padding: "1.5em" }}>No bills recorded yet.</td></tr>
+              )}
             </tbody>
           </table>
         </section>
       </div>
 
-      {/* Quick Actions */}
       <div className="dashboard-quick-actions">
-        <div className="dashboard-section-title">
-          <Zap width={20} height={20} aria-hidden="true" />
-          Quick Actions
-        </div>
+        <div className="dashboard-section-title"><Zap width={20} height={20} aria-hidden="true" /> Quick Actions</div>
         <div className="dashboard-quick">
           <button className="dashboard-quick-primary" onClick={() => router.push("/billing/new")}>
-            <Receipt width={20} height={20} />
-            <span>New Bill<br />(POS)</span>
+            <Receipt width={20} height={20} /><span>New Bill<br />(POS)</span>
           </button>
-          <button onClick={() => router.push("/appointments")}>
-            <CalendarPlus width={20} height={20} />
-            Add Appointment
-          </button>
-          <button onClick={() => router.push("/expenses/new")}>
-            <Wallet width={20} height={20} />
-            Add Expense
-          </button>
-          <button onClick={() => router.push("/services")}>
-            <ScissorsIcon width={20} height={20} />
-            Manage Services
-          </button>
-          <button onClick={() => router.push("/reports")}>
-            <BarChart3 width={20} height={20} />
-            View Reports
-          </button>
+          <button onClick={() => router.push("/appointments")}><CalendarPlus width={20} height={20} /> Add Appointment</button>
+          <button onClick={() => router.push("/expenses")}><Wallet width={20} height={20} /> Add Expense</button>
+          <button onClick={() => router.push("/services")}><ScissorsIcon width={20} height={20} /> Manage Services</button>
+          <button onClick={() => router.push("/reports")}><BarChart3 width={20} height={20} /> View Reports</button>
         </div>
       </div>
     </div>

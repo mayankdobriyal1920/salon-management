@@ -86,6 +86,10 @@
   color: #008b08;
 }
 
+.dashboard-stat-trend.negative {
+  color: #c62828;
+}
+
 .dashboard-split {
   display: grid;
   grid-template-columns: 1.3fr 1fr;
@@ -156,6 +160,11 @@
 .dashboard-pill.yellow {
   background: #fff5db;
   color: #a45b00;
+}
+
+.dashboard-pill.red {
+  background: var(--error-soft, #fee2e2);
+  color: var(--error-text, #b91c1c);
 }
 
 .dashboard-table {
