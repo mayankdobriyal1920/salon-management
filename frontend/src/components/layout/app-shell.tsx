@@ -126,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-tooltip flex md:hidden">
+        <div className="fixed inset-0 z-[1300] flex md:hidden">
           <div
             className="absolute inset-0 bg-surface-overlay"
             onClick={() => setMobileNavOpen(false)}
@@ -146,7 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close navigation"
-              className="absolute -right-12 top-4 z-tooltip flex size-10 items-center justify-center rounded-full bg-surface text-foreground shadow-overlay"
+              className="absolute -right-12 top-4 z-[1] flex size-10 items-center justify-center rounded-full bg-surface text-foreground shadow-overlay"
             >
               <X className="size-5" />
             </button>
