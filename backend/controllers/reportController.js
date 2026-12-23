@@ -151,7 +151,7 @@ async function get(req, res) {
     query(
       `SELECT category AS key, COUNT(*) AS count,
               COALESCE(SUM(quantity * unit_cost), 0) AS amount
-         FROM inventory_products WHERE salon_id = $1 GROUP BY 1 ORDER BY amount DESC`, params),
+         FROM inventory_products WHERE salon_id = $1 GROUP BY 1 ORDER BY amount DESC`, [salon]),
     query(
       `SELECT name, sku, quantity, unit, unit_cost, (quantity * unit_cost) AS value
          FROM inventory_products WHERE salon_id = $1
