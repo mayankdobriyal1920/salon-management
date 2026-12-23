@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Clock,
   CreditCard,
   Eye,
   Package,
@@ -12,7 +13,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { apiFetch } from "@/lib/auth-client";
+import { apiFetch, ApiRequestError } from "@/lib/auth-client";
 import { useServicesStore } from "@/store/servicesStore";
 import { useAddonsStore } from "@/store/addonsStore";
 import { useConfirmStore } from "@/store/confirmStore";
@@ -41,6 +42,7 @@ interface ApiBill {
   discount: number;
   total: number;
   notes: string | null;
+  status: "draft" | "final";
   createdAt: string;
   items: BillItem[];
 }
@@ -81,8 +83,18 @@ function itemsSummary(items: BillItem[]): string {
   return items.map((item) => `${item.name}${item.quantity > 1 ? ` × ${item.quantity}` : ""}`).join(" + ");
 }
 
+function heldAt(createdAt: string): string {
+  return new Date(createdAt).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function BillingPosPage() {
   const [bills, setBills] = useState<ApiBill[]>([]);
+  const [holds, setHolds] = useState<ApiBill[]>([]);
   const [loading, setLoading] = useState(true);
   const services = useServicesStore((store) => store.services);
   const fetchServices = useServicesStore((store) => store.fetchServices);
@@ -101,6 +113,9 @@ function BillingPosPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [holding, setHolding] = useState(false);
+  // Id of the held bill currently loaded into the form (null = new bill).
+  const [editingHoldId, setEditingHoldId] = useState<string | null>(null);
 
   const [viewing, setViewing] = useState<ApiBill | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -119,14 +134,21 @@ function BillingPosPage() {
     void fetchAddons();
   }, [fetchServices, fetchAddons]);
 
-  // All bills (newest first).
+  // Final bills (newest first) + held bills (FIFO). Both live on the server,
+  // so a refresh or another device restores exactly the same state (T02).
   useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
       try {
-        const data = await apiFetch<{ bills: ApiBill[] }>("/api/v1/bills");
-        if (active) setBills(data.bills);
+        const [billsData, holdsData] = await Promise.all([
+          apiFetch<{ bills: ApiBill[] }>("/api/v1/bills"),
+          apiFetch<{ holds: ApiBill[] }>("/api/v1/bills/holds"),
+        ]);
+        if (active) {
+          setBills(billsData.bills);
+          setHolds(holdsData.holds);
+        }
       } catch {
         if (active) showToast("Could not load bills.");
       } finally {
@@ -213,10 +235,67 @@ function BillingPosPage() {
 
   async function reload() {
     try {
-      const data = await apiFetch<{ bills: ApiBill[] }>("/api/v1/bills");
-      setBills(data.bills);
+      const [billsData, holdsData] = await Promise.all([
+        apiFetch<{ bills: ApiBill[] }>("/api/v1/bills"),
+        apiFetch<{ holds: ApiBill[] }>("/api/v1/bills/holds"),
+      ]);
+      setBills(billsData.bills);
+      setHolds(holdsData.holds);
     } catch {
-      // keep the current list if the refresh fails
+      // keep the current lists if the refresh fails
+    }
+  }
+
+  /** The bill payload shared by Save, Hold and Update-hold. */
+  function buildPayload() {
+    return {
+      customerType,
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      billDate,
+      paymentMethod,
+      discount: discountAmount,
+      services: selectedServices.map((service) => ({ id: service.id, quantity: serviceQtys[service.id] ?? 1 })),
+      addons: selectedAddons.map((addon) => ({ id: addon.id, quantity: addonQtys[addon.id] ?? 1 })),
+      notes: notes.trim(),
+    };
+  }
+
+  function resetForm() {
+    setCustomerName("");
+    setCustomerPhone("");
+    setServiceQtys({});
+    setAddonQtys({});
+    setDiscount("");
+    setNotes("");
+    setPaymentMethod("cash");
+    setEditingHoldId(null);
+  }
+
+  /** Hold the current form (or update the hold being edited) on the server. */
+  async function holdBill() {
+    if (!canSave || holding) return;
+    setHolding(true);
+    try {
+      if (editingHoldId) {
+        await apiFetch(`/api/v1/bills/holds/${editingHoldId}`, {
+          method: "PUT",
+          body: JSON.stringify(buildPayload()),
+        });
+        showToast("Held bill updated.");
+      } else {
+        await apiFetch("/api/v1/bills/holds", {
+          method: "POST",
+          body: JSON.stringify(buildPayload()),
+        });
+        resetForm();
+        showToast("Bill held. Resume it any time from Held Bills.");
+      }
+      await reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not hold the bill.");
+    } finally {
+      setHolding(false);
     }
   }
 
@@ -224,34 +303,87 @@ function BillingPosPage() {
     if (!canSave) return;
     setSaving(true);
     try {
-      await apiFetch("/api/v1/bills", {
-        method: "POST",
-        body: JSON.stringify({
-          customerType,
-          customerName: customerName.trim(),
-          customerPhone: customerPhone.trim(),
-          billDate,
-          paymentMethod,
-          discount: discountAmount,
-          services: selectedServices.map((service) => ({ id: service.id, quantity: serviceQtys[service.id] ?? 1 })),
-          addons: selectedAddons.map((addon) => ({ id: addon.id, quantity: addonQtys[addon.id] ?? 1 })),
-          notes: notes.trim(),
-        }),
-      });
+      if (editingHoldId) {
+        // Resume-edit-save: the server updates and finalizes the held bill
+        // in one transaction. A 409 means it was already saved (double tap
+        // or second device) — never create a second sale.
+        await apiFetch(`/api/v1/bills/${editingHoldId}/finalize`, {
+          method: "POST",
+          body: JSON.stringify(buildPayload()),
+        });
+      } else {
+        await apiFetch("/api/v1/bills", {
+          method: "POST",
+          body: JSON.stringify(buildPayload()),
+        });
+      }
       // Reset the form for the next bill.
-      setCustomerName("");
-      setCustomerPhone("");
-      setServiceQtys({});
-      setAddonQtys({});
-      setDiscount("");
-      setNotes("");
-      setPaymentMethod("cash");
+      resetForm();
       await reload();
       showToast("Bill saved. Payment is collected at the salon.");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not save the bill.");
+      if (err instanceof ApiRequestError && err.status === 409) {
+        resetForm();
+        await reload();
+        showToast("This bill was already saved.");
+      } else {
+        showToast(err instanceof Error ? err.message : "Could not save the bill.");
+      }
     } finally {
       setSaving(false);
+    }
+  }
+
+  /**
+   * Load a held bill into the form. Every field is replaced from the stored
+   * draft, so a second customer can never inherit the previous bill's state.
+   */
+  function resumeHold(hold: ApiBill) {
+    const serviceQtysNext: Record<string, number> = {};
+    const addonQtysNext: Record<string, number> = {};
+    let unavailable = 0;
+    for (const item of hold.items) {
+      const target = item.type === "service" ? serviceQtysNext : addonQtysNext;
+      const catalog = item.type === "service" ? activeServices : activeAddons;
+      if (item.itemId && catalog.some((entry) => entry.id === item.itemId)) {
+        target[item.itemId] = item.quantity;
+      } else {
+        unavailable += 1;
+      }
+    }
+    setCustomerType(hold.customerType);
+    setCustomerName(hold.customerName ?? "");
+    setCustomerPhone(hold.customerPhone ?? "");
+    setBillDate(hold.date);
+    setServiceQtys(serviceQtysNext);
+    setAddonQtys(addonQtysNext);
+    setDiscount(hold.discount > 0 ? String(hold.discount) : "");
+    setPaymentMethod(hold.paymentMethod);
+    setNotes(hold.notes ?? "");
+    setEditingHoldId(hold.id);
+    if (unavailable > 0) {
+      showToast(`${unavailable} item(s) from this hold are no longer available — re-select them before saving.`);
+    } else {
+      showToast(`Held bill #${hold.id} loaded. Save Bill to finish it.`);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function discardHold(hold: ApiBill) {
+    const confirmed = await confirmDialog({
+      title: "Discard held bill?",
+      message: `Held bill #${hold.id}${hold.customerName ? ` (${hold.customerName})` : ""} will be removed. This cannot be undone.`,
+      confirmLabel: "Discard",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      await apiFetch(`/api/v1/bills/${hold.id}`, { method: "DELETE" });
+      if (editingHoldId === hold.id) resetForm();
+      await reload();
+      showToast("Held bill discarded.");
+    } catch {
+      showToast("Could not discard the held bill.");
     }
   }
 
@@ -286,7 +418,12 @@ function BillingPosPage() {
       {/* Create new bill                                                   */}
       {/* --------------------------------------------------------------- */}
       <section className="bp-card">
-        <header className="bp-card-head"><h2><Receipt aria-hidden="true" /> Create New Bill</h2></header>
+        <header className="bp-card-head">
+          <h2>
+            <Receipt aria-hidden="true" />
+            {editingHoldId ? `Held Bill #${editingHoldId}` : "Create New Bill"}
+          </h2>
+        </header>
 
         <div className="bp-form-grid">
           <div className="bp-items-col">
@@ -377,6 +514,12 @@ function BillingPosPage() {
           </div>
 
           <div className="bp-details-col">
+            {editingHoldId && (
+              <div className="bp-edit-banner" role="status">
+                <span>Editing held bill #{editingHoldId}. Save Bill finishes it; Hold updates the hold.</span>
+                <button type="button" onClick={resetForm}>New bill</button>
+              </div>
+            )}
             <div className="bp-grid">
               <label className="bp-field">
                 <span>Customer name (optional)</span>
@@ -428,12 +571,85 @@ function BillingPosPage() {
               <div className="bp-total-row bp-grand"><span>Total</span><strong>{money(total)}</strong></div>
             </div>
 
-            <button type="button" className="bp-save" onClick={saveBill} disabled={!canSave}>
-              <Receipt aria-hidden="true" /> {saving ? "Saving…" : "Save Bill"}
-            </button>
+            <div className="bp-save-row">
+              <button
+                type="button"
+                className="bp-hold"
+                onClick={holdBill}
+                disabled={!canSave || holding}
+              >
+                <Clock aria-hidden="true" />{" "}
+                {holding ? "Holding…" : editingHoldId ? "Update Hold" : "Hold Bill"}
+              </button>
+              <button type="button" className="bp-save" onClick={saveBill} disabled={!canSave}>
+                <Receipt aria-hidden="true" /> {saving ? "Saving…" : "Save Bill"}
+              </button>
+            </div>
           </div>
         </div>
       </section>
+
+      {/* --------------------------------------------------------------- */}
+      {/* Held bills (drafts) — resume or discard                           */}
+      {/* --------------------------------------------------------------- */}
+      {holds.length > 0 && (
+        <section className="bp-card">
+          <header className="bp-card-head">
+            <h2><Clock aria-hidden="true" /> Held Bills <small>({holds.length})</small></h2>
+          </header>
+          <div className="bp-table-wrap">
+            <table className="bp-table bp-holds-table">
+              <thead>
+                <tr>
+                  <th>Bill</th>
+                  <th>Customer</th>
+                  <th>Items</th>
+                  <th>Total</th>
+                  <th>Held at</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {holds.map((hold) => (
+                  <tr
+                    key={hold.id}
+                    className={editingHoldId === hold.id ? "bp-row-editing" : undefined}
+                  >
+                    <td className="bp-bill-no">#{hold.id}</td>
+                    <td>
+                      {hold.customerName || hold.customerPhone ? (
+                        <span className="bp-customer">
+                          <b>{hold.customerName || "—"}</b>
+                          {hold.customerPhone && <small>{hold.customerPhone}</small>}
+                        </span>
+                      ) : "—"}
+                    </td>
+                    <td className="bp-items-cell" title={itemsSummary(hold.items)}>{itemsSummary(hold.items)}</td>
+                    <td className="bp-amount">
+                      {money(hold.total)}
+                      {hold.discount > 0 && <small> (−{money(hold.discount)})</small>}
+                    </td>
+                    <td>{heldAt(hold.createdAt)}</td>
+                    <td className="bp-actions">
+                      <button
+                        type="button"
+                        className="bp-resume"
+                        disabled={editingHoldId === hold.id}
+                        onClick={() => resumeHold(hold)}
+                      >
+                        {editingHoldId === hold.id ? "Editing…" : "Resume"}
+                      </button>
+                      <button type="button" className="danger" aria-label={`Discard held bill #${hold.id}`} onClick={() => discardHold(hold)}>
+                        <Trash2 aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* --------------------------------------------------------------- */}
       {/* All bills                                                        */}

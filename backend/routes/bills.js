@@ -5,8 +5,16 @@ const { requireAuth } = require('../middleware/auth');
 
 const router = Router();
 
+// Order matters: static paths (/holds) must be declared before /:id.
 router.get('/', requireAuth, asyncHandler(billController.list));
+router.get('/holds', requireAuth, asyncHandler(billController.listHolds));
+router.get('/:id', requireAuth, asyncHandler(billController.getById));
+
 router.post('/', requireAuth, asyncHandler(billController.create));
+router.post('/holds', requireAuth, asyncHandler(billController.hold));
+router.put('/holds/:id', requireAuth, asyncHandler(billController.updateHold));
+router.post('/:id/finalize', requireAuth, asyncHandler(billController.finalizeHold));
+
 router.delete('/:id', requireAuth, asyncHandler(billController.remove));
 
 module.exports = router;

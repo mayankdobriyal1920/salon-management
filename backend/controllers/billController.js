@@ -4,6 +4,12 @@ const { validateBill } = require('../utils/billValidation');
 
 // Bills are record-only: no payment is processed on the platform. The
 // payment method is stored purely as a record of how the customer paid.
+//
+// Bills have two statuses (see migration 030_bill_holds):
+//   draft — a held bill; every field is persisted server-side so a refresh
+//           or another device restores the exact same state (T02).
+//   final — a completed sale record. Finalizing a draft flips the same row
+//           atomically, so a double resume can never create two sales.
 
 function salonId(req) {
   return req.user.salon_id;
@@ -17,7 +23,8 @@ const isoDay = (value) => (value instanceof Date
 
 const BILL_SELECT = `
   SELECT b.id, b.customer_name, b.customer_phone, b.bill_date, b.customer_type,
-         b.payment_method, b.subtotal, b.discount, b.total, b.notes, b.created_at
+         b.payment_method, b.subtotal, b.discount, b.total, b.notes, b.status,
+         b.created_at
     FROM bills b`;
 
 async function itemsFor(billId) {
@@ -47,6 +54,7 @@ async function serializeBill(row) {
     discount: num(row.discount),
     total: num(row.total),
     notes: row.notes,
+    status: row.status,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
     items: await itemsFor(row.id),
   };
@@ -85,22 +93,8 @@ async function addonPrice(salon, addonId) {
   return { name: rows[0].name, unit: num(rows[0].price) };
 }
 
-/** GET /api/v1/bills — every bill with its line items, newest first. */
-async function list(req, res) {
-  const { rows } = await query(
-    `${BILL_SELECT} WHERE b.salon_id = $1 ORDER BY b.bill_date DESC, b.id DESC`,
-    [salonId(req)],
-  );
-  res.json({ bills: await Promise.all(rows.map(serializeBill)) });
-}
-
-/** POST /api/v1/bills — save a bill record (no payment is processed). */
-async function create(req, res) {
-  const input = validateBill(req.body);
-  const salon = salonId(req);
-
-  // Price every line: services honour the women/men/child category price,
-  // add-ons use their base price.
+/** Price every selected line against the live catalogue (server-side truth). */
+async function priceLines(salon, input) {
   let subtotal = 0;
   const lines = [];
   for (const entry of input.services) {
@@ -115,28 +109,99 @@ async function create(req, res) {
   }
   const discount = Math.min(input.discount, subtotal);
   const total = Math.max(subtotal - discount, 0);
+  return { subtotal, discount, total, lines };
+}
+
+/** Insert a bill row plus its snapshot items. `executor` is a pg client. */
+async function insertBill(executor, salon, input, priced, status) {
+  const inserted = await executor.query(
+    `INSERT INTO bills
+       (salon_id, customer_name, customer_phone, bill_date, customer_type,
+        payment_method, subtotal, discount, total, notes, status)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+     RETURNING id`,
+    [salon, input.customerName, input.customerPhone, input.billDate,
+      input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
+      priced.total, input.notes, status],
+  );
+  const billId = inserted.rows[0].id;
+  for (const line of priced.lines) {
+    await executor.query(
+      `INSERT INTO bill_items (bill_id, item_type, item_id, name, price, quantity)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [billId, line.type, line.id, line.name, line.price, line.quantity],
+    );
+  }
+  return billId;
+}
+
+/** Replace a bill's editable fields and items (used when a held bill updates). */
+async function rewriteBill(executor, billId, input, priced) {
+  await executor.query(
+    `UPDATE bills
+        SET customer_name = $2, customer_phone = $3, bill_date = $4,
+            customer_type = $5, payment_method = $6, subtotal = $7,
+            discount = $8, total = $9, notes = $10
+      WHERE id = $1`,
+    [billId, input.customerName, input.customerPhone, input.billDate,
+      input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
+      priced.total, input.notes],
+  );
+  await executor.query('DELETE FROM bill_items WHERE bill_id = $1', [billId]);
+  for (const line of priced.lines) {
+    await executor.query(
+      `INSERT INTO bill_items (bill_id, item_type, item_id, name, price, quantity)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [billId, line.type, line.id, line.name, line.price, line.quantity],
+    );
+  }
+}
+
+/** GET /api/v1/bills — every final bill with its line items, newest first. */
+async function list(req, res) {
+  const { rows } = await query(
+    `${BILL_SELECT} WHERE b.salon_id = $1 AND b.status = 'final'
+     ORDER BY b.bill_date DESC, b.id DESC`,
+    [salonId(req)],
+  );
+  res.json({ bills: await Promise.all(rows.map(serializeBill)) });
+}
+
+/** GET /api/v1/bills/holds — held (draft) bills, oldest first (FIFO queue). */
+async function listHolds(req, res) {
+  const { rows } = await query(
+    `${BILL_SELECT} WHERE b.salon_id = $1 AND b.status = 'draft'
+     ORDER BY b.created_at ASC, b.id ASC`,
+    [salonId(req)],
+  );
+  res.json({ holds: await Promise.all(rows.map(serializeBill)) });
+}
+
+/** GET /api/v1/bills/:id — one bill (draft or final) for resume/view. */
+async function getById(req, res) {
+  const billId = Number(req.params.id);
+  if (!Number.isInteger(billId) || billId <= 0) {
+    throw new ApiError(400, 'Invalid bill id.', { code: 'INVALID_BILL_ID' });
+  }
+  const { rows } = await query(
+    `${BILL_SELECT} WHERE b.id = $1 AND b.salon_id = $2`,
+    [billId, salonId(req)],
+  );
+  if (!rows[0]) throw new ApiError(404, 'Bill not found.', { code: 'BILL_NOT_FOUND' });
+  res.json({ bill: await serializeBill(rows[0]) });
+}
+
+/** POST /api/v1/bills — save a final bill record (no payment is processed). */
+async function create(req, res) {
+  const input = validateBill(req.body);
+  const salon = salonId(req);
+  const priced = await priceLines(salon, input);
 
   const client = await pool.connect();
   let billId;
   try {
     await client.query('BEGIN');
-    const inserted = await client.query(
-      `INSERT INTO bills
-         (salon_id, customer_name, customer_phone, bill_date, customer_type,
-          payment_method, subtotal, discount, total, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-       RETURNING id`,
-      [salon, input.customerName, input.customerPhone, input.billDate,
-        input.customerType, input.paymentMethod, subtotal, discount, total, input.notes],
-    );
-    billId = inserted.rows[0].id;
-    for (const line of lines) {
-      await client.query(
-        `INSERT INTO bill_items (bill_id, item_type, item_id, name, price, quantity)
-         VALUES ($1,$2,$3,$4,$5,$6)`,
-        [billId, line.type, line.id, line.name, line.price, line.quantity],
-      );
-    }
+    billId = await insertBill(client, salon, input, priced, 'final');
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -149,7 +214,129 @@ async function create(req, res) {
   res.status(201).json({ bill: await serializeBill(rows[0]) });
 }
 
-/** DELETE /api/v1/bills/:id */
+/** POST /api/v1/bills/holds — hold the current form as a draft bill. */
+async function hold(req, res) {
+  const input = validateBill(req.body);
+  const salon = salonId(req);
+  const priced = await priceLines(salon, input);
+
+  const client = await pool.connect();
+  let billId;
+  try {
+    await client.query('BEGIN');
+    billId = await insertBill(client, salon, input, priced, 'draft');
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const { rows } = await query(`${BILL_SELECT} WHERE b.id = $1`, [billId]);
+  res.status(201).json({ bill: await serializeBill(rows[0]) });
+}
+
+/** PUT /api/v1/bills/holds/:id — update a held bill (re-priced server-side). */
+async function updateHold(req, res) {
+  const billId = Number(req.params.id);
+  if (!Number.isInteger(billId) || billId <= 0) {
+    throw new ApiError(400, 'Invalid bill id.', { code: 'INVALID_BILL_ID' });
+  }
+  const input = validateBill(req.body);
+  const salon = salonId(req);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Lock the row so a concurrent finalize cannot interleave.
+    const existing = await client.query(
+      'SELECT status FROM bills WHERE id = $1 AND salon_id = $2 FOR UPDATE',
+      [billId, salon],
+    );
+    if (!existing.rows[0]) {
+      throw new ApiError(404, 'Bill not found.', { code: 'BILL_NOT_FOUND' });
+    }
+    if (existing.rows[0].status !== 'draft') {
+      throw new ApiError(409, 'This bill is already saved and cannot be edited as a hold.', {
+        code: 'BILL_NOT_A_HOLD',
+      });
+    }
+    const priced = await priceLines(salon, input);
+    await rewriteBill(client, billId, input, priced);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const { rows } = await query(`${BILL_SELECT} WHERE b.id = $1`, [billId]);
+  res.json({ bill: await serializeBill(rows[0]) });
+}
+
+/**
+ * POST /api/v1/bills/:id/finalize — resume a held bill into a final sale.
+ *
+ * With a body (the latest form state) the bill fields and items are updated
+ * and finalized in one transaction ("resume, edit, save"). Without a body the
+ * stored draft is finalized as-is. The status flip is a guarded UPDATE on the
+ * same row, so resuming twice returns 409 and never creates a second sale.
+ */
+async function finalizeHold(req, res) {
+  const billId = Number(req.params.id);
+  if (!Number.isInteger(billId) || billId <= 0) {
+    throw new ApiError(400, 'Invalid bill id.', { code: 'INVALID_BILL_ID' });
+  }
+  const salon = salonId(req);
+  const hasBody = req.body && Object.keys(req.body).length > 0;
+  const input = hasBody ? validateBill(req.body) : null;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const existing = await client.query(
+      'SELECT status FROM bills WHERE id = $1 AND salon_id = $2 FOR UPDATE',
+      [billId, salon],
+    );
+    if (!existing.rows[0]) {
+      throw new ApiError(404, 'Bill not found.', { code: 'BILL_NOT_FOUND' });
+    }
+    if (existing.rows[0].status !== 'draft') {
+      throw new ApiError(409, 'This bill was already saved.', {
+        code: 'BILL_ALREADY_FINAL',
+      });
+    }
+    if (input) {
+      const priced = await priceLines(salon, input);
+      await rewriteBill(client, billId, input, priced);
+    }
+    // Guarded flip: only a draft row can become final, exactly once.
+    const flipped = await client.query(
+      `UPDATE bills SET status = 'final'
+        WHERE id = $1 AND salon_id = $2 AND status = 'draft'
+        RETURNING id`,
+      [billId, salon],
+    );
+    if (!flipped.rowCount) {
+      throw new ApiError(409, 'This bill was already saved.', {
+        code: 'BILL_ALREADY_FINAL',
+      });
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const { rows } = await query(`${BILL_SELECT} WHERE b.id = $1`, [billId]);
+  res.json({ bill: await serializeBill(rows[0]) });
+}
+
+/** DELETE /api/v1/bills/:id — discard a hold or delete a final bill. */
 async function remove(req, res) {
   const billId = Number(req.params.id);
   if (!Number.isInteger(billId) || billId <= 0) {
@@ -163,4 +350,13 @@ async function remove(req, res) {
   res.json({ message: 'Bill deleted.' });
 }
 
-module.exports = { list, create, remove };
+module.exports = {
+  list,
+  listHolds,
+  getById,
+  create,
+  hold,
+  updateHold,
+  finalizeHold,
+  remove,
+};

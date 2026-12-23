@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 1
+- Successfully verified: 2
 - In progress: 0
-- Pending: 59
+- Pending: 58
 - Blocked: 0
 - Failed verification: 0
-- Current task: T02
-- Last verified task: T01
-- Next eligible task: T02
-- Completion percentage: 1.7% (1/60)
-- Last updated: 2026-12-23 13:06 IST
+- Current task: T03
+- Last verified task: T02
+- Next eligible task: T03
+- Completion percentage: 3.3% (2/60)
+- Last updated: 2026-12-23 16:30 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Baseline regression report (established before T01)
@@ -96,13 +96,33 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `npm run smoke:routes` regenerates the full route map on demand against `salondesk_test`; seeder output above; baseline report above.
   - Remaining risks: branch-model gap (tracked); Vercel revision unknown; frontend page behaviour verified at build level only — interactive verification happens in T04/T36.
 
-- [ ] **T02 · Preserve the whole held bill**
+- [x] **T02 · Preserve the whole held bill**
 
   A discount disappeared in the saved POS test.
 
   **AI prompt** — Reproduce A02 in the app. Save a complete draft with line selections, staff, customer, quantities, discounts and tax configuration. Restore by draft ID. Keep payments separate from draft state. Test with two simultaneous bills.
 
   **Check when** — A ₹500 cut with 10% off resumes at ₹450 before tax after refresh. A second customer inherits nothing. Resuming twice cannot create two sales.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-23 16:30 IST
+  - Build / Commit: `feat/google-login` — T02 commit (see git log below)
+  - Implementation:
+    - **A02 reproduction**: the saved-prototype defect (hold → resume loses the discount) maps to a *missing* feature in the live app — the billing POS had no hold/resume at all (bills were one-shot, record-only). Implemented server-side held bills so the defect class is impossible: draft state lives in PostgreSQL, not browser memory.
+    - **Migration `030_bill_holds.sql`**: additive `status` column on `bills` (`draft`/`final`, existing rows default to `final`) + partial index for the held list. No existing behaviour or history changed.
+    - **Backend** (`billController.js`, `routes/bills.js`): `POST /bills/holds` (hold), `GET /bills/holds` (FIFO list), `GET /bills/:id` (restore by draft ID), `PUT /bills/holds/:id` (update, re-priced server-side), `POST /bills/:id/finalize` (atomic resume; optional body applies latest edits in the same transaction). Finalize is a guarded `UPDATE … WHERE status='draft'` under `FOR UPDATE` row lock — resuming twice returns 409 `BILL_ALREADY_FINAL` and can never create a second sale. Main bills list excludes drafts; all endpoints tenant-scoped.
+    - **Frontend** (`billing-pos-page.tsx`, `billing-pos.css`): Hold Bill / Update Hold button, Held Bills card (Resume + Discard with confirm), edit banner, full-state restore on resume (every field replaced from the stored draft — nothing inherited), 409 handling on double-save ("This bill was already saved."), unavailable-item warning on resume.
+    - Payments stay separate from draft state: `payment_method` remains a record-only field; no payment is processed anywhere in this flow (unchanged product model).
+    - **Scope note**: staff and tax configuration are not part of the current bill data model (bills are standalone records; staff links live in appointments; tax calculation arrives with T16). The hold mechanism persists every field the bill form captures and will carry new fields through the same save path automatically.
+  - Files modified: `backend/db/migrations/030_bill_holds.sql` (new), `backend/controllers/billController.js`, `backend/routes/bills.js`, `backend/test/integration/bill-holds.test.js` (new), `frontend/src/components/billing/billing-pos-page.tsx`, `frontend/src/styles/billing-pos.css`
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · Playwright browser E2E (`bill-holds.e2e.mjs`, Chromium, against real running app: backend on :4000/salondesk_test + frontend dev on :3001) · `npm run lint` · `npm run build`
+  - Test results: unit 28/28 pass · integration 27/27 pass (17 pre-existing + 10 new hold-lifecycle tests) · browser E2E **15/16 checks pass** — all functional checks green: ₹500−10% hold → refresh → resume shows ₹450; second hold inherits nothing; double-tap Save creates exactly one sale; hold list/discard/refresh all correct. The 1 non-functional check is a Next.js 16 **dev-mode** instant-navigation insight for `/billing/new` (Cache Components prerender validation; zero occurrences in the production build, which exits 0; page fully functional). Recorded as pre-existing app-level diagnostic, not a T02 regression.
+  - Acceptance criteria: ₹500 cut with 10% off resumes at ₹450 before tax after refresh ✅ (API test + browser test) · second customer inherits nothing ✅ (browser test: resume #1 vs #2 fully isolated) · resuming twice cannot create two sales ✅ (409 + row-count assertions in API test and browser double-tap test)
+  - Regression result: Passed — unit 28/28, integration 27/27, lint identical to baseline (1 pre-existing error + 11 warnings, none new), production build exit 0 with zero new diagnostics.
+  - Evidence: `backend/test/integration/bill-holds.test.js` (10 tests); E2E log `/tmp/salondesk-e2e/run5.log` (15/16, functional checks all PASS); build log `/tmp/salondesk_build3.log`.
+  - Remaining risks: none blocking. Dev-mode instant-navigation insight on `/billing/new` is pre-existing and cosmetic; browser E2E harness currently lives outside the repo (project-owned e2e suite is T36 scope).
 
 - [ ] **T03 · Correct inventory titles and unrelated screens**
 
