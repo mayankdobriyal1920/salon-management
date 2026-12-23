@@ -121,15 +121,18 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
         <Menu className="size-5" />
       </button>
 
-      <div className="hidden min-w-0 flex-1 flex-col justify-center sm:flex">
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
         <span
-          className="truncate text-base font-extrabold leading-tight tracking-tight text-foreground"
+          className="truncate text-sm font-extrabold leading-tight tracking-tight text-foreground sm:text-base"
           title={salonName}
         >
           {salonName}
         </span>
         {salonAddress && (
-          <span className="truncate text-xs leading-tight text-muted" title={salonAddress}>
+          <span
+            className="truncate text-[11px] leading-tight text-muted sm:text-xs"
+            title={salonAddress}
+          >
             {salonAddress}
           </span>
         )}
