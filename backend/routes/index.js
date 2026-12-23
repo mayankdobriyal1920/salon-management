@@ -20,6 +20,7 @@ const packageRoute = require('./packages');
 const offerRoute = require('./offers');
 const inventoryRoute = require('./inventory');
 const expenseRoute = require('./expenses');
+const settingsRoute = require('./settings');
 
 const router = Router();
 
@@ -45,6 +46,7 @@ router.use('/api/v1/packages', packageRoute);
 router.use('/api/v1/offers', offerRoute);
 router.use('/api/v1/inventory', inventoryRoute);
 router.use('/api/v1/expenses', expenseRoute);
+router.use('/api/v1/settings', settingsRoute);
 // Kept for older integrations that call /auth directly.
 router.use('/auth', authRoute);
 
