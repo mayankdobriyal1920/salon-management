@@ -1,5 +1,5 @@
-import InventoryDashboard from "@/components/inventory/inventory-dashboard";
+import { redirect } from "next/navigation";
 
 export default function InventoryPage() {
-  return <InventoryDashboard />;
+  redirect("/inventory/products");
 }

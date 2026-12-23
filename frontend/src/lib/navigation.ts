@@ -83,21 +83,11 @@ const ownerNav: NavItem[] = [
     children: [
       { label: "Products", href: "/inventory/products", icon: Package },
       {
-        label: "Stock Movement",
-        href: "/inventory/stock-movement",
-        icon: Activity,
-      },
-      {
         label: "Purchase Orders",
         href: "/inventory/purchase-orders",
         icon: Receipt,
       },
       { label: "Suppliers", href: "/inventory/suppliers", icon: UsersRound },
-      {
-        label: "Adjustments",
-        href: "/inventory/adjustments",
-        icon: Settings,
-      },
     ],
   },
   { label: "Expenses & Payments", href: "/expenses", icon: Wallet },

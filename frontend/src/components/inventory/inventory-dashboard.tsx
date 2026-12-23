@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownToLine,
-  ArrowLeftRight,
   Bell,
   Boxes,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -20,13 +21,15 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  ScanLine,
+  Upload,
   UsersRound,
   X,
 } from "lucide-react";
 import "../../styles/inventory.css";
 
 type StockState = "In Stock" | "Low Stock" | "Out of Stock";
-type InventoryTab = "Products" | "Stock Movement" | "Purchase Orders" | "Suppliers" | "Adjustments";
+type InventoryTab = "Products" | "Purchase Orders" | "Suppliers";
 
 interface Product {
   id: number;
@@ -38,6 +41,7 @@ interface Product {
   quantity: number;
   unit: string;
   reorderLevel: number;
+  reorderQuantity?: number;
   unitCost: number;
   expiryDate: string;
   supplier: string;
@@ -51,6 +55,7 @@ interface Product {
   batchTracking?: boolean;
   notes?: string;
   photo?: string;
+  draft?: boolean;
   sample?: boolean;
 }
 
@@ -102,44 +107,24 @@ interface Supplier {
   gstin?: string;
 }
 
-interface Adjustment {
-  id: number;
-  number: string;
-  date: string;
-  type: "Stock In" | "Stock Out" | "Correction";
-  reason: string;
-  location: string;
-  items: number;
-  quantityChange: number;
-  value: number;
-  remarks: string;
-  createdBy: string;
-}
-
 type DialogMode =
   | { type: "product"; product: Product | null }
   | { type: "view"; product: Product }
   | { type: "adjust"; productId: number | null }
-  | { type: "movement"; productId: number | null }
-  | { type: "adjustment" }
   | { type: "order"; productId: number | null }
   | { type: "supplier" }
   | { type: "report" };
 
 const TABS: Array<{ label: InventoryTab; icon: typeof Package }> = [
   { label: "Products", icon: Package },
-  { label: "Stock Movement", icon: ArrowLeftRight },
   { label: "Purchase Orders", icon: CalendarDays },
   { label: "Suppliers", icon: UsersRound },
-  { label: "Adjustments", icon: SlidersHorizontal },
 ];
 
 const TAB_PATHS: Record<InventoryTab, string> = {
   Products: "/inventory/products",
-  "Stock Movement": "/inventory/stock-movement",
   "Purchase Orders": "/inventory/purchase-orders",
   Suppliers: "/inventory/suppliers",
-  Adjustments: "/inventory/adjustments",
 };
 
 const STORAGE_KEY = "salondesk-inventory-ui-v2";
@@ -291,38 +276,6 @@ function seedSuppliers(): Supplier[] {
   return [...initial, ...extra];
 }
 
-function seedAdjustments(): Adjustment[] {
-  const initial: Adjustment[] = [
-    { id: 24, number: "ADJ-0024", date: dateTimeDaysAgo(8, 10, 42), type: "Stock Out", reason: "Damaged", location: "Main Branch, Pune", items: 3, quantityChange: -6, value: 7200, remarks: "Shampoo bottles damaged in transit", createdBy: "Riya S." },
-    { id: 23, number: "ADJ-0023", date: dateTimeDaysAgo(9, 18, 15), type: "Stock In", reason: "Stock Count Correction", location: "Main Branch, Pune", items: 2, quantityChange: 10, value: 12000, remarks: "Physical count was higher than system", createdBy: "Amit S." },
-    { id: 22, number: "ADJ-0022", date: dateTimeDaysAgo(10, 16, 20), type: "Correction", reason: "System Adjustment", location: "Main Branch, Pune", items: 1, quantityChange: 0, value: 0, remarks: "Unit price correction", createdBy: "Neha P." },
-    { id: 21, number: "ADJ-0021", date: dateTimeDaysAgo(11, 11, 37), type: "Stock Out", reason: "Expired", location: "Main Branch, Pune", items: 4, quantityChange: -8, value: 9600, remarks: "Expired hair color tubes (Oct batch)", createdBy: "Amit S." },
-    { id: 20, number: "ADJ-0020", date: dateTimeDaysAgo(12, 15, 5), type: "Stock In", reason: "Goods Received (Without PO)", location: "Main Branch, Pune", items: 2, quantityChange: 5, value: 5000, remarks: "Sample stock received from vendor", createdBy: "Riya S." },
-    { id: 19, number: "ADJ-0019", date: dateTimeDaysAgo(13, 14, 18), type: "Correction", reason: "Physical Count Variance", location: "Main Branch, Pune", items: 6, quantityChange: 3, value: 2700, remarks: "Stock count variance (audit)", createdBy: "Kavita R." },
-    { id: 18, number: "ADJ-0018", date: dateTimeDaysAgo(14, 11, 10), type: "Stock Out", reason: "Theft / Loss", location: "Main Branch, Pune", items: 1, quantityChange: -2, value: 2400, remarks: "Missing during stock check", createdBy: "Amit S." },
-    { id: 17, number: "ADJ-0017", date: dateTimeDaysAgo(15, 17, 22), type: "Stock In", reason: "Return from Service", location: "Main Branch, Pune", items: 3, quantityChange: 4, value: 4800, remarks: "Unused stock returned from service area", createdBy: "Neha P." },
-  ];
-  const extra = Array.from({ length: 16 }, (_, index): Adjustment => {
-    const id = 16 - index;
-    const type = index < 5 ? "Stock In" : index < 14 ? "Stock Out" : "Correction";
-    const quantityChange = type === "Stock In" ? 2 + (index % 4) : type === "Stock Out" ? -(1 + (index % 4)) : 0;
-    return {
-      id,
-      number: `ADJ-${String(id).padStart(4, "0")}`,
-      date: dateTimeDaysAgo(16 + index, 10 + index % 8, (index * 7) % 60),
-      type,
-      reason: ["Damaged", "Expired", "Stock Count Correction", "Return from Service"][index % 4],
-      location: "Main Branch, Pune",
-      items: 1 + (index % 5),
-      quantityChange,
-      value: Math.abs(quantityChange) * 1200,
-      remarks: "Inventory count reviewed by salon manager.",
-      createdBy: ["Amit S.", "Riya S.", "Neha P."][index % 3],
-    };
-  });
-  return [...initial, ...extra];
-}
-
 function stockState(product: Product): StockState {
   if (product.quantity === 0) return "Out of Stock";
   if (product.quantity < product.reorderLevel) return "Low Stock";
@@ -359,7 +312,6 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
   const [movements, setMovements] = useState<Movement[]>(seedMovements);
   const [orders, setOrders] = useState<PurchaseOrder[]>(seedOrders);
   const [suppliers, setSuppliers] = useState<Supplier[]>(seedSuppliers);
-  const [adjustments, setAdjustments] = useState<Adjustment[]>(seedAdjustments);
   const [activeTab, setActiveTab] = useState<InventoryTab>(initialTab);
   const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
@@ -382,13 +334,11 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
           movements: Movement[];
           orders: PurchaseOrder[];
           suppliers: Supplier[];
-          adjustments: Adjustment[];
         }>;
         if (Array.isArray(data.products)) setProducts(data.products);
         if (Array.isArray(data.movements)) setMovements(data.movements);
         if (Array.isArray(data.orders)) setOrders(data.orders);
         if (Array.isArray(data.suppliers)) setSuppliers(data.suppliers);
-        if (Array.isArray(data.adjustments)) setAdjustments(data.adjustments);
       } catch {
         window.localStorage.removeItem(STORAGE_KEY);
       }
@@ -401,20 +351,17 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     movements?: Movement[];
     orders?: PurchaseOrder[];
     suppliers?: Supplier[];
-    adjustments?: Adjustment[];
   }): boolean {
     const data = {
       products: next.products ?? products,
       movements: next.movements ?? movements,
       orders: next.orders ?? orders,
       suppliers: next.suppliers ?? suppliers,
-      adjustments: next.adjustments ?? adjustments,
     };
     if (next.products) setProducts(next.products);
     if (next.movements) setMovements(next.movements);
     if (next.orders) setOrders(next.orders);
     if (next.suppliers) setSuppliers(next.suppliers);
-    if (next.adjustments) setAdjustments(next.adjustments);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       return true;
@@ -431,17 +378,17 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
 
   const brands = useMemo(() => [...new Set(products.map((product) => product.brand))].sort(), [products]);
   const stats = useMemo(() => ({
-    value: products.reduce((sum, product) => sum + product.quantity * product.unitCost, 0),
-    low: products.filter((product) => stockState(product) === "Low Stock").length,
-    out: products.filter((product) => product.quantity === 0).length,
-    expiring: products.filter(isExpiringSoon).length,
+    value: products.filter((product) => !product.draft).reduce((sum, product) => sum + product.quantity * product.unitCost, 0),
+    low: products.filter((product) => !product.draft && stockState(product) === "Low Stock").length,
+    out: products.filter((product) => !product.draft && product.quantity === 0).length,
+    expiring: products.filter((product) => !product.draft && isExpiringSoon(product)).length,
   }), [products]);
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
     return products.filter((product) =>
       (!category || product.category === category) &&
       (!brand || product.brand === brand) &&
-      (!status || (status === "Expiring Soon" ? isExpiringSoon(product) : stockState(product) === status)) &&
+      (!status || (status === "Draft" ? product.draft === true : !product.draft && (status === "Expiring Soon" ? isExpiringSoon(product) : stockState(product) === status))) &&
       (!query || `${product.name} ${product.sku} ${product.barcode} ${product.brand}`.toLowerCase().includes(query)),
     );
   }, [products, category, brand, status, search]);
@@ -490,13 +437,9 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
             product.quantity * product.unitCost, product.expiryDate, product.supplier,
           ]),
         ]
-      : activeTab === "Stock Movement"
-        ? [["Movement ID", "Product", "SKU", "Type", "Reason", "Reference", "Change", "Stock After", "Date", "User"], ...movements.map((item) => [item.id, item.productName, item.sku ?? "", item.type ?? "Adjustment", item.reason, item.relatedOrder ?? item.referenceNo ?? "", item.change, item.stockAfter, item.date, item.user ?? "System"])]
-        : activeTab === "Adjustments"
-          ? [["Adjustment ID", "Date", "Type", "Reason", "Location", "Items", "Quantity Change", "Value", "Remarks", "Created By"], ...adjustments.map((item) => [item.number, item.date, item.type, item.reason, item.location, item.items, item.quantityChange, item.value, item.remarks, item.createdBy])]
-        : activeTab === "Purchase Orders"
-          ? [["PO Number", "Product", "Supplier", "Quantity", "Amount", "Received", "Status", "Expected Date", "Created"], ...orders.map((order) => [order.poNumber ?? "", products.find((item) => item.id === order.productId)?.name ?? "Removed product", order.supplier, order.quantity, order.amount ?? "", order.received ?? 0, order.status, order.expectedDate ?? "", order.createdAt])]
-          : [["Supplier ID", "Supplier", "Type", "Contact", "Phone", "Email", "GSTIN", "Category", "Location", "Status"], ...suppliers.map((supplier) => [supplier.code ?? "", supplier.name, supplier.type ?? "", supplier.contact, supplier.phone, supplier.email, supplier.gstin ?? "", supplier.category ?? "", supplier.location ?? "", supplier.status ?? "Active"])];
+      : activeTab === "Purchase Orders"
+        ? [["PO Number", "Product", "Supplier", "Quantity", "Amount", "Received", "Status", "Expected Date", "Created"], ...orders.map((order) => [order.poNumber ?? "", products.find((item) => item.id === order.productId)?.name ?? "Removed product", order.supplier, order.quantity, order.amount ?? "", order.received ?? 0, order.status, order.expectedDate ?? "", order.createdAt])]
+        : [["Supplier ID", "Supplier", "Type", "Contact", "Phone", "Email", "GSTIN", "Category", "Location", "Status"], ...suppliers.map((supplier) => [supplier.code ?? "", supplier.name, supplier.type ?? "", supplier.contact, supplier.phone, supplier.email, supplier.gstin ?? "", supplier.category ?? "", supplier.location ?? "", supplier.status ?? "Active"])];
     const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -507,31 +450,31 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     notify(`${activeTab} exported.`);
   }
 
-  function saveProduct(product: Omit<Product, "id">, id: number | null) {
+  function saveProduct(product: Omit<Product, "id">, id: number | null, draft: boolean) {
     if (products.some((item) => item.id !== id && item.sku.trim().toLowerCase() === product.sku.trim().toLowerCase())) {
       notify("That SKU is already in use.");
       return false;
     }
     if (id !== null) {
       const original = products.find((item) => item.id === id);
-      const updated = products.map((item) => item.id === id ? { ...item, ...product } : item);
+      const updated = products.map((item) => item.id === id ? { ...item, ...product, draft } : item);
       let saved: boolean;
-      if (original && product.quantity !== original.quantity) {
+      if (!draft && original && (original.draft || product.quantity !== original.quantity)) {
         const nextMovement = makeMovement(
-          { ...original, ...product },
-          product.quantity - original.quantity,
-          "Product edit",
+          { ...original, ...product, draft },
+          original.draft ? product.quantity : product.quantity - original.quantity,
+          original.draft ? "Opening stock" : "Product edit",
         );
         saved = persist({ products: updated, movements: [nextMovement, ...movements] });
       } else {
         saved = persist({ products: updated });
       }
-      if (saved) notify(`${product.name} updated.`);
+      if (saved) notify(draft ? `${product.name} saved as a draft.` : `${product.name} updated.`);
     } else {
       const nextId = Math.max(0, ...products.map((item) => item.id)) + 1;
-      const created = { ...product, id: nextId };
+      const created = { ...product, id: nextId, draft };
       let saved: boolean;
-      if (product.quantity > 0) {
+      if (!draft && product.quantity > 0) {
         saved = persist({
           products: [created, ...products],
           movements: [makeMovement(created, product.quantity, "Opening stock"), ...movements],
@@ -539,7 +482,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
       } else {
         saved = persist({ products: [created, ...products] });
       }
-      if (saved) notify(`${product.name} added to inventory.`);
+      if (saved) notify(draft ? `${product.name} saved as a draft.` : `${product.name} added to inventory.`);
     }
     setDialog(null);
     setPage(1);
@@ -572,90 +515,6 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     });
     setDialog(null);
     if (saved) notify("Stock adjusted.");
-    return true;
-  }
-
-  function recordMovement(productId: number, direction: "in" | "out", quantity: number, reason: string, referenceNo: string) {
-    const product = products.find((item) => item.id === productId);
-    if (!product) {
-      notify("Select a valid product to record this movement.");
-      return false;
-    }
-    const change = quantity * (direction === "in" ? 1 : -1);
-    if (!Number.isInteger(quantity) || quantity <= 0 || product.quantity + change < 0) {
-      notify("Enter a valid quantity that does not exceed available stock.");
-      return false;
-    }
-    const updatedProduct = { ...product, quantity: product.quantity + change };
-    const movement: Movement = {
-      id: Date.now(),
-      productName: product.name,
-      sku: product.sku,
-      type: direction === "in" ? "Stock In" : "Stock Out",
-      reason,
-      relatedOrder: referenceNo || undefined,
-      change,
-      stockAfter: updatedProduct.quantity,
-      date: new Date().toISOString(),
-      user: "Current user",
-    };
-    const saved = persist({
-      products: products.map((item) => item.id === productId ? updatedProduct : item),
-      movements: [movement, ...movements],
-    });
-    setDialog(null);
-    if (saved) {
-      notify("Stock movement recorded.");
-    }
-    return true;
-  }
-
-  function saveInventoryAdjustment(productId: number, type: Adjustment["type"], quantityChange: number, reason: string, remarks: string) {
-    const product = products.find((item) => item.id === productId);
-    if (!product) {
-      notify("Select a valid product to record this adjustment.");
-      return false;
-    }
-    if (!Number.isInteger(quantityChange) || (type !== "Correction" && quantityChange === 0) || product.quantity + quantityChange < 0) {
-      notify("Enter a valid quantity change that does not exceed available stock.");
-      return false;
-    }
-    const id = Math.max(0, ...adjustments.map((item) => item.id)) + 1;
-    const updatedProduct = { ...product, quantity: product.quantity + quantityChange };
-    const adjustment: Adjustment = {
-      id,
-      number: `ADJ-${String(id).padStart(4, "0")}`,
-      date: new Date().toISOString(),
-      type,
-      reason,
-      location: "Main Branch, Pune",
-      items: 1,
-      quantityChange,
-      value: Math.abs(quantityChange) * product.unitCost,
-      remarks,
-      createdBy: "Current user",
-    };
-    const movement: Movement = {
-      id: Date.now(),
-      productName: product.name,
-      sku: product.sku,
-      type: type === "Correction" ? "Adjustment" : type,
-      reason,
-      change: quantityChange,
-      stockAfter: updatedProduct.quantity,
-      date: adjustment.date,
-      user: adjustment.createdBy,
-      location: adjustment.location,
-    };
-    const saved = persist({
-      products: products.map((item) => item.id === productId ? updatedProduct : item),
-      movements: [movement, ...movements],
-      adjustments: [adjustment, ...adjustments],
-    });
-    setDialog(null);
-    if (saved) {
-      notify("Inventory adjustment recorded.");
-    }
     return true;
   }
 
@@ -749,17 +608,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     ? [{ label: "Create Purchase Order", action: () => setDialog({ type: "order", productId: null }) }]
     : activeTab === "Suppliers"
       ? [{ label: "Add Supplier", action: () => setDialog({ type: "supplier" }) }]
-      : activeTab === "Stock Movement"
-        ? [{ label: "Record Stock Movement", action: () => setDialog({ type: "movement", productId: null }) }]
-        : activeTab === "Adjustments"
-          ? [{ label: "New Adjustment", action: () => setDialog({ type: "adjustment" }) }]
-          : [];
-  const movementCounts = {
-    inbound: movements.filter((item) => item.type === "Stock In").length,
-    outbound: movements.filter((item) => item.type === "Stock Out").length,
-    adjustments: movements.filter((item) => item.type === "Adjustment").length,
-    transfers: movements.filter((item) => item.type === "Transfer").length,
-  };
+      : [];
   const orderCounts = {
     pending: orders.filter((item) => item.status === "Pending").length,
     completed: orders.filter((item) => item.status === "Completed" || item.status === "Partially Received" || item.status === "Received").length,
@@ -770,17 +619,10 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     onHold: suppliers.filter((item) => item.status === "On Hold").length,
     inactive: suppliers.filter((item) => item.status === "Inactive").length,
   };
-  const adjustmentCounts = {
-    inbound: adjustments.filter((item) => item.type === "Stock In").length,
-    outbound: adjustments.filter((item) => item.type === "Stock Out").length,
-    correction: adjustments.filter((item) => item.type === "Correction").length,
-  };
   const tabHeadings: Record<InventoryTab, { title: string; subtitle: string }> = {
     Products: { title: "Inventory", subtitle: "Manage products, stock levels, purchases, and supplier details." },
-    "Stock Movement": { title: "Stock Movement", subtitle: "Track every stock-in, stock-out, transfer, and adjustment." },
     "Purchase Orders": { title: "Purchase Orders", subtitle: "Create and track orders placed with your suppliers." },
     Suppliers: { title: "Suppliers", subtitle: "Manage supplier contacts, categories, and account status." },
-    Adjustments: { title: "Inventory Adjustments", subtitle: "Review and record manual inventory corrections." },
   };
 
   return (
@@ -821,14 +663,6 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
             <StatCard label="Out of Stock" value={stats.out.toString()} icon={<X />} tone="red" onClick={() => filterByStock("Out of Stock")} />
             <StatCard label="Expiring Soon" value={stats.expiring.toString()} icon={<CalendarDays />} tone="amber" onClick={() => filterByStock("Expiring Soon")} />
           </>
-        ) : activeTab === "Stock Movement" ? (
-          <>
-            <StatCard label="Total Movements" value={movements.length.toLocaleString("en-IN")} icon={<ArrowLeftRight />} tone="purple" />
-            <StatCard label="Stock In" value={movementCounts.inbound.toLocaleString("en-IN")} icon={<Boxes />} tone="green" />
-            <StatCard label="Stock Out" value={movementCounts.outbound.toLocaleString("en-IN")} icon={<Package />} tone="orange" />
-            <StatCard label="Adjustments" value={movementCounts.adjustments.toLocaleString("en-IN")} icon={<SlidersHorizontal />} tone="amber" />
-            <StatCard label="Transfers" value={movementCounts.transfers.toLocaleString("en-IN")} icon={<ArrowLeftRight />} tone="purple" />
-          </>
         ) : activeTab === "Purchase Orders" ? (
           <>
             <StatCard label="Total Orders" value={orders.length.toLocaleString("en-IN")} icon={<CalendarDays />} tone="purple" />
@@ -836,19 +670,12 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
             <StatCard label="Completed" value={orderCounts.completed.toLocaleString("en-IN")} icon={<Boxes />} tone="green" />
             <StatCard label="Cancelled" value={orderCounts.cancelled.toLocaleString("en-IN")} icon={<X />} tone="red" />
           </>
-        ) : activeTab === "Suppliers" ? (
+        ) : (
           <>
             <StatCard label="Total Suppliers" value={suppliers.length.toLocaleString("en-IN")} icon={<UsersRound />} tone="purple" />
             <StatCard label="Active" value={supplierCounts.active.toLocaleString("en-IN")} icon={<Boxes />} tone="green" />
             <StatCard label="On Hold" value={supplierCounts.onHold.toLocaleString("en-IN")} icon={<CircleAlert />} tone="orange" />
             <StatCard label="Inactive" value={supplierCounts.inactive.toLocaleString("en-IN")} icon={<X />} tone="red" />
-          </>
-        ) : (
-          <>
-            <StatCard label="Total Adjustments" value={adjustments.length.toLocaleString("en-IN")} icon={<SlidersHorizontal />} tone="purple" />
-            <StatCard label="Stock In" value={adjustmentCounts.inbound.toLocaleString("en-IN")} icon={<Boxes />} tone="green" />
-            <StatCard label="Stock Out" value={adjustmentCounts.outbound.toLocaleString("en-IN")} icon={<Package />} tone="orange" />
-            <StatCard label="Corrections" value={adjustmentCounts.correction.toLocaleString("en-IN")} icon={<CircleAlert />} tone="amber" />
           </>
         )}
       </section>
@@ -895,6 +722,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
                   <option>Low Stock</option>
                   <option>Out of Stock</option>
                   <option>Expiring Soon</option>
+                  <option>Draft</option>
                 </select>
               </label>
               <label className="inventory-search">
@@ -954,7 +782,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
                       <td className={product.quantity < 4 ? "inventory-quantity critical" : "inventory-quantity"}>{product.quantity}</td>
                       <td>{product.unit}</td>
                       <td>{product.reorderLevel}</td>
-                      <td><span className={`inventory-status ${stockState(product).toLowerCase().replaceAll(" ", "-")}`}>{stockState(product)}</span></td>
+                      <td><span className={`inventory-status ${product.draft ? "draft" : stockState(product).toLowerCase().replaceAll(" ", "-")}`}>{product.draft ? "Draft" : stockState(product)}</span></td>
                       <td className="inventory-value">{money(product.quantity * product.unitCost)}</td>
                       <td>
                         <div className="inventory-row-actions">
@@ -1002,10 +830,8 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
           <AuxiliaryTab
             tab={activeTab}
             products={products}
-            movements={movements}
             orders={orders}
             suppliers={suppliers}
-            adjustments={adjustments}
             onReceive={receiveOrder}
             onViewProduct={(productId) => {
               const product = products.find((item) => item.id === productId);
@@ -1024,8 +850,6 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
           onClose={() => setDialog(null)}
           onSaveProduct={saveProduct}
           onAdjust={adjustStock}
-          onSaveMovement={recordMovement}
-          onSaveAdjustment={saveInventoryAdjustment}
           onSaveOrder={saveOrder}
           onSaveSupplier={saveSupplier}
           onStartAdjustment={(productId) => setDialog({ type: "adjust", productId })}
@@ -1065,19 +889,15 @@ function StatCard({
 function AuxiliaryTab({
   tab,
   products,
-  movements,
   orders,
   suppliers,
-  adjustments,
   onReceive,
   onViewProduct,
 }: {
   tab: InventoryTab;
   products: Product[];
-  movements: Movement[];
   orders: PurchaseOrder[];
   suppliers: Supplier[];
-  adjustments: Adjustment[];
   onReceive: (id: number) => void;
   onViewProduct: (id: number) => void;
 }) {
@@ -1086,10 +906,6 @@ function AuxiliaryTab({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
   const normalizedQuery = query.trim().toLowerCase();
-  const movementRows = movements.filter((item) =>
-    (!filter || item.type === filter) &&
-    (!normalizedQuery || `${item.id} ${item.productName} ${item.sku ?? ""} ${item.reason} ${item.relatedOrder ?? ""} ${item.user ?? ""}`.toLowerCase().includes(normalizedQuery)),
-  );
   const orderRows = orders.filter((item) =>
     (!filter || item.status === filter) &&
     (!normalizedQuery || `${item.poNumber ?? ""} ${item.supplier} ${products.find((product) => product.id === item.productId)?.name ?? ""}`.toLowerCase().includes(normalizedQuery)),
@@ -1098,20 +914,14 @@ function AuxiliaryTab({
     (!filter || item.status === filter) &&
     (!normalizedQuery || `${item.code ?? ""} ${item.name} ${item.contact} ${item.phone} ${item.email} ${item.location ?? ""}`.toLowerCase().includes(normalizedQuery)),
   );
-  const adjustmentRows = adjustments.filter((item) =>
-    (!filter || item.type === filter) &&
-    (!normalizedQuery || `${item.number} ${item.reason} ${item.location} ${item.remarks} ${item.createdBy}`.toLowerCase().includes(normalizedQuery)),
-  );
-  const rowCount = tab === "Stock Movement" ? movementRows.length
-    : tab === "Purchase Orders" ? orderRows.length
-      : tab === "Suppliers" ? supplierRows.length : adjustmentRows.length;
+  const rowCount = tab === "Purchase Orders" ? orderRows.length : supplierRows.length;
   const pageCount = Math.max(1, Math.ceil(rowCount / pageSize));
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * pageSize;
   const end = Math.min(start + pageSize, rowCount);
   const pagination = (
     <footer className="inventory-pagination">
-      <span className="inventory-count">Showing {rowCount ? start + 1 : 0}–{end} of {rowCount.toLocaleString("en-IN")} {tab === "Stock Movement" ? "movements" : tab === "Purchase Orders" ? "orders" : tab.toLowerCase()}</span>
+      <span className="inventory-count">Showing {rowCount ? start + 1 : 0}–{end} of {rowCount.toLocaleString("en-IN")} {tab === "Purchase Orders" ? "orders" : "suppliers"}</span>
       <div className="inventory-page-buttons">
         <button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft aria-hidden="true" /></button>
         {Array.from({ length: Math.min(pageCount, 5) }, (_, index) => {
@@ -1135,39 +945,14 @@ function AuxiliaryTab({
         <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder={`Search ${tab.toLowerCase()}...`} />
       </label>
       <label className="inventory-control">
-        <span className="sr-only">Filter by {tab === "Suppliers" ? "supplier status" : "type or status"}</span>
+        <span className="sr-only">Filter by {tab === "Suppliers" ? "supplier status" : "purchase order status"}</span>
         <select value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1); }}>
-          <option value="">{tab === "Suppliers" ? "All Status" : tab === "Purchase Orders" ? "All Status" : "All Types"}</option>
-          {(tab === "Stock Movement" ? ["Stock In", "Stock Out", "Adjustment", "Transfer"]
-            : tab === "Purchase Orders" ? ["Pending", "Partially Received", "Completed", "Cancelled"]
-              : tab === "Suppliers" ? ["Active", "On Hold", "Inactive"]
-                : ["Stock In", "Stock Out", "Correction"]).map((item) => <option key={item}>{item}</option>)}
+          <option value="">All Status</option>
+          {(tab === "Purchase Orders" ? ["Pending", "Partially Received", "Completed", "Cancelled"] : ["Active", "On Hold", "Inactive"]).map((item) => <option key={item}>{item}</option>)}
         </select>
       </label>
     </div>
   );
-
-  if (tab === "Stock Movement") {
-    return (
-      <AuxiliaryPanel title="Recent Stock Movements" empty={!movementRows.length} emptyMessage="No movements match these filters.">
-        {toolbar}
-        <div className="inventory-data-wrap"><table className="inventory-data-table movement-table">
-          <thead><tr><th>Movement ID</th><th>Product</th><th>Type</th><th>Reason</th><th>Reference</th><th>Change</th><th>Stock After</th><th>Date &amp; Time</th><th>Updated By</th></tr></thead>
-          <tbody>{movementRows.slice(start, end).map((item) => (
-            <tr key={item.id}>
-              <td className="inventory-mono">MOV-{item.id}</td>
-              <td><span className="inventory-cell-title">{item.productName}</span><small>{item.sku ?? "—"}</small></td>
-              <td><span className={`inventory-status ${item.type?.toLowerCase().replaceAll(" ", "-") ?? "adjustment"}`}>{item.type ?? "Adjustment"}</span></td>
-              <td>{item.reason}</td><td>{item.relatedOrder ?? item.referenceNo ?? "—"}</td>
-              <td className={item.change > 0 ? "inventory-positive" : item.change < 0 ? "inventory-negative" : ""}>{item.change > 0 ? "+" : ""}{item.change}</td>
-              <td>{item.stockAfter}</td><td>{displayDateTime(item.date)}</td><td>{item.user ?? "System"}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-        {pagination}
-      </AuxiliaryPanel>
-    );
-  }
 
   if (tab === "Purchase Orders") {
     return (
@@ -1192,56 +977,24 @@ function AuxiliaryTab({
     );
   }
 
-  if (tab === "Suppliers") {
-    return (
-      <AuxiliaryPanel title="Supplier Directory" empty={!supplierRows.length} emptyMessage="No suppliers match these filters.">
-        {toolbar}
-        <div className="inventory-data-wrap"><table className="inventory-data-table supplier-table">
-          <thead><tr><th>Supplier ID</th><th>Supplier Name</th><th>Supplier Type</th><th>Contact Person</th><th>Category</th><th>Location</th><th>Phone / Email</th><th>Status</th></tr></thead>
-          <tbody>{supplierRows.slice(start, end).map((item) => (
-            <tr key={item.id}>
-              <td className="inventory-mono">{item.code ?? `SUP-${String(item.id).padStart(4, "0")}`}</td>
-              <td><strong>{item.name}</strong><small>{item.gstin ?? "GSTIN not provided"}</small></td>
-              <td>{item.type ?? "Product Supplier"}</td><td>{item.contact}</td><td>{item.category ?? "—"}</td><td>{item.location ?? "—"}</td>
-              <td><span>{item.phone}</span><small>{item.email}</small></td>
-              <td><span className={`inventory-status ${(item.status ?? "Active").toLowerCase().replaceAll(" ", "-")}`}>{item.status ?? "Active"}</span></td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-        {pagination}
-      </AuxiliaryPanel>
-    );
-  }
-
   return (
-    <AuxiliaryPanel title="Adjustment Register" empty={!adjustmentRows.length} emptyMessage="No adjustments match these filters.">
+    <AuxiliaryPanel title="Supplier Directory" empty={!supplierRows.length} emptyMessage="No suppliers match these filters.">
       {toolbar}
-      <div className="inventory-data-wrap"><table className="inventory-data-table adjustment-table">
-        <thead><tr><th>Adjustment ID</th><th>Date</th><th>Type</th><th>Reason</th><th>Location</th><th>Items</th><th>Qty Change</th><th>Value</th><th>Created By</th></tr></thead>
-        <tbody>{adjustmentRows.slice(start, end).map((item) => (
+      <div className="inventory-data-wrap"><table className="inventory-data-table supplier-table">
+        <thead><tr><th>Supplier ID</th><th>Supplier Name</th><th>Supplier Type</th><th>Contact Person</th><th>Category</th><th>Location</th><th>Phone / Email</th><th>Status</th></tr></thead>
+        <tbody>{supplierRows.slice(start, end).map((item) => (
           <tr key={item.id}>
-            <td className="inventory-mono">{item.number}</td><td>{displayDateTime(item.date)}</td>
-            <td><span className={`inventory-status ${item.type.toLowerCase().replaceAll(" ", "-")}`}>{item.type}</span></td>
-            <td><span className="inventory-cell-title">{item.reason}</span><small>{item.remarks}</small></td>
-            <td>{item.location}</td><td>{item.items}</td>
-            <td className={item.quantityChange > 0 ? "inventory-positive" : item.quantityChange < 0 ? "inventory-negative" : ""}>{item.quantityChange > 0 ? "+" : ""}{item.quantityChange}</td>
-            <td>{money(item.value)}</td><td>{item.createdBy}</td>
+            <td className="inventory-mono">{item.code ?? `SUP-${String(item.id).padStart(4, "0")}`}</td>
+            <td><strong>{item.name}</strong><small>{item.gstin ?? "GSTIN not provided"}</small></td>
+            <td>{item.type ?? "Product Supplier"}</td><td>{item.contact}</td><td>{item.category ?? "—"}</td><td>{item.location ?? "—"}</td>
+            <td><span>{item.phone}</span><small>{item.email}</small></td>
+            <td><span className={`inventory-status ${(item.status ?? "Active").toLowerCase().replaceAll(" ", "-")}`}>{item.status ?? "Active"}</span></td>
           </tr>
         ))}</tbody>
       </table></div>
       {pagination}
     </AuxiliaryPanel>
   );
-}
-
-function displayDateTime(value: string): string {
-  return new Date(value).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function AuxiliaryPanel({
@@ -1272,8 +1025,6 @@ function InventoryDialog({
   onClose,
   onSaveProduct,
   onAdjust,
-  onSaveMovement,
-  onSaveAdjustment,
   onSaveOrder,
   onSaveSupplier,
   onStartAdjustment,
@@ -1283,10 +1034,8 @@ function InventoryDialog({
   suppliers: Supplier[];
   movements: Movement[];
   onClose: () => void;
-  onSaveProduct: (product: Omit<Product, "id">, id: number | null) => boolean;
+  onSaveProduct: (product: Omit<Product, "id">, id: number | null, draft: boolean) => boolean;
   onAdjust: (id: number, direction: "in" | "out", quantity: number, reason: string) => boolean;
-  onSaveMovement: (id: number, direction: "in" | "out", quantity: number, reason: string, referenceNo: string) => boolean;
-  onSaveAdjustment: (id: number, type: Adjustment["type"], quantityChange: number, reason: string, remarks: string) => boolean;
   onSaveOrder: (id: number, supplier: string, quantity: number, expectedDate: string, paymentTerms: string, deliveryLocation: string, notes: string) => void;
   onSaveSupplier: (supplier: Omit<Supplier, "id">) => void;
   onStartAdjustment: (productId: number) => void;
@@ -1295,8 +1044,6 @@ function InventoryDialog({
     ? mode.product ? "Edit Product" : "Add Inventory Item"
     : mode.type === "view" ? mode.product.name
       : mode.type === "adjust" ? "Adjust Stock"
-      : mode.type === "movement" ? "Record Stock Movement"
-        : mode.type === "adjustment" ? "New Inventory Adjustment"
         : mode.type === "order" ? "Create Purchase Order"
           : mode.type === "supplier" ? "Add Supplier" : "Inventory Report";
 
@@ -1304,15 +1051,16 @@ function InventoryDialog({
     <div className="inventory-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="inventory-dialog" role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title">
         <header className="inventory-dialog-head">
-          <div><h2 id="inventory-dialog-title">{title}</h2><p>{dialogSubtitle(mode)}</p></div>
+          <div className="inventory-dialog-title">
+            {mode.type === "product" && <span className="inventory-dialog-title-icon"><Package aria-hidden="true" /></span>}
+            <div><h2 id="inventory-dialog-title">{title}</h2><p>{mode.type === "product" && mode.product === null ? "Add a new product to your inventory with complete details." : dialogSubtitle(mode)}</p></div>
+          </div>
           <button type="button" aria-label="Close dialog" onClick={onClose}><X aria-hidden="true" /></button>
         </header>
         <div className="inventory-dialog-body">
           {mode.type === "product" && <ProductForm product={mode.product} suppliers={suppliers} onClose={onClose} onSave={onSaveProduct} />}
           {mode.type === "view" && <ProductDetails product={mode.product} movements={movements} onAdjust={() => onStartAdjustment(mode.product.id)} />}
           {mode.type === "adjust" && <AdjustmentForm products={products} productId={mode.productId} onClose={onClose} onSave={onAdjust} />}
-          {mode.type === "movement" && <MovementForm products={products} productId={mode.productId} onClose={onClose} onSave={onSaveMovement} />}
-          {mode.type === "adjustment" && <InventoryAdjustmentForm products={products} onClose={onClose} onSave={onSaveAdjustment} />}
           {mode.type === "order" && <PurchaseOrderForm products={products} suppliers={suppliers} productId={mode.productId} onClose={onClose} onSave={onSaveOrder} />}
           {mode.type === "supplier" && <SupplierForm onClose={onClose} onSave={onSaveSupplier} />}
           {mode.type === "report" && <ReportSummary products={products} movements={movements} />}
@@ -1326,8 +1074,6 @@ function dialogSubtitle(mode: DialogMode): string {
   if (mode.type === "product") return "Keep product and stock details up to date.";
   if (mode.type === "view") return "Product information and current stock position.";
   if (mode.type === "adjust") return "Record a stock addition or removal.";
-  if (mode.type === "movement") return "Record an inbound or outbound stock movement.";
-  if (mode.type === "adjustment") return "Correct a product quantity and document the reason.";
   if (mode.type === "order") return "Create an order to replenish inventory.";
   if (mode.type === "supplier") return "Add contact details for an inventory supplier.";
   return "Current inventory status based on the visible product list.";
@@ -1342,14 +1088,30 @@ function ProductForm({
   product: Product | null;
   suppliers: Supplier[];
   onClose: () => void;
-  onSave: (product: Omit<Product, "id">, id: number | null) => boolean;
+  onSave: (product: Omit<Product, "id">, id: number | null, draft: boolean) => boolean;
 }) {
   const [error, setError] = useState("");
+  const [imageName, setImageName] = useState(product?.photo ?? "");
+  const [imagePreview, setImagePreview] = useState("");
+  const [imageError, setImageError] = useState("");
+  const [activeStep, setActiveStep] = useState("product-details");
+  const barcodeRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!imagePreview) return;
+    return () => URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (imageError) {
+      setError(imageError);
+      return;
+    }
     const values = new FormData(event.currentTarget);
     const unitCost = Number(values.get("unitCost"));
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const isDraft = submitter instanceof HTMLButtonElement && submitter.value === "draft";
     const result: Omit<Product, "id"> = {
       name: String(values.get("name") ?? "").trim(),
       sku: String(values.get("sku") ?? "").trim(),
@@ -1360,6 +1122,7 @@ function ProductForm({
       quantity: Number(values.get("quantity")),
       unit: String(values.get("unit") ?? ""),
       reorderLevel: Number(values.get("reorderLevel")),
+      reorderQuantity: Number(values.get("reorderQuantity")),
       unitCost,
       sellingPrice: Number(values.get("sellingPrice")),
       taxRate: String(values.get("taxRate") ?? ""),
@@ -1371,52 +1134,119 @@ function ProductForm({
       shelfLifeDays: Number(values.get("shelfLifeDays") || 0),
       batchTracking: values.has("batchTracking"),
       notes: String(values.get("notes") ?? "").trim(),
-      photo: String(values.get("photo") ?? "").trim(),
+      photo: imageName,
     };
     if (!result.name || !result.sku || !result.category || !result.brand || !result.unit) {
       setError("Complete all required product details.");
       return;
     }
-    if ([result.quantity, result.reorderLevel, result.unitCost, result.sellingPrice ?? 0, result.shelfLifeDays ?? 0].some((value) => !Number.isFinite(value) || value < 0)) {
+    if ([result.quantity, result.reorderLevel, result.reorderQuantity ?? 0, result.unitCost, result.sellingPrice ?? 0, result.shelfLifeDays ?? 0].some((value) => !Number.isFinite(value) || value < 0)) {
       setError("Stock, reorder level, price, and shelf life must be zero or more.");
       return;
     }
-    if (!onSave(result, product?.id ?? null)) setError("A product with this SKU already exists.");
+    if (!onSave(result, product?.id ?? null, isDraft)) setError("A product with this SKU already exists.");
   }
 
+  const steps = [
+    { id: "product-details", title: "Product Details", subtitle: "Basic product information" },
+    { id: "pricing-stock", title: "Pricing & Stock", subtitle: "Price, cost and stock level" },
+    { id: "inventory-settings", title: "Inventory Settings", subtitle: "Reorder, expiry and alerts" },
+    { id: "additional-info", title: "Additional Info", subtitle: "Supplier, notes and more" },
+  ];
+
   return (
-    <form className="inventory-form" onSubmit={submit}>
-      <div className="inventory-form-grid">
-        <h3 className="inventory-form-section">Product Details</h3>
-        <FormField label="Product Name" required><input name="name" required maxLength={100} defaultValue={product?.name ?? ""} placeholder="e.g. Professional Shampoo (500 ml)" /></FormField>
-        <FormField label="SKU" required><input name="sku" required maxLength={40} defaultValue={product?.sku ?? ""} placeholder="e.g. LP-SHP-5001" /></FormField>
-        <FormField label="Barcode"><input name="barcode" maxLength={50} defaultValue={product?.barcode ?? ""} placeholder="Barcode number" /></FormField>
-        <FormField label="Category" required><select name="category" required defaultValue={product?.category ?? CATEGORIES[0]}>{CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></FormField>
-        <FormField label="Subcategory"><input name="subCategory" maxLength={60} defaultValue={product?.subCategory ?? ""} placeholder="Optional subcategory" /></FormField>
-        <FormField label="Brand" required><input name="brand" required maxLength={60} defaultValue={product?.brand ?? ""} placeholder="Brand name" /></FormField>
-        <h3 className="inventory-form-section">Pricing &amp; Stock</h3>
-        <FormField label="Current Stock" required><input name="quantity" required type="number" min="0" max="9999999" step="1" defaultValue={product?.quantity ?? 0} /></FormField>
-        <FormField label="Unit" required><select name="unit" required defaultValue={product?.unit ?? "Bottle"}>{UNITS.map((unit) => <option key={unit}>{unit}</option>)}</select></FormField>
-        <FormField label="Reorder Level" required><input name="reorderLevel" required type="number" min="0" max="9999999" step="1" defaultValue={product?.reorderLevel ?? 5} /></FormField>
-        <FormField label="Unit Cost (₹)" required><input name="unitCost" required type="number" min="0" max="9999999" step="0.01" defaultValue={product?.unitCost ?? 0} /></FormField>
-        <FormField label="Selling Price (₹)" required><input name="sellingPrice" required type="number" min="0" max="9999999" step="0.01" defaultValue={product?.sellingPrice ?? (product?.unitCost ?? 0) * 2} /></FormField>
-        <FormField label="Tax Rate"><select name="taxRate" defaultValue={product?.taxRate ?? "18%"}><option>0%</option><option>5%</option><option>12%</option><option>18%</option><option>28%</option></select></FormField>
-        <FormField label="Supplier"><select name="supplier" defaultValue={product?.supplier ?? ""}><option value="">Select supplier</option>{suppliers.map((supplier) => <option key={supplier.id}>{supplier.name}</option>)}</select></FormField>
-        <h3 className="inventory-form-section">Tracking &amp; Expiry</h3>
-        <FormField label="Expiry Date"><input name="expiryDate" type="date" defaultValue={product?.expiryDate ?? ""} /></FormField>
-        <FormField label="Shelf Life (Days)"><input name="shelfLifeDays" type="number" min="0" step="1" defaultValue={product?.shelfLifeDays ?? 0} /></FormField>
-        <label className="inventory-checkbox-field"><input name="trackInventory" type="checkbox" defaultChecked={product?.trackInventory ?? true} /> Track inventory for this product</label>
-        <label className="inventory-checkbox-field"><input name="expiryApplicable" type="checkbox" defaultChecked={product?.expiryApplicable ?? Boolean(product?.expiryDate)} /> Product has an expiry date</label>
-        <label className="inventory-checkbox-field"><input name="batchTracking" type="checkbox" defaultChecked={product?.batchTracking ?? false} /> Enable batch tracking</label>
-        <h3 className="inventory-form-section">Additional Information</h3>
-        <FormField label="Description"><textarea name="description" rows={3} maxLength={500} defaultValue={product?.description ?? ""} /></FormField>
-        <FormField label="Product Photo URL"><input name="photo" type="url" maxLength={500} defaultValue={product?.photo ?? ""} placeholder="https://..." /></FormField>
-        <FormField label="Internal Notes"><textarea name="notes" rows={3} maxLength={300} defaultValue={product?.notes ?? ""} /></FormField>
+    <form className="inventory-form inventory-product-form" onSubmit={submit}>
+      <aside className="inventory-product-steps" aria-label="Product form sections">
+        <nav>
+          {steps.map((step, index) => (
+            <button type="button" className={activeStep === step.id ? "active" : ""} key={step.id} onClick={() => {
+              setActiveStep(step.id);
+              document.getElementById(step.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}>
+              <span className="inventory-step-number">{index + 1}</span>
+              <span><strong>{step.title}</strong><small>{step.subtitle}</small></span>
+            </button>
+          ))}
+        </nav>
+        <div className="inventory-product-art" aria-hidden="true">
+          <Package />
+          <small>Salon inventory</small>
+        </div>
+      </aside>
+      <div className="inventory-product-fields">
+        <section className="inventory-product-section" id="product-details">
+          <h3>Product Details</h3>
+          <div className="inventory-form-grid">
+            <FormField label="Product Name" required><input name="name" required maxLength={100} defaultValue={product?.name ?? ""} placeholder="e.g. Professional Shampoo (500 ml)" /></FormField>
+            <FormField label="SKU" required><input name="sku" required maxLength={40} defaultValue={product?.sku ?? ""} placeholder="e.g. LP-SHP-5001" /></FormField>
+            <FormField label="Barcode"><span className="inventory-input-with-action"><input ref={barcodeRef} name="barcode" maxLength={50} defaultValue={product?.barcode ?? ""} placeholder="Scan or enter barcode" /><button type="button" aria-label="Focus barcode input" onClick={() => barcodeRef.current?.focus()}><ScanLine aria-hidden="true" /></button></span></FormField>
+            <FormField label="Category" required><select name="category" required defaultValue={product?.category ?? CATEGORIES[0]}>{CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></FormField>
+            <FormField label="Sub Category"><select name="subCategory" defaultValue={product?.subCategory ?? ""}><option value="">Select subcategory</option>{["Shampoo", "Conditioner", "Hair Mask", "Styling", "Hair Color", "Cleanser", "Face Cream", "Wax", "Tools", "Consumables"].map((item) => <option key={item}>{item}</option>)}</select></FormField>
+            <FormField label="Brand" required><select name="brand" required defaultValue={product?.brand ?? "L’Oréal"}>{["L’Oréal", "Schwarzkopf", "O3+", "Matrix", "Lotus", "Generic", "Rica"].map((item) => <option key={item}>{item}</option>)}</select></FormField>
+            <FormField label="Description"><textarea name="description" rows={3} maxLength={300} defaultValue={product?.description ?? ""} placeholder="Describe this product..." /></FormField>
+            <div className="inventory-form-field">
+              <span>Product Image</span>
+              <div className="inventory-image-upload">
+                <div className="inventory-image-preview">{imagePreview ? <Image src={imagePreview} width={160} height={120} alt="Selected product" unoptimized /> : <Package aria-hidden="true" />}<small>{imageName || "No image selected"}</small></div>
+                <label className="inventory-image-picker">
+                  <Upload aria-hidden="true" /><strong>Upload Image</strong><small>JPG, PNG (Max 2 MB)</small>
+                  <input type="file" accept="image/jpeg,image/png" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                      const message = "Choose a JPG or PNG image under 2 MB.";
+                      setError(message);
+                      setImageError(message);
+                      setImageName("");
+                      event.currentTarget.value = "";
+                      return;
+                    }
+                    setImageName(file.name);
+                    setImagePreview(URL.createObjectURL(file));
+                    setImageError("");
+                    setError("");
+                  }} />
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className="inventory-product-section" id="pricing-stock">
+          <h3>Pricing &amp; Stock</h3>
+          <div className="inventory-form-grid">
+            <FormField label="Cost Price (₹)" required><input name="unitCost" required type="number" min="0" max="9999999" step="0.01" defaultValue={product?.unitCost ?? 1200} /></FormField>
+            <FormField label="Selling Price (₹)" required><input name="sellingPrice" required type="number" min="0" max="9999999" step="0.01" defaultValue={product?.sellingPrice ?? (product?.unitCost ? product.unitCost * 1.5 : 1800)} /></FormField>
+            <FormField label="Tax Rate"><select name="taxRate" defaultValue={product?.taxRate ?? "18% GST"}><option>0% GST</option><option>5% GST</option><option>12% GST</option><option>18% GST</option><option>28% GST</option></select></FormField>
+            <FormField label="Unit" required><select name="unit" required defaultValue={product?.unit ?? "Bottle"}>{UNITS.map((unit) => <option key={unit}>{unit}</option>)}</select></FormField>
+            <FormField label="Opening Stock" required><input name="quantity" required type="number" min="0" max="9999999" step="1" defaultValue={product?.quantity ?? 24} /></FormField>
+            <FormField label="Reorder Level" required><input name="reorderLevel" required type="number" min="0" max="9999999" step="1" defaultValue={product?.reorderLevel ?? 10} /></FormField>
+            <FormField label="Reorder Quantity"><input name="reorderQuantity" type="number" min="0" max="9999999" step="1" defaultValue={product?.reorderQuantity ?? 20} /></FormField>
+          </div>
+        </section>
+        <section className="inventory-product-section" id="inventory-settings">
+          <h3>Inventory Settings</h3>
+          <div className="inventory-setting-row">
+            <label className="inventory-switch-field"><input name="trackInventory" type="checkbox" defaultChecked={product?.trackInventory ?? true} /><span className="inventory-switch" /><span>Track Inventory for this Item</span></label>
+            <label className="inventory-switch-field"><input name="expiryApplicable" type="checkbox" defaultChecked={product?.expiryApplicable ?? true} /><span className="inventory-switch" /><span>Expiry Date Applicable</span></label>
+            <FormField label="Shelf Life (Days)"><input name="shelfLifeDays" type="number" min="0" step="1" defaultValue={product?.shelfLifeDays ?? 730} /></FormField>
+            <label className="inventory-switch-field"><input name="batchTracking" type="checkbox" defaultChecked={product?.batchTracking ?? false} /><span className="inventory-switch" /><span>Batch / Lot Tracking</span></label>
+            <FormField label="Expiry Date"><input name="expiryDate" type="date" defaultValue={product?.expiryDate ?? ""} /></FormField>
+          </div>
+        </section>
+        <section className="inventory-product-section" id="additional-info">
+          <h3>Additional Info</h3>
+          <div className="inventory-form-grid">
+            <FormField label="Supplier"><select name="supplier" defaultValue={product?.supplier ?? suppliers[0]?.name ?? ""}><option value="">Select supplier</option>{suppliers.map((supplier) => <option key={supplier.id}>{supplier.name}</option>)}</select></FormField>
+            <FormField label="Notes"><input name="notes" maxLength={300} defaultValue={product?.notes ?? ""} placeholder="Internal notes about this item" /></FormField>
+          </div>
+        </section>
       </div>
       {error && <p className="inventory-form-error" role="alert">{error}</p>}
-      <div className="inventory-dialog-actions">
+      <div className="inventory-dialog-actions inventory-product-actions">
         <button type="button" className="inventory-button" onClick={onClose}>Cancel</button>
-        <button type="submit" className="inventory-button primary">{product ? "Save Changes" : "Add Product"}</button>
+        <span />
+        <button type="submit" name="saveAction" value="draft" className="inventory-button inventory-draft-button">Save as Draft</button>
+        <button type="submit" name="saveAction" value="add" className="inventory-button primary"><Check aria-hidden="true" />{product ? "Save Changes" : "Add Item"}</button>
       </div>
     </form>
   );
@@ -1453,102 +1283,6 @@ function AdjustmentForm({
       <FormField label="Action" required><select name="direction"><option value="in">Stock in</option><option value="out">Stock out</option></select></FormField>
       <FormField label="Quantity" required><input name="quantity" type="number" required min="1" step="1" defaultValue="1" /></FormField>
       <FormField label="Reason"><input name="reason" maxLength={80} defaultValue="Stock count" /></FormField>
-      {error && <p className="inventory-form-error" role="alert">{error}</p>}
-      <div className="inventory-dialog-actions"><button type="button" className="inventory-button" onClick={onClose}>Cancel</button><button type="submit" className="inventory-button primary">Save Adjustment</button></div>
-    </form>
-  );
-}
-
-function MovementForm({
-  products,
-  productId,
-  onClose,
-  onSave,
-}: {
-  products: Product[];
-  productId: number | null;
-  onClose: () => void;
-  onSave: (id: number, direction: "in" | "out", quantity: number, reason: string, referenceNo: string) => boolean;
-}) {
-  const [error, setError] = useState("");
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const quantity = Number(data.get("quantity"));
-    const direction = data.get("direction") === "in" ? "in" : "out";
-    if (!Number.isInteger(quantity) || quantity <= 0) {
-      setError("Enter a whole number greater than zero.");
-      return;
-    }
-    if (!onSave(
-      Number(data.get("productId")),
-      direction,
-      quantity,
-      String(data.get("reason") ?? "").trim(),
-      String(data.get("referenceNo") ?? "").trim(),
-    )) {
-      setError("The movement could not be recorded. Check the selected product and available stock.");
-    }
-  }
-
-  return (
-    <form className="inventory-form" onSubmit={submit}>
-      <div className="inventory-form-grid">
-        <FormField label="Product" required><select name="productId" defaultValue={productId ?? products[0]?.id} required>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></FormField>
-        <FormField label="Movement Type" required><select name="direction"><option value="in">Stock In</option><option value="out">Stock Out</option></select></FormField>
-        <FormField label="Quantity" required><input name="quantity" type="number" required min="1" step="1" defaultValue="1" /></FormField>
-        <FormField label="Reason" required><select name="reason" required><option>Purchase received</option><option>Used in Service</option><option>Retail Sale</option><option>Return from Customer</option><option>Branch transfer</option><option>Other</option></select></FormField>
-        <FormField label="Reference Number"><input name="referenceNo" maxLength={40} placeholder="PO or invoice number" /></FormField>
-      </div>
-      {error && <p className="inventory-form-error" role="alert">{error}</p>}
-      <div className="inventory-dialog-actions"><button type="button" className="inventory-button" onClick={onClose}>Cancel</button><button type="submit" className="inventory-button primary">Record Movement</button></div>
-    </form>
-  );
-}
-
-function InventoryAdjustmentForm({
-  products,
-  onClose,
-  onSave,
-}: {
-  products: Product[];
-  onClose: () => void;
-  onSave: (id: number, type: Adjustment["type"], quantityChange: number, reason: string, remarks: string) => boolean;
-}) {
-  const [type, setType] = useState<Adjustment["type"]>("Stock Out");
-  const [error, setError] = useState("");
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const enteredQuantity = Number(data.get("quantityChange"));
-    const quantityChange = type === "Stock In" ? Math.abs(enteredQuantity)
-      : type === "Stock Out" ? -Math.abs(enteredQuantity) : enteredQuantity;
-    if (!Number.isInteger(enteredQuantity) || (type !== "Correction" && enteredQuantity <= 0)) {
-      setError(type === "Correction" ? "Enter a whole-number quantity change." : "Enter a quantity greater than zero.");
-      return;
-    }
-    if (!onSave(
-      Number(data.get("productId")),
-      type,
-      quantityChange,
-      String(data.get("reason") ?? "").trim(),
-      String(data.get("remarks") ?? "").trim(),
-    )) {
-      setError("This adjustment would make the product stock negative.");
-    }
-  }
-
-  return (
-    <form className="inventory-form" onSubmit={submit}>
-      <div className="inventory-form-grid">
-        <FormField label="Product" required><select name="productId" defaultValue={products[0]?.id} required>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></FormField>
-        <FormField label="Adjustment Type" required><select value={type} onChange={(event) => setType(event.target.value as Adjustment["type"])}><option>Stock Out</option><option>Stock In</option><option>Correction</option></select></FormField>
-        <FormField label={type === "Correction" ? "Quantity Change (+ / −)" : "Quantity"} required><input name="quantityChange" type="number" required min={type === "Correction" ? undefined : "1"} step="1" defaultValue="1" /></FormField>
-        <FormField label="Reason" required><select name="reason" required><option>Damaged</option><option>Expired</option><option>Stock Count Correction</option><option>Goods Received (Without PO)</option><option>Theft / Loss</option><option>Return from Service</option><option>System Adjustment</option><option>Other</option></select></FormField>
-        <FormField label="Remarks"><textarea name="remarks" rows={3} maxLength={240} placeholder="Add supporting details..." /></FormField>
-      </div>
       {error && <p className="inventory-form-error" role="alert">{error}</p>}
       <div className="inventory-dialog-actions"><button type="button" className="inventory-button" onClick={onClose}>Cancel</button><button type="submit" className="inventory-button primary">Save Adjustment</button></div>
     </form>
