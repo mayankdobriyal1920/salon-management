@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/auth-client";
+import { useConfirmStore } from "@/store/confirmStore";
 import {
   ArrowDownToLine,
   Bell,
@@ -32,7 +34,7 @@ type StockState = "In Stock" | "Low Stock" | "Out of Stock";
 type InventoryTab = "Products" | "Purchase Orders" | "Suppliers";
 
 interface Product {
-  id: number;
+  id: string;
   name: string;
   sku: string;
   barcode: string;
@@ -60,7 +62,8 @@ interface Product {
 }
 
 interface Movement {
-  id: number;
+  id: string;
+  productId?: string;
   productName: string;
   reason: string;
   change: number;
@@ -107,11 +110,21 @@ interface Supplier {
   gstin?: string;
 }
 
+/** Product row as returned by the API (adds optional uploaded photo). */
+type ApiProduct = Product;
+
+type SaveProductInput = Omit<Product, "id"> & {
+  /** New photo file — uploaded to the API (stored in Cloudflare R2). */
+  imageFile?: File;
+  /** True when an existing photo was removed and no new file was chosen. */
+  removeImage?: boolean;
+};
+
 type DialogMode =
   | { type: "product"; product: Product | null }
   | { type: "view"; product: Product }
-  | { type: "adjust"; productId: number | null }
-  | { type: "order"; productId: number | null }
+  | { type: "adjust"; productId: string | null }
+  | { type: "order"; productId: string | null }
   | { type: "supplier" }
   | { type: "report" };
 
@@ -127,7 +140,6 @@ const TAB_PATHS: Record<InventoryTab, string> = {
   Suppliers: "/inventory/suppliers",
 };
 
-const STORAGE_KEY = "salondesk-inventory-ui-v2";
 const PAGE_SIZES = [8, 16, 32];
 const CATEGORIES = ["Hair Care", "Skin Care", "Salon Essentials", "Waxing"];
 const UNITS = ["Bottle", "Jar", "Box", "Pack", "Tin", "Piece", "Tube"];
@@ -142,78 +154,11 @@ function today(): string {
   return daysFromNow(0);
 }
 
-function seedProducts(): Product[] {
-  const products: Product[] = [
-    { id: 1, name: "L’Oréal Professional Shampoo (500 ml)", sku: "LP-SHP-5001", barcode: "8901030910120", category: "Hair Care", brand: "L’Oréal", quantity: 24, unit: "Bottle", reorderLevel: 10, unitCost: 900, expiryDate: "", supplier: "Style Supply Co." },
-    { id: 2, name: "Schwarzkopf Hair Mask (250 ml)", sku: "SK-MSK-2502", barcode: "8901030910121", category: "Hair Care", brand: "Schwarzkopf", quantity: 8, unit: "Jar", reorderLevel: 10, unitCost: 1500, expiryDate: "", supplier: "Style Supply Co." },
-    { id: 3, name: "O3+ Facial Cleanser (300 ml)", sku: "O3-FCL-3003", barcode: "8901030910122", category: "Skin Care", brand: "O3+", quantity: 0, unit: "Bottle", reorderLevel: 5, unitCost: 650, expiryDate: "", supplier: "Beauty Essentials" },
-    { id: 4, name: "Matrix Hair Serum (100 ml)", sku: "MX-SRM-1004", barcode: "8901030910123", category: "Hair Care", brand: "Matrix", quantity: 36, unit: "Bottle", reorderLevel: 10, unitCost: 500, expiryDate: "", supplier: "Style Supply Co." },
-    { id: 5, name: "Lotus Herbal Face Cream (50 g)", sku: "LH-CRM-0505", barcode: "8901030910124", category: "Skin Care", brand: "Lotus", quantity: 14, unit: "Jar", reorderLevel: 10, unitCost: 600, expiryDate: "", supplier: "Beauty Essentials" },
-    { id: 6, name: "Disposable Gloves (100 pcs)", sku: "GLV-DSP-0100", barcode: "8901030910125", category: "Salon Essentials", brand: "Generic", quantity: 6, unit: "Box", reorderLevel: 15, unitCost: 300, expiryDate: "", supplier: "Salon Hub" },
-    { id: 7, name: "Salon Towel (Pack of 10)", sku: "TWL-SLN-0010", barcode: "8901030910126", category: "Salon Essentials", brand: "Generic", quantity: 52, unit: "Pack", reorderLevel: 20, unitCost: 300, expiryDate: "", supplier: "Salon Hub" },
-    { id: 8, name: "Rica Wax – Chocolate (800 g)", sku: "RCA-WAX-8001", barcode: "8901030910127", category: "Waxing", brand: "Rica", quantity: 3, unit: "Tin", reorderLevel: 5, unitCost: 1500, expiryDate: "", supplier: "Beauty Essentials" },
-  ];
-  const source = [...products];
-  for (let id = 9; id <= 428; id += 1) {
-    const item = source[(id - 1) % source.length];
-    products.push({
-      ...item,
-      id,
-      name: `${item.name.split(" (")[0]} · Sample ${id}`,
-      sku: `DEMO-${String(id).padStart(4, "0")}`,
-      barcode: `8900000${String(id).padStart(6, "0")}`,
-      quantity: id <= 19 ? (id <= 10 ? 0 : 5) : id === 428 ? 16 : 12,
-      reorderLevel: 8,
-      unitCost: id <= 19 ? 150 : id === 428 ? 166 : 164,
-      expiryDate: id >= 20 && id <= 26 ? daysFromNow(id - 19) : "",
-      sample: true,
-    });
-  }
-  return products;
-}
-
 function dateTimeDaysAgo(days: number, hour = 11, minute = 24): string {
   const date = new Date();
   date.setDate(date.getDate() - days);
   date.setHours(hour, minute, 0, 0);
   return date.toISOString();
-}
-
-function seedMovements(): Movement[] {
-  const products = seedProducts();
-  const initial: Movement[] = [
-    { id: 12646, productName: "L’Oréal Professional Shampoo (500 ml)", sku: "LP-SHP-5001", type: "Stock In", reason: "Purchase (PO)", relatedOrder: "PO-0098", change: 24, stockAfter: 24, date: dateTimeDaysAgo(8, 11, 24), user: "Riya S." },
-    { id: 12645, productName: "Schwarzkopf Hair Mask (250 ml)", sku: "SK-MSK-2502", type: "Stock Out", reason: "Used in Service", change: -2, stockAfter: 8, date: dateTimeDaysAgo(8, 10, 8), user: "Amit S." },
-    { id: 12644, productName: "Matrix Hair Serum (100 ml)", sku: "MX-SRM-1004", type: "Stock Out", reason: "Sale (INV-7842)", change: -4, stockAfter: 36, date: dateTimeDaysAgo(9, 18, 32), user: "Neha P." },
-    { id: 12643, productName: "Lotus Herbal Face Cream (50 g)", sku: "LH-CRM-0505", type: "Adjustment", reason: "Stock Count Correction", change: 10, stockAfter: 14, date: dateTimeDaysAgo(9, 16, 10), user: "Amit S." },
-    { id: 12642, productName: "Salon Towel (Pack of 10)", sku: "TWL-SLN-0010", type: "Stock In", reason: "Initial Stock", change: 50, stockAfter: 52, date: dateTimeDaysAgo(10, 13, 26), user: "Riya S." },
-    { id: 12641, productName: "Disposable Gloves (100 pcs)", sku: "GLV-DSP-0100", type: "Stock Out", reason: "Used in Service", change: -6, stockAfter: 6, date: dateTimeDaysAgo(11, 15, 58), user: "Neha P." },
-    { id: 12640, productName: "Rica Wax – Chocolate (800 g)", sku: "RCA-WAX-8001", type: "Stock Out", reason: "Service Consumption", change: -1, stockAfter: 3, date: dateTimeDaysAgo(12, 12, 14), user: "Amit S." },
-    { id: 12639, productName: "O3+ Facial Cleanser (300 ml)", sku: "O3-FCL-3003", type: "Stock In", reason: "Purchase (PO)", relatedOrder: "PO-0097", change: 12, stockAfter: 12, date: dateTimeDaysAgo(13, 5, 47), user: "Riya S." },
-  ];
-  const typePlan: Array<Movement["type"]> = [
-    ...Array<Movement["type"]>(729).fill("Stock In"),
-    ...Array<Movement["type"]>(462).fill("Stock Out"),
-    ...Array<Movement["type"]>(31).fill("Adjustment"),
-    ...Array<Movement["type"]>(16).fill("Transfer"),
-  ];
-  const extra = typePlan.map((type, index): Movement => {
-    const product = products[(index + 2) % 8];
-    const change = type === "Stock In" ? 1 : type === "Stock Out" ? -1 : 0;
-    return {
-      id: 12638 - index,
-      productName: product.name,
-      sku: product.sku,
-      type,
-      reason: type === "Stock In" ? "Opening stock" : type === "Stock Out" ? "Used in Service" : type === "Transfer" ? "Branch transfer" : "Stock correction",
-      change,
-      stockAfter: product.quantity,
-      date: dateTimeDaysAgo(14 + Math.floor(index / 10), 18 - (index % 10), 59 - (index % 60)),
-      user: ["Amit S.", "Riya S.", "Neha P."][index % 3],
-      sample: true,
-    };
-  });
-  return [...initial, ...extra];
 }
 
 function seedOrders(): PurchaseOrder[] {
@@ -308,10 +253,13 @@ function productIcon(category: string) {
 
 function InventoryDashboard({ initialTab = "Products" }: { initialTab?: InventoryTab }) {
   const router = useRouter();
-  const [products, setProducts] = useState<Product[]>(seedProducts);
-  const [movements, setMovements] = useState<Movement[]>(seedMovements);
+  const confirmDialog = useConfirmStore((store) => store.confirm);
+  const [products, setProducts] = useState<ApiProduct[]>([]);
+  const [movements, setMovements] = useState<Movement[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>(seedOrders);
   const [suppliers, setSuppliers] = useState<Supplier[]>(seedSuppliers);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<InventoryTab>(initialTab);
   const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
@@ -320,55 +268,62 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
   const [compact, setCompact] = useState(false);
-  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<DialogMode | null>(null);
   const [toast, setToast] = useState("");
 
+  // Named function + direct call (same pattern as the packages page): an
+  // inline `void (async () => {…})()` gets dropped from the client bundle.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setLoadError(null);
       try {
-        const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (!saved) return;
-        const data = JSON.parse(saved) as Partial<{
-          products: Product[];
-          movements: Movement[];
-          orders: PurchaseOrder[];
-          suppliers: Supplier[];
-        }>;
-        if (Array.isArray(data.products)) setProducts(data.products);
-        if (Array.isArray(data.movements)) setMovements(data.movements);
-        if (Array.isArray(data.orders)) setOrders(data.orders);
-        if (Array.isArray(data.suppliers)) setSuppliers(data.suppliers);
-      } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
+        const [productData, movementData] = await Promise.all([
+          apiFetch<{ products: ApiProduct[] }>("/api/v1/inventory/products"),
+          apiFetch<{ movements: Movement[] }>("/api/v1/inventory/movements"),
+        ]);
+        if (active) {
+          setProducts(productData.products);
+          setMovements(movementData.movements);
+        }
+      } catch (err) {
+        if (active) {
+          setLoadError(err instanceof Error ? err.message : "Could not load inventory.");
+        }
+      } finally {
+        if (active) setLoading(false);
       }
-    }, 0);
-    return () => window.clearTimeout(timer);
+    }
+    load();
+    return () => { active = false; };
   }, []);
 
-  function persist(next: {
-    products?: Product[];
-    movements?: Movement[];
-    orders?: PurchaseOrder[];
-    suppliers?: Supplier[];
-  }): boolean {
-    const data = {
-      products: next.products ?? products,
-      movements: next.movements ?? movements,
-      orders: next.orders ?? orders,
-      suppliers: next.suppliers ?? suppliers,
-    };
-    if (next.products) setProducts(next.products);
-    if (next.movements) setMovements(next.movements);
+  /** Retry handler for the load-error state (user-initiated, not an effect). */
+  async function retryLoad() {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [productData, movementData] = await Promise.all([
+        apiFetch<{ products: ApiProduct[] }>("/api/v1/inventory/products"),
+        apiFetch<{ movements: Movement[] }>("/api/v1/inventory/movements"),
+      ]);
+      setProducts(productData.products);
+      setMovements(movementData.movements);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not load inventory.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Local-only state for the Purchase Orders / Suppliers mock tabs.
+  // Products, adjustments and stock movements are served by the API.
+  function persist(next: { orders?: PurchaseOrder[]; suppliers?: Supplier[] }): boolean {
     if (next.orders) setOrders(next.orders);
     if (next.suppliers) setSuppliers(next.suppliers);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      return true;
-    } catch {
-      setToast("Changes are active for this session but could not be saved in this browser.");
-      return false;
-    }
+    return true;
   }
 
   function notify(message: string) {
@@ -409,7 +364,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     switchTab("Products");
   }
 
-  function toggleProduct(id: number) {
+  function toggleProduct(id: string) {
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -438,7 +393,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
           ]),
         ]
       : activeTab === "Purchase Orders"
-        ? [["PO Number", "Product", "Supplier", "Quantity", "Amount", "Received", "Status", "Expected Date", "Created"], ...orders.map((order) => [order.poNumber ?? "", products.find((item) => item.id === order.productId)?.name ?? "Removed product", order.supplier, order.quantity, order.amount ?? "", order.received ?? 0, order.status, order.expectedDate ?? "", order.createdAt])]
+        ? [["PO Number", "Product", "Supplier", "Quantity", "Amount", "Received", "Status", "Expected Date", "Created"], ...orders.map((order) => [order.poNumber ?? "", products.find((item) => String(item.id) === String(order.productId))?.name ?? "Removed product", order.supplier, order.quantity, order.amount ?? "", order.received ?? 0, order.status, order.expectedDate ?? "", order.createdAt])]
         : [["Supplier ID", "Supplier", "Type", "Contact", "Phone", "Email", "GSTIN", "Category", "Location", "Status"], ...suppliers.map((supplier) => [supplier.code ?? "", supplier.name, supplier.type ?? "", supplier.contact, supplier.phone, supplier.email, supplier.gstin ?? "", supplier.category ?? "", supplier.location ?? "", supplier.status ?? "Active"])];
     const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
@@ -450,82 +405,87 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     notify(`${activeTab} exported.`);
   }
 
-  function saveProduct(product: Omit<Product, "id">, id: number | null, draft: boolean) {
-    if (products.some((item) => item.id !== id && item.sku.trim().toLowerCase() === product.sku.trim().toLowerCase())) {
-      notify("That SKU is already in use.");
-      return false;
+  /** Build the multipart payload shared by POST and PATCH. */
+  function productForm(values: SaveProductInput, draft: boolean): FormData {
+    const form = new FormData();
+    form.set("name", values.name);
+    form.set("sku", values.sku);
+    form.set("barcode", values.barcode);
+    form.set("category", values.category);
+    form.set("subCategory", values.subCategory ?? "");
+    form.set("brand", values.brand);
+    form.set("quantity", String(values.quantity));
+    form.set("unit", values.unit);
+    form.set("reorderLevel", String(values.reorderLevel));
+    form.set("reorderQuantity", String(values.reorderQuantity ?? 0));
+    form.set("unitCost", String(values.unitCost));
+    form.set("sellingPrice", String(values.sellingPrice ?? 0));
+    form.set("taxRate", values.taxRate ?? "18% GST");
+    form.set("expiryDate", values.expiryDate ?? "");
+    form.set("supplier", values.supplier ?? "");
+    form.set("description", values.description ?? "");
+    form.set("trackInventory", String(Boolean(values.trackInventory)));
+    form.set("expiryApplicable", String(Boolean(values.expiryApplicable)));
+    form.set("shelfLifeDays", String(values.shelfLifeDays ?? 0));
+    form.set("batchTracking", String(Boolean(values.batchTracking)));
+    form.set("notes", values.notes ?? "");
+    form.set("isDraft", String(draft));
+    if (values.imageFile) form.set("image", values.imageFile);
+    if (values.removeImage) form.set("removeImage", "true");
+    return form;
+  }
+
+  /** Creates (POST) or updates (PATCH) a product via /api/v1/inventory/products. */
+  async function saveProduct(values: SaveProductInput, id: string | null, draft: boolean) {
+    if (products.some((item) => item.id !== id && item.sku.trim().toLowerCase() === values.sku.trim().toLowerCase())) {
+      throw new Error("That SKU is already in use.");
     }
-    if (id !== null) {
-      const original = products.find((item) => item.id === id);
-      const updated = products.map((item) => item.id === id ? { ...item, ...product, draft } : item);
-      let saved: boolean;
-      if (!draft && original && (original.draft || product.quantity !== original.quantity)) {
-        const nextMovement = makeMovement(
-          { ...original, ...product, draft },
-          original.draft ? product.quantity : product.quantity - original.quantity,
-          original.draft ? "Opening stock" : "Product edit",
+    const form = productForm(values, draft);
+    const data = id
+      ? await apiFetch<{ product: ApiProduct; movement: Movement | null }>(
+          `/api/v1/inventory/products/${id}`,
+          { method: "PATCH", body: form },
+        )
+      : await apiFetch<{ product: ApiProduct; movement: Movement | null }>(
+          "/api/v1/inventory/products",
+          { method: "POST", body: form },
         );
-        saved = persist({ products: updated, movements: [nextMovement, ...movements] });
-      } else {
-        saved = persist({ products: updated });
-      }
-      if (saved) notify(draft ? `${product.name} saved as a draft.` : `${product.name} updated.`);
-    } else {
-      const nextId = Math.max(0, ...products.map((item) => item.id)) + 1;
-      const created = { ...product, id: nextId, draft };
-      let saved: boolean;
-      if (!draft && product.quantity > 0) {
-        saved = persist({
-          products: [created, ...products],
-          movements: [makeMovement(created, product.quantity, "Opening stock"), ...movements],
-        });
-      } else {
-        saved = persist({ products: [created, ...products] });
-      }
-      if (saved) notify(draft ? `${product.name} saved as a draft.` : `${product.name} added to inventory.`);
-    }
+    setProducts((current) => id
+      ? current.map((item) => item.id === id ? data.product : item)
+      : [data.product, ...current]);
+    if (data.movement) setMovements((current) => [data.movement!, ...current]);
+    notify(draft
+      ? `${values.name} saved as a draft.`
+      : `${values.name} ${id ? "updated." : "added to inventory."}`);
     setDialog(null);
     setPage(1);
-    return true;
   }
 
-  function makeMovement(product: Product, change: number, reason: string): Movement {
-    return {
-      id: Date.now() + Math.random(),
-      productName: product.name,
-      reason,
-      change,
-      stockAfter: product.quantity,
-      date: new Date().toISOString(),
-    };
-  }
-
-  function adjustStock(productId: number, direction: "in" | "out", quantity: number, reason: string) {
-    const product = products.find((item) => item.id === productId);
-    if (!product) return false;
+  /** Records a stock adjustment via POST /:id/adjust (atomic + movement log). */
+  async function adjustStock(productId: string, direction: "in" | "out", quantity: number, reason: string) {
     const change = quantity * (direction === "in" ? 1 : -1);
-    if (product.quantity + change < 0) {
-      notify("Adjustment exceeds the available stock.");
-      return false;
-    }
-    const updatedProduct = { ...product, quantity: product.quantity + change };
-    const saved = persist({
-      products: products.map((item) => item.id === productId ? updatedProduct : item),
-      movements: [makeMovement(updatedProduct, change, reason), ...movements],
-    });
+    const data = await apiFetch<{ product: ApiProduct; movement: Movement }>(
+      `/api/v1/inventory/products/${productId}/adjust`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ change, reason }),
+      },
+    );
+    setProducts((current) => current.map((item) => item.id === productId ? data.product : item));
+    if (data.movement) setMovements((current) => [data.movement, ...current]);
     setDialog(null);
-    if (saved) notify("Stock adjusted.");
-    return true;
+    notify("Stock adjusted.");
   }
 
-  function saveOrder(productId: number, supplier: string, quantity: number, expectedDate: string, paymentTerms: string, deliveryLocation: string, notes: string) {
+  function saveOrder(productId: string, supplier: string, quantity: number, expectedDate: string, paymentTerms: string, deliveryLocation: string, notes: string) {
     const id = Math.max(0, ...orders.map((item) => item.id)) + 1;
     const poSequence = Math.max(0, ...orders.map((item) => Number(item.poNumber?.replace(/\D/g, "") ?? 0))) + 1;
     const product = products.find((item) => item.id === productId);
     const order: PurchaseOrder = {
       id,
       poNumber: `PO-${String(poSequence).padStart(4, "0")}`,
-      productId,
+      productId: Number(productId),
       supplier,
       quantity,
       itemCount: 1,
@@ -547,7 +507,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
   function receiveOrder(orderId: number) {
     const order = orders.find((item) => item.id === orderId);
     if (!order || order.status === "Received" || order.status === "Completed" || order.status === "Cancelled") return;
-    const product = products.find((item) => item.id === order.productId);
+    const product = products.find((item) => String(item.id) === String(order.productId));
     if (!product) {
       notify("The product for this order no longer exists.");
       return;
@@ -555,27 +515,27 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     const remaining = Math.max(0, order.quantity - (order.received ?? 0));
     const received = (order.received ?? 0) + remaining;
     const updatedProduct = { ...product, quantity: product.quantity + remaining, supplier: order.supplier };
-    const saved = persist({
-      products: products.map((item) => item.id === product.id ? updatedProduct : item),
-      orders: orders.map((item) => item.id === orderId ? {
-        ...item,
-        received,
-        status: received >= order.quantity ? "Completed" : "Partially Received",
-      } : item),
-      movements: [{
-        id: Date.now(),
-        productName: product.name,
-        sku: product.sku,
-        type: "Stock In",
-        reason: "Purchase receipt",
-        relatedOrder: order.poNumber,
-        change: remaining,
-        stockAfter: updatedProduct.quantity,
-        date: new Date().toISOString(),
-        user: "Current user",
-      }, ...movements],
-    });
-    if (saved) notify(`${product.name} stock received.`);
+    // Mock PO tab: local state only until purchase orders are wired to the API.
+    setProducts((current) => current.map((item) => item.id === product.id ? updatedProduct : item));
+    setOrders((current) => current.map((item) => item.id === orderId ? {
+      ...item,
+      received,
+      status: received >= order.quantity ? "Completed" : "Partially Received",
+    } : item));
+    setMovements((current) => [{
+      id: String(Date.now()),
+      productId: product.id,
+      productName: product.name,
+      sku: product.sku,
+      type: "Stock In",
+      reason: "Purchase receipt",
+      relatedOrder: order.poNumber,
+      change: remaining,
+      stockAfter: updatedProduct.quantity,
+      date: new Date().toISOString(),
+      user: "Current user",
+    }, ...current]);
+    notify(`${product.name} stock received.`);
   }
 
   function saveSupplier(supplier: Omit<Supplier, "id">) {
@@ -592,16 +552,29 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
     if (saved) notify(`${supplier.name} added.`);
   }
 
-  function removeProduct(id: number) {
+  /** Deletes via the global custom confirm popup (never window.confirm). */
+  async function removeProduct(id: string) {
     const product = products.find((item) => item.id === id);
-    if (!product || !window.confirm(`Remove ${product.name} from inventory?`)) return;
-    const saved = persist({ products: products.filter((item) => item.id !== id) });
-    setSelected((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
+    if (!product) return;
+    const confirmed = await confirmDialog({
+      title: "Remove product?",
+      message: `${product.name} (${product.sku}) will be permanently removed from inventory. This action cannot be undone.`,
+      confirmLabel: "Remove",
+      tone: "danger",
     });
-    if (saved) notify(`${product.name} removed.`);
+    if (!confirmed) return;
+    try {
+      await apiFetch(`/api/v1/inventory/products/${id}`, { method: "DELETE" });
+      setProducts((current) => current.filter((item) => item.id !== id));
+      setSelected((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+      notify(`${product.name} removed.`);
+    } catch {
+      notify("Could not remove the product.");
+    }
   }
 
   const tabActions = activeTab === "Purchase Orders"
@@ -745,10 +718,14 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
               </div>
             </div>
 
-            {products.some((product) => product.sku.startsWith("DEMO-")) && (
-              <p className="inventory-sample-note">Sample products are included for testing.</p>
-            )}
-
+            {loading ? (
+              <div className="inventory-empty">Loading inventory…</div>
+            ) : loadError ? (
+              <div className="inventory-empty">
+                <p>{loadError}</p>
+                <button type="button" className="inventory-small-button" onClick={() => void retryLoad()}>Retry</button>
+              </div>
+            ) : (
             <div className={`inventory-table-wrap ${compact ? "compact" : ""}`}>
               <table className="inventory-table">
                 <thead>
@@ -806,6 +783,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
                 </tbody>
               </table>
             </div>
+            )}
 
             <footer className="inventory-pagination">
               <span className="inventory-count">
@@ -834,7 +812,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
             suppliers={suppliers}
             onReceive={receiveOrder}
             onViewProduct={(productId) => {
-              const product = products.find((item) => item.id === productId);
+              const product = products.find((item) => String(item.id) === String(productId));
               if (product) setDialog({ type: "view", product });
             }}
           />
@@ -899,7 +877,7 @@ function AuxiliaryTab({
   orders: PurchaseOrder[];
   suppliers: Supplier[];
   onReceive: (id: number) => void;
-  onViewProduct: (id: number) => void;
+  onViewProduct: (id: number | string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
@@ -908,7 +886,7 @@ function AuxiliaryTab({
   const normalizedQuery = query.trim().toLowerCase();
   const orderRows = orders.filter((item) =>
     (!filter || item.status === filter) &&
-    (!normalizedQuery || `${item.poNumber ?? ""} ${item.supplier} ${products.find((product) => product.id === item.productId)?.name ?? ""}`.toLowerCase().includes(normalizedQuery)),
+    (!normalizedQuery || `${item.poNumber ?? ""} ${item.supplier} ${products.find((product) => String(product.id) === String(item.productId))?.name ?? ""}`.toLowerCase().includes(normalizedQuery)),
   );
   const supplierRows = suppliers.filter((item) =>
     (!filter || item.status === filter) &&
@@ -963,7 +941,7 @@ function AuxiliaryTab({
           <tbody>{orderRows.slice(start, end).map((item) => (
             <tr key={item.id}>
               <td><strong className="inventory-inline-link">{item.poNumber ?? `PO-${String(item.id).padStart(4, "0")}`}</strong></td>
-              <td>{item.supplier}</td><td>{item.itemCount ?? item.quantity} items</td><td>{money(item.amount ?? item.quantity * (products.find((product) => product.id === item.productId)?.unitCost ?? 0))}</td>
+              <td>{item.supplier}</td><td>{item.itemCount ?? item.quantity} items</td><td>{money(item.amount ?? item.quantity * (products.find((product) => String(product.id) === String(item.productId))?.unitCost ?? 0))}</td>
               <td>{displayDate(item.createdAt.slice(0, 10))}</td><td>{displayDate(item.expectedDate ?? "")}</td>
               <td><span className={`inventory-status ${item.status.toLowerCase().replaceAll(" ", "-")}`}>{item.status}</span></td>
               <td>{item.status === "Pending" || item.status === "Partially Received" || item.status === "Ordered"
@@ -1034,11 +1012,11 @@ function InventoryDialog({
   suppliers: Supplier[];
   movements: Movement[];
   onClose: () => void;
-  onSaveProduct: (product: Omit<Product, "id">, id: number | null, draft: boolean) => boolean;
-  onAdjust: (id: number, direction: "in" | "out", quantity: number, reason: string) => boolean;
-  onSaveOrder: (id: number, supplier: string, quantity: number, expectedDate: string, paymentTerms: string, deliveryLocation: string, notes: string) => void;
+  onSaveProduct: (product: SaveProductInput, id: string | null, draft: boolean) => Promise<void>;
+  onAdjust: (id: string, direction: "in" | "out", quantity: number, reason: string) => Promise<void>;
+  onSaveOrder: (id: string, supplier: string, quantity: number, expectedDate: string, paymentTerms: string, deliveryLocation: string, notes: string) => void;
   onSaveSupplier: (supplier: Omit<Supplier, "id">) => void;
-  onStartAdjustment: (productId: number) => void;
+  onStartAdjustment: (productId: string) => void;
 }) {
   const title = mode.type === "product"
     ? mode.product ? "Edit Product" : "Add Inventory Item"
@@ -1088,22 +1066,34 @@ function ProductForm({
   product: Product | null;
   suppliers: Supplier[];
   onClose: () => void;
-  onSave: (product: Omit<Product, "id">, id: number | null, draft: boolean) => boolean;
+  onSave: (product: SaveProductInput, id: string | null, draft: boolean) => Promise<void>;
 }) {
   const [error, setError] = useState("");
-  const [imageName, setImageName] = useState(product?.photo ?? "");
-  const [imagePreview, setImagePreview] = useState("");
+  const [saving, setSaving] = useState(false);
+  // Preview: R2 URL when editing, blob URL for a newly picked file.
+  const [imagePreview, setImagePreview] = useState(product?.photo ?? "");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  // Edit mode: existing photo was removed and no new file was chosen.
+  const [imageRemoved, setImageRemoved] = useState(false);
   const [imageError, setImageError] = useState("");
   const [activeStep, setActiveStep] = useState("product-details");
   const barcodeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!imagePreview) return;
+    if (!imagePreview?.startsWith("blob:")) return;
     return () => URL.revokeObjectURL(imagePreview);
   }, [imagePreview]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function removeImage() {
+    setImageFile(null);
+    setImagePreview("");
+    // Editing with an existing photo: flag it so the API clears it.
+    if (product?.photo) setImageRemoved(true);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     if (imageError) {
       setError(imageError);
       return;
@@ -1112,7 +1102,7 @@ function ProductForm({
     const unitCost = Number(values.get("unitCost"));
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const isDraft = submitter instanceof HTMLButtonElement && submitter.value === "draft";
-    const result: Omit<Product, "id"> = {
+    const result: SaveProductInput = {
       name: String(values.get("name") ?? "").trim(),
       sku: String(values.get("sku") ?? "").trim(),
       barcode: String(values.get("barcode") ?? "").trim(),
@@ -1134,7 +1124,9 @@ function ProductForm({
       shelfLifeDays: Number(values.get("shelfLifeDays") || 0),
       batchTracking: values.has("batchTracking"),
       notes: String(values.get("notes") ?? "").trim(),
-      photo: imageName,
+      photo: product?.photo ?? "",
+      imageFile: imageFile ?? undefined,
+      removeImage: !imageFile && imageRemoved,
     };
     if (!result.name || !result.sku || !result.category || !result.brand || !result.unit) {
       setError("Complete all required product details.");
@@ -1144,7 +1136,15 @@ function ProductForm({
       setError("Stock, reorder level, price, and shelf life must be zero or more.");
       return;
     }
-    if (!onSave(result, product?.id ?? null, isDraft)) setError("A product with this SKU already exists.");
+    setError("");
+    setSaving(true);
+    try {
+      await onSave(result, product?.id ?? null, isDraft);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the product.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   const steps = [
@@ -1187,9 +1187,9 @@ function ProductForm({
             <div className="inventory-form-field">
               <span>Product Image</span>
               <div className="inventory-image-upload">
-                <div className="inventory-image-preview">{imagePreview ? <Image src={imagePreview} width={160} height={120} alt="Selected product" unoptimized /> : <Package aria-hidden="true" />}<small>{imageName || "No image selected"}</small></div>
+                <div className="inventory-image-preview">{imagePreview ? <Image src={imagePreview} width={160} height={120} alt="Selected product" unoptimized /> : <Package aria-hidden="true" />}<small>{imageFile ? imageFile.name : imagePreview ? "Current product image" : "No image selected"}</small></div>
                 <label className="inventory-image-picker">
-                  <Upload aria-hidden="true" /><strong>Upload Image</strong><small>JPG, PNG (Max 2 MB)</small>
+                  <Upload aria-hidden="true" /><strong>{imagePreview ? "Change Image" : "Upload Image"}</strong><small>JPG, PNG (Max 2 MB)</small>
                   <input type="file" accept="image/jpeg,image/png" onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (!file) return;
@@ -1197,16 +1197,20 @@ function ProductForm({
                       const message = "Choose a JPG or PNG image under 2 MB.";
                       setError(message);
                       setImageError(message);
-                      setImageName("");
                       event.currentTarget.value = "";
                       return;
                     }
-                    setImageName(file.name);
+                    setImageFile(file);
+                    setImageRemoved(false);
                     setImagePreview(URL.createObjectURL(file));
                     setImageError("");
                     setError("");
+                    event.currentTarget.value = "";
                   }} />
                 </label>
+                {imagePreview && (
+                  <button type="button" className="inventory-image-remove" onClick={removeImage} disabled={saving}>Remove image</button>
+                )}
               </div>
             </div>
           </div>
@@ -1243,10 +1247,10 @@ function ProductForm({
       </div>
       {error && <p className="inventory-form-error" role="alert">{error}</p>}
       <div className="inventory-dialog-actions inventory-product-actions">
-        <button type="button" className="inventory-button" onClick={onClose}>Cancel</button>
+        <button type="button" className="inventory-button" onClick={onClose} disabled={saving}>Cancel</button>
         <span />
-        <button type="submit" name="saveAction" value="draft" className="inventory-button inventory-draft-button">Save as Draft</button>
-        <button type="submit" name="saveAction" value="add" className="inventory-button primary"><Check aria-hidden="true" />{product ? "Save Changes" : "Add Item"}</button>
+        <button type="submit" name="saveAction" value="draft" className="inventory-button inventory-draft-button" disabled={saving}>Save as Draft</button>
+        <button type="submit" name="saveAction" value="add" className="inventory-button primary" disabled={saving}><Check aria-hidden="true" />{saving ? "Saving…" : product ? "Save Changes" : "Add Item"}</button>
       </div>
     </form>
   );
@@ -1259,22 +1263,30 @@ function AdjustmentForm({
   onSave,
 }: {
   products: Product[];
-  productId: number | null;
+  productId: string | null;
   onClose: () => void;
-  onSave: (id: number, direction: "in" | "out", quantity: number, reason: string) => boolean;
+  onSave: (id: string, direction: "in" | "out", quantity: number, reason: string) => Promise<void>;
 }) {
   const [error, setError] = useState("");
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [saving, setSaving] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     const data = new FormData(event.currentTarget);
-    const id = Number(data.get("productId"));
+    const id = String(data.get("productId") ?? "");
     const quantity = Number(data.get("quantity"));
     if (!Number.isInteger(quantity) || quantity <= 0) {
       setError("Enter a quantity greater than zero.");
       return;
     }
-    if (!onSave(id, data.get("direction") === "in" ? "in" : "out", quantity, String(data.get("reason") ?? "").trim() || "Stock count")) {
-      setError("The quantity is greater than the available stock.");
+    setError("");
+    setSaving(true);
+    try {
+      await onSave(id, data.get("direction") === "in" ? "in" : "out", quantity, String(data.get("reason") ?? "").trim() || "Stock count");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not adjust stock.");
+    } finally {
+      setSaving(false);
     }
   }
   return (
@@ -1284,7 +1296,7 @@ function AdjustmentForm({
       <FormField label="Quantity" required><input name="quantity" type="number" required min="1" step="1" defaultValue="1" /></FormField>
       <FormField label="Reason"><input name="reason" maxLength={80} defaultValue="Stock count" /></FormField>
       {error && <p className="inventory-form-error" role="alert">{error}</p>}
-      <div className="inventory-dialog-actions"><button type="button" className="inventory-button" onClick={onClose}>Cancel</button><button type="submit" className="inventory-button primary">Save Adjustment</button></div>
+      <div className="inventory-dialog-actions"><button type="button" className="inventory-button" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="inventory-button primary" disabled={saving}>{saving ? "Saving…" : "Save Adjustment"}</button></div>
     </form>
   );
 }
@@ -1298,15 +1310,15 @@ function PurchaseOrderForm({
 }: {
   products: Product[];
   suppliers: Supplier[];
-  productId: number | null;
+  productId: string | null;
   onClose: () => void;
-  onSave: (id: number, supplier: string, quantity: number, expectedDate: string, paymentTerms: string, deliveryLocation: string, notes: string) => void;
+  onSave: (id: string, supplier: string, quantity: number, expectedDate: string, paymentTerms: string, deliveryLocation: string, notes: string) => void;
 }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     onSave(
-      Number(data.get("productId")),
+      String(data.get("productId") ?? ""),
       String(data.get("supplier")),
       Number(data.get("quantity")),
       String(data.get("expectedDate") ?? ""),
@@ -1320,7 +1332,7 @@ function PurchaseOrderForm({
       <div className="inventory-form-grid">
         <h3 className="inventory-form-section">Order Details</h3>
         <FormField label="Product" required><select name="productId" defaultValue={productId ?? products[0]?.id} required>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}</select></FormField>
-        <FormField label="Supplier" required><select name="supplier" defaultValue={products.find((product) => product.id === productId)?.supplier ?? suppliers[0]?.name} required>{suppliers.map((supplier) => <option key={supplier.id}>{supplier.name}</option>)}</select></FormField>
+        <FormField label="Supplier" required><select name="supplier" defaultValue={products.find((product) => String(product.id) === String(productId))?.supplier ?? suppliers[0]?.name} required>{suppliers.map((supplier) => <option key={supplier.id}>{supplier.name}</option>)}</select></FormField>
         <FormField label="Quantity" required><input name="quantity" type="number" required min="1" step="1" defaultValue="1" /></FormField>
         <FormField label="Expected Delivery"><input name="expectedDate" type="date" min={today()} defaultValue={daysFromNow(7)} /></FormField>
         <h3 className="inventory-form-section">Delivery &amp; Payment</h3>

@@ -1,0 +1,175 @@
+// Validation for /api/v1/inventory/products (multipart/form-data — every
+// field arrives as a string; checkboxes use 'true'/'false').
+const { fail } = require('./servicesValidation');
+
+const CATEGORIES = ['Hair Care', 'Skin Care', 'Salon Essentials', 'Waxing'];
+const UNITS = ['Bottle', 'Jar', 'Box', 'Pack', 'Tin', 'Piece', 'Tube'];
+const TAX_RATES = ['0% GST', '5% GST', '12% GST', '18% GST', '28% GST'];
+const MOVEMENT_TYPES = ['Stock In', 'Stock Out', 'Adjustment', 'Transfer'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function str(body, key) {
+  return typeof body[key] === 'string' ? body[key].trim() : '';
+}
+
+function has(body, key) {
+  return Object.prototype.hasOwnProperty.call(body, key);
+}
+
+function bool(body, key, fallback) {
+  if (!has(body, key)) return fallback;
+  return str(body, key) === 'true';
+}
+
+function nonNegative(fieldErrors, key, raw, label, fallback = 0, { integer = false } = {}) {
+  if (raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0 || (integer && !Number.isInteger(value))) {
+    fieldErrors[key] = `Enter a valid ${label} (0 or more).`;
+    return fallback;
+  }
+  return value;
+}
+
+function optionalText(fieldErrors, key, value, max, label) {
+  if (value.length > max) {
+    fieldErrors[key] = `${label} must be ${max} characters or fewer.`;
+  }
+}
+
+/** Shared field checks for create + patch. */
+function checkFields(fieldErrors, body, patch, { requireAll }) {
+  if (requireAll || has(body, 'name')) {
+    patch.name = str(body, 'name');
+    if (patch.name.length < 1 || patch.name.length > 100) {
+      fieldErrors.name = 'Enter the product name (1–100 characters).';
+    }
+  }
+  if (requireAll || has(body, 'sku')) {
+    patch.sku = str(body, 'sku');
+    if (patch.sku.length < 1 || patch.sku.length > 40) {
+      fieldErrors.sku = 'Enter the SKU (1–40 characters).';
+    }
+  }
+  if (requireAll || has(body, 'barcode')) {
+    patch.barcode = str(body, 'barcode') || null;
+    optionalText(fieldErrors, 'barcode', patch.barcode || '', 50, 'Barcode');
+  }
+  if (requireAll || has(body, 'category')) {
+    patch.category = str(body, 'category');
+    if (!CATEGORIES.includes(patch.category)) fieldErrors.category = 'Choose a category.';
+  }
+  if (requireAll || has(body, 'subCategory')) {
+    patch.subCategory = str(body, 'subCategory') || null;
+  }
+  if (requireAll || has(body, 'brand')) {
+    patch.brand = str(body, 'brand');
+    if (patch.brand.length < 1 || patch.brand.length > 120) {
+      fieldErrors.brand = 'Enter the brand (1–120 characters).';
+    }
+  }
+  if (requireAll || has(body, 'quantity')) {
+    patch.quantity = nonNegative(fieldErrors, 'quantity', str(body, 'quantity'), 'opening stock', 0, { integer: true });
+  }
+  if (requireAll || has(body, 'unit')) {
+    patch.unit = str(body, 'unit');
+    if (!UNITS.includes(patch.unit)) fieldErrors.unit = 'Choose a unit.';
+  }
+  if (requireAll || has(body, 'reorderLevel')) {
+    patch.reorderLevel = nonNegative(fieldErrors, 'reorderLevel', str(body, 'reorderLevel'), 'reorder level', 0, { integer: true });
+  }
+  if (requireAll || has(body, 'reorderQuantity')) {
+    patch.reorderQuantity = nonNegative(fieldErrors, 'reorderQuantity', str(body, 'reorderQuantity'), 'reorder quantity', 0, { integer: true });
+  }
+  if (requireAll || has(body, 'unitCost')) {
+    patch.unitCost = nonNegative(fieldErrors, 'unitCost', str(body, 'unitCost'), 'cost price', 0);
+  }
+  if (requireAll || has(body, 'sellingPrice')) {
+    patch.sellingPrice = nonNegative(fieldErrors, 'sellingPrice', str(body, 'sellingPrice'), 'selling price', 0);
+  }
+  if (requireAll || has(body, 'taxRate')) {
+    patch.taxRate = str(body, 'taxRate') || '18% GST';
+    if (!TAX_RATES.includes(patch.taxRate)) fieldErrors.taxRate = 'Choose a valid tax rate.';
+  }
+  if (requireAll || has(body, 'expiryDate')) {
+    const raw = str(body, 'expiryDate');
+    if (raw && !DATE_RE.test(raw)) {
+      fieldErrors.expiryDate = 'Choose a valid expiry date.';
+    }
+    patch.expiryDate = raw || null;
+  }
+  if (requireAll || has(body, 'supplier')) {
+    patch.supplier = str(body, 'supplier') || null;
+  }
+  if (requireAll || has(body, 'description')) {
+    patch.description = str(body, 'description') || null;
+    optionalText(fieldErrors, 'description', patch.description || '', 300, 'Description');
+  }
+  if (requireAll || has(body, 'notes')) {
+    patch.notes = str(body, 'notes') || null;
+    optionalText(fieldErrors, 'notes', patch.notes || '', 300, 'Notes');
+  }
+  if (requireAll || has(body, 'trackInventory')) {
+    patch.trackInventory = bool(body, 'trackInventory', true);
+  }
+  if (requireAll || has(body, 'expiryApplicable')) {
+    patch.expiryApplicable = bool(body, 'expiryApplicable', true);
+  }
+  if (requireAll || has(body, 'batchTracking')) {
+    patch.batchTracking = bool(body, 'batchTracking', false);
+  }
+  if (requireAll || has(body, 'shelfLifeDays')) {
+    patch.shelfLifeDays = nonNegative(fieldErrors, 'shelfLifeDays', str(body, 'shelfLifeDays'), 'shelf life', 0, { integer: true });
+  }
+  if (requireAll || has(body, 'isDraft')) {
+    patch.isDraft = bool(body, 'isDraft', false);
+  }
+}
+
+function validateCreateProduct(body = {}) {
+  const fieldErrors = {};
+  const patch = {};
+  checkFields(fieldErrors, body, patch, { requireAll: true });
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return patch;
+}
+
+function validateUpdateProduct(body = {}) {
+  const fieldErrors = {};
+  const patch = {};
+  checkFields(fieldErrors, body, patch, { requireAll: false });
+  if (has(body, 'removeImage')) {
+    patch.removeImage = str(body, 'removeImage') === 'true';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return patch;
+}
+
+/** Signed stock change + reason for POST /:id/adjust (JSON or form). */
+function validateAdjustment(body = {}) {
+  const fieldErrors = {};
+  const change = Number(body.change);
+  if (!Number.isInteger(change) || change === 0) {
+    fieldErrors.change = 'Enter a non-zero whole-number stock change.';
+  }
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (!reason || reason.length > 100) {
+    fieldErrors.reason = 'Enter a reason (1–100 characters).';
+  }
+  const type = typeof body.type === 'string' && body.type ? body.type : 'Adjustment';
+  if (!MOVEMENT_TYPES.includes(type)) {
+    fieldErrors.type = 'Choose a valid movement type.';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { change, reason, type };
+}
+
+module.exports = {
+  validateCreateProduct,
+  validateUpdateProduct,
+  validateAdjustment,
+  CATEGORIES,
+  UNITS,
+  TAX_RATES,
+  MOVEMENT_TYPES,
+};

@@ -1,0 +1,380 @@
+const { pool, query } = require('../db/pool');
+const ApiError = require('../utils/ApiError');
+const {
+  validateCreateProduct,
+  validateUpdateProduct,
+  validateAdjustment,
+} = require('../utils/inventoryValidation');
+const { deleteImageByUrl, uploadImage } = require('../utils/storage');
+
+// Inventory products + stock movement audit trail. Every write is scoped to
+// the salon from the JWT; SKUs and image cleanup follow the services pattern.
+
+function salonId(req) {
+  return req.user.salon_id;
+}
+
+const num = (value) => Number(value ?? 0);
+
+const PRODUCT_COLUMNS = `
+  p.id, p.name, p.sku, p.barcode, p.category, p.sub_category, p.brand,
+  p.quantity, p.unit, p.reorder_level, p.reorder_quantity,
+  p.unit_cost, p.selling_price, p.tax_rate,
+  to_char(p.expiry_date, 'YYYY-MM-DD') AS expiry_date,
+  p.supplier, p.description, p.track_inventory, p.expiry_applicable,
+  p.shelf_life_days, p.batch_tracking, p.notes, p.image_url, p.is_draft,
+  p.created_at, p.updated_at`;
+
+function serializeProduct(row) {
+  return {
+    id: String(row.id),
+    name: row.name,
+    sku: row.sku,
+    barcode: row.barcode ?? '',
+    category: row.category,
+    subCategory: row.sub_category ?? '',
+    brand: row.brand,
+    quantity: row.quantity,
+    unit: row.unit,
+    reorderLevel: row.reorder_level,
+    reorderQuantity: row.reorder_quantity,
+    unitCost: num(row.unit_cost),
+    sellingPrice: num(row.selling_price),
+    taxRate: row.tax_rate,
+    expiryDate: row.expiry_date ?? '',
+    supplier: row.supplier ?? '',
+    description: row.description ?? '',
+    trackInventory: row.track_inventory,
+    expiryApplicable: row.expiry_applicable,
+    shelfLifeDays: row.shelf_life_days,
+    batchTracking: row.batch_tracking,
+    notes: row.notes ?? '',
+    // The existing frontend Product interface calls the photo `photo`.
+    photo: row.image_url,
+    draft: row.is_draft,
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at ?? ''),
+  };
+}
+
+function serializeMovement(row) {
+  return {
+    id: String(row.id),
+    productId: String(row.product_id),
+    productName: row.product_name,
+    sku: row.sku,
+    reason: row.reason,
+    change: row.change_amount,
+    stockAfter: row.stock_after,
+    date: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at ?? ''),
+    type: row.type,
+    referenceNo: row.reference_no,
+  };
+}
+
+/** Column map shared by create + update. */
+const COLUMN_BY_FIELD = {
+  name: 'name',
+  sku: 'sku',
+  barcode: 'barcode',
+  category: 'category',
+  subCategory: 'sub_category',
+  brand: 'brand',
+  quantity: 'quantity',
+  unit: 'unit',
+  reorderLevel: 'reorder_level',
+  reorderQuantity: 'reorder_quantity',
+  unitCost: 'unit_cost',
+  sellingPrice: 'selling_price',
+  taxRate: 'tax_rate',
+  expiryDate: 'expiry_date',
+  supplier: 'supplier',
+  description: 'description',
+  trackInventory: 'track_inventory',
+  expiryApplicable: 'expiry_applicable',
+  shelfLifeDays: 'shelf_life_days',
+  batchTracking: 'batch_tracking',
+  notes: 'notes',
+  isDraft: 'is_draft',
+};
+
+/** Fetch one product after a write. */
+async function fetchProduct(salon, productId) {
+  const { rows } = await query(
+    `SELECT ${PRODUCT_COLUMNS} FROM inventory_products p
+      WHERE p.salon_id = $1 AND p.id = $2`,
+    [salon, productId],
+  );
+  return rows[0] ? serializeProduct(rows[0]) : null;
+}
+
+/** Record a stock movement (stock_after comes from the live product row). */
+async function recordMovement({ salon, productId, change, reason, type = 'Adjustment', referenceNo = null }) {
+  if (!change) return null;
+  const { rows } = await query(
+    `WITH inserted AS (
+       INSERT INTO inventory_movements
+         (salon_id, product_id, change_amount, stock_after, reason, type, reference_no)
+       SELECT $1, $2, $3, p.quantity, $4, $5, $6
+         FROM inventory_products p
+        WHERE p.id = $2 AND p.salon_id = $1
+       RETURNING id, product_id, change_amount, stock_after, reason, type, reference_no, created_at
+     )
+     SELECT i.*, p.name AS product_name, p.sku
+       FROM inserted i
+       JOIN inventory_products p ON p.id = i.product_id`,
+    [salon, productId, change, reason, type, referenceNo],
+  );
+  return rows[0] ? serializeMovement(rows[0]) : null;
+}
+
+function parseProductId(raw) {
+  const productId = Number(raw);
+  if (!Number.isInteger(productId) || productId <= 0) {
+    throw new ApiError(400, 'Invalid product id.', { code: 'INVALID_PRODUCT_ID' });
+  }
+  return productId;
+}
+
+/** GET /api/v1/inventory/products */
+async function list(req, res) {
+  const { rows } = await query(
+    `SELECT ${PRODUCT_COLUMNS} FROM inventory_products p
+      WHERE p.salon_id = $1
+      ORDER BY p.is_draft, p.created_at DESC, p.id DESC`,
+    [salonId(req)],
+  );
+  res.json({ products: rows.map(serializeProduct) });
+}
+
+/** GET /api/v1/inventory/movements — recent stock activity for details/report. */
+async function movements(req, res) {
+  const { rows } = await query(
+    `SELECT m.id, m.product_id, p.name AS product_name, p.sku,
+            m.change_amount, m.stock_after, m.reason, m.type, m.reference_no, m.created_at
+       FROM inventory_movements m
+       JOIN inventory_products p ON p.id = m.product_id
+      WHERE m.salon_id = $1
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT 200`,
+    [salonId(req)],
+  );
+  res.json({ movements: rows.map(serializeMovement) });
+}
+
+// POST /api/v1/inventory/products — multipart: all product fields + optional
+// `image` (R2). Non-draft products with opening stock get an opening movement.
+async function create(req, res) {
+  const input = validateCreateProduct(req.body);
+  const salon = salonId(req);
+
+  let imageUrl = null;
+  if (req.file) {
+    imageUrl = await uploadImage({
+      folder: 'inventory',
+      salonId: salon,
+      buffer: req.file.buffer,
+      mimeType: req.file.mimetype,
+    });
+  }
+
+  const columns = ['salon_id'];
+  const placeholders = ['$1'];
+  const values = [salon];
+  for (const [field, column] of Object.entries(COLUMN_BY_FIELD)) {
+    if (input[field] !== undefined) {
+      values.push(input[field]);
+      columns.push(column);
+      placeholders.push(`$${values.length}`);
+    }
+  }
+  values.push(imageUrl);
+  columns.push('image_url');
+  placeholders.push(`$${values.length}`);
+
+  let productId;
+  try {
+    const inserted = await query(
+      `INSERT INTO inventory_products (${columns.join(', ')})
+       VALUES (${placeholders.join(', ')})
+       RETURNING id`,
+      values,
+    );
+    productId = inserted.rows[0].id;
+  } catch (err) {
+    if (err.code === '23505') {
+      const message = 'A product with this SKU already exists.';
+      throw new ApiError(409, message, {
+        code: 'SKU_IN_USE',
+        fieldErrors: { sku: message },
+      });
+    }
+    throw err;
+  }
+
+  const movement = !input.isDraft && input.quantity > 0
+    ? await recordMovement({
+        salon,
+        productId,
+        change: input.quantity,
+        reason: 'Opening stock',
+        type: 'Stock In',
+      })
+    : null;
+
+  res.status(201).json({ product: await fetchProduct(salon, productId), movement });
+}
+
+// PATCH /api/v1/inventory/products/:id — partial edit. A new image replaces
+// the old one in R2; `removeImage=true` clears it. Quantity changes are logged.
+async function update(req, res) {
+  const productId = parseProductId(req.params.id);
+  const salon = salonId(req);
+  const patch = validateUpdateProduct(req.body);
+
+  const { rows: existingRows } = await query(
+    'SELECT id, quantity, is_draft, image_url FROM inventory_products WHERE id = $1 AND salon_id = $2',
+    [productId, salon],
+  );
+  const existing = existingRows[0];
+  if (!existing) {
+    throw new ApiError(404, 'Product not found.', { code: 'PRODUCT_NOT_FOUND' });
+  }
+
+  let newImageUrl;
+  if (req.file) {
+    newImageUrl = await uploadImage({
+      folder: 'inventory',
+      salonId: salon,
+      buffer: req.file.buffer,
+      mimeType: req.file.mimetype,
+    });
+  }
+
+  const sets = [];
+  const values = [];
+  for (const [field, column] of Object.entries(COLUMN_BY_FIELD)) {
+    if (patch[field] !== undefined) {
+      values.push(patch[field]);
+      sets.push(`${column} = $${values.length}`);
+    }
+  }
+  if (newImageUrl) {
+    values.push(newImageUrl);
+    sets.push(`image_url = $${values.length}`);
+  } else if (patch.removeImage && existing.image_url) {
+    values.push(null);
+    sets.push(`image_url = $${values.length}`);
+  }
+
+  if (sets.length) {
+    values.push(productId, salon);
+    try {
+      await query(
+        `UPDATE inventory_products SET ${sets.join(', ')}, updated_at = now()
+          WHERE id = $${values.length - 1} AND salon_id = $${values.length}`,
+        values,
+      );
+    } catch (err) {
+      if (err.code === '23505') {
+        const message = 'A product with this SKU already exists.';
+        throw new ApiError(409, message, {
+          code: 'SKU_IN_USE',
+          fieldErrors: { sku: message },
+        });
+      }
+      throw err;
+    }
+  }
+
+  if (newImageUrl && existing.image_url) {
+    await deleteImageByUrl(existing.image_url).catch(() => {});
+  } else if (patch.removeImage && existing.image_url) {
+    await deleteImageByUrl(existing.image_url).catch(() => {});
+  }
+
+  const delta = patch.quantity !== undefined && !patch.isDraft
+    ? patch.quantity - existing.quantity
+    : 0;
+  const movement = delta
+    ? await recordMovement({
+        salon,
+        productId,
+        change: delta,
+        reason: 'Product edit',
+        type: delta > 0 ? 'Stock In' : 'Stock Out',
+      })
+    : null;
+
+  res.json({ product: await fetchProduct(salon, productId), movement });
+}
+
+// POST /api/v1/inventory/products/:id/adjust — atomic stock adjustment.
+// Body: { change: ±integer, reason: string, type?: movement type }.
+async function adjust(req, res) {
+  const productId = parseProductId(req.params.id);
+  const salon = salonId(req);
+  const input = validateAdjustment(req.body);
+  const client = await pool.connect();
+  let movement = null;
+
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT id, name, sku, quantity, is_draft FROM inventory_products WHERE id = $1 AND salon_id = $2 FOR UPDATE',
+      [productId, salon],
+    );
+    const product = rows[0];
+    if (!product) {
+      throw new ApiError(404, 'Product not found.', { code: 'PRODUCT_NOT_FOUND' });
+    }
+    const nextQuantity = product.quantity + input.change;
+    if (nextQuantity < 0) {
+      throw new ApiError(400, 'Adjustment exceeds the available stock.', {
+        code: 'INSUFFICIENT_STOCK',
+        fieldErrors: { quantity: 'Adjustment exceeds the available stock.' },
+      });
+    }
+    await client.query(
+      'UPDATE inventory_products SET quantity = $1, is_draft = false, updated_at = now() WHERE id = $2 AND salon_id = $3',
+      [nextQuantity, productId, salon],
+    );
+    const moved = await client.query(
+      `INSERT INTO inventory_movements
+         (salon_id, product_id, change_amount, stock_after, reason, type)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, product_id, change_amount, stock_after, reason, type, reference_no, created_at`,
+      [salon, productId, input.change, nextQuantity, input.reason, input.type],
+    );
+    movement = serializeMovement({
+      ...moved.rows[0],
+      product_name: product.name,
+      sku: product.sku,
+    });
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  res.json({ product: await fetchProduct(salon, productId), movement });
+}
+
+/** DELETE /api/v1/inventory/products/:id */
+async function remove(req, res) {
+  const productId = parseProductId(req.params.id);
+  const salon = salonId(req);
+  const { rows: existing } = await query(
+    'SELECT image_url FROM inventory_products WHERE id = $1 AND salon_id = $2',
+    [productId, salon],
+  );
+  if (!existing[0]) {
+    throw new ApiError(404, 'Product not found.', { code: 'PRODUCT_NOT_FOUND' });
+  }
+  await query('DELETE FROM inventory_products WHERE id = $1 AND salon_id = $2', [productId, salon]);
+  if (existing[0].image_url) await deleteImageByUrl(existing[0].image_url).catch(() => {});
+  res.json({ message: 'Product deleted.' });
+}
+
+module.exports = { list, movements, create, update, adjust, remove };

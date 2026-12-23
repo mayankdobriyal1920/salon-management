@@ -1,0 +1,35 @@
+const { Router } = require('express');
+const asyncHandler = require('../utils/asyncHandler');
+const inventoryProductController = require('../controllers/inventoryProductController');
+const { requireAuth } = require('../middleware/auth');
+const { imageUpload } = require('../utils/photoUpload');
+
+const router = Router();
+
+// Every inventory route is tenant-scoped by the JWT's salon claim.
+router.get('/products', requireAuth, asyncHandler(inventoryProductController.list));
+router.get('/movements', requireAuth, asyncHandler(inventoryProductController.movements));
+router.post(
+  '/products',
+  requireAuth,
+  imageUpload('image'),
+  asyncHandler(inventoryProductController.create)
+);
+router.patch(
+  '/products/:id',
+  requireAuth,
+  imageUpload('image'),
+  asyncHandler(inventoryProductController.update)
+);
+router.post(
+  '/products/:id/adjust',
+  requireAuth,
+  asyncHandler(inventoryProductController.adjust)
+);
+router.delete(
+  '/products/:id',
+  requireAuth,
+  asyncHandler(inventoryProductController.remove)
+);
+
+module.exports = router;
