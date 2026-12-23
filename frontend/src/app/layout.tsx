@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import "../styles/theme.scss";
 import "./globals.css";
 import "../styles/dashboard.css";
+import "../styles/responsive.css";
 
 const inter = Inter({
   variable: "--font-inter",

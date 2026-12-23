@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Global responsive polish — compact typography, spacing and mobile layouts
+   for every page and modal. Loaded last from the root layout so it wins over
+   component styles at small breakpoints.
+   ========================================================================== */
+
+/* ---------- Tablet & small laptop (<= 1024px) ---------------------------- */
+@media (max-width: 1024px) {
+  :root {
+    --radius-card: 12px;
+    --radius-control: 8px;
+  }
+
+  body { font-size: 14px; }
+
+  /* Header / intro / filter rows wrap instead of squeezing. */
+  [class*="-intro"],
+  [class*="-head"],
+  [class*="-spread"],
+  [class*="-filters"],
+  [class*="-toolbar"],
+  [class*="-actions"] {
+    flex-wrap: wrap;
+  }
+
+  /* Every data table scrolls horizontally inside its panel. */
+  [class*="table-wrap"],
+  [class*="data-wrap"] {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ---------- Mobile (<= 640px) -------------------------------------------- */
+@media (max-width: 640px) {
+  html, body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  /* Compact headings on every page. */
+  .dashboard-welcome h1,
+  .ex-intro h1,
+  .rp-intro h1,
+  .pk-intro h1,
+  .inventory-intro h1,
+  .set-sidebar h1,
+  .dashboard-page h1,
+  .ex-page h1,
+  .rp-page h1,
+  .set-page h1,
+  .packages-page h1,
+  .inventory-page h1,
+  .staff-page h1,
+  .customers-page h1,
+  .billing-page h1,
+  .appointments-page h1 {
+    font-size: 1.25rem !important;
+    letter-spacing: -0.02em;
+  }
+
+  .dashboard-section-title,
+  .ex-panel-head h2,
+  .rp-panel-head h2,
+  .set-card-head h2,
+  .of-list-head h2,
+  .pk-panel h2,
+  .ex-dialog-head h2,
+  .po-modal-top h1 {
+    font-size: 0.9375rem !important;
+  }
+
+  .ex-intro p,
+  .rp-intro p,
+  .set-card-head p,
+  .po-modal-top p,
+  .ex-dialog-head p {
+    font-size: 0.75rem;
+  }
+
+  /* Compact, touch-friendly controls. */
+  button,
+  input,
+  select,
+  textarea {
+    font-size: 13px;
+  }
+
+  button,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select {
+    min-height: 2.125rem;
+  }
+
+  /* Compact tables everywhere. */
+  table { font-size: 0.75rem; }
+  table th,
+  table td {
+    padding: 0.4375rem 0.5rem !important;
+  }
+
+  /* Stat cards: 2-up on mobile, compact padding and numbers. */
+  .dashboard-stats,
+  .ex-stats,
+  .rp-kpis,
+  .pk-stats,
+  .inventory-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .dashboard-stat-card,
+  .ex-stat,
+  .rp-kpi,
+  .pk-stat,
+  .inventory-stat-card {
+    padding: 0.625rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .dashboard-stat-value,
+  .ex-stat > div > strong,
+  .rp-kpi > div > strong,
+  .pk-stat > div > strong {
+    font-size: 1.0625rem !important;
+  }
+
+  /* Single-column layouts & stacked panels on mobile. */
+  .dashboard-split,
+  .ex-page,
+  .rp-grid,
+  .rp-grid-3,
+  .set-page,
+  .ex-form-grid,
+  .set-grid,
+  .set-toggles,
+  .po-grid,
+  .sf-row,
+  .sf-row-two,
+  .sf-row-address {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .set-page { gap: 0.75rem; }
+  .set-sidebar { position: static; }
+  .set-card-body,
+  .po-modal-content,
+  .ex-dialog-body { padding: 0.75rem; }
+
+  /* Action rows wrap; footer buttons split available width. */
+  .rp-intro-actions,
+  .ex-actions,
+  .set-actions,
+  .po-modal-bottom,
+  .ex-dialog-actions,
+  .dashboard-quick,
+  .pk-actions,
+  .inventory-actions,
+  .confirm-actions {
+    flex-wrap: wrap;
+  }
+
+  .po-modal-bottom button,
+  .ex-dialog-actions button,
+  .set-actions button {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  /* Modals fill the small screen cleanly. */
+  .po-backdrop,
+  .ex-backdrop,
+  .as-backdrop,
+  .co-backdrop,
+  .inventory-backdrop,
+  .pk-backdrop,
+  .confirm-backdrop,
+  .nb-backdrop,
+  .spv-backdrop,
+  .ad-backdrop {
+    padding: 0.375rem;
+  }
+
+  .po-modal,
+  .ex-dialog,
+  .as-dialog,
+  .co-modal,
+  .nb-dialog,
+  .ad-dialog,
+  .spv-modal,
+  .inventory-dialog,
+  .pk-modal,
+  .confirm-dialog,
+  .sf-layout {
+    width: 100% !important;
+    max-height: calc(100dvh - 0.75rem) !important;
+  }
+
+  .po-modal-layout,
+  .sf-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .po-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 0.25rem;
+  }
+
+  .po-modal-top,
+  .ex-dialog-head,
+  .inventory-dialog-head,
+  .pk-modal-head {
+    padding: 0.625rem 0.75rem;
+  }
+
+  .po-modal-top-icon,
+  .inventory-product-art {
+    display: none;
+  }
+
+  /* Appointment calendar grid scrolls horizontally with usable columns. */
+  .appointments-page [style*="grid-template-columns"] {
+    grid-template-columns: 4.5rem repeat(7, minmax(5.5rem, 1fr)) !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ---------- Narrow phones (<= 400px) ------------------------------------- */
+@media (max-width: 400px) {
+  .dashboard-stats,
+  .ex-stats,
+  .rp-kpis,
+  .pk-stats,
+  .inventory-stats {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .ex-tabs,
+  .rp-tabs,
+  .inventory-tabs,
+  .pk-tabs,
+  .po-steps {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .ex-date-range input,
+  .rp-date-range input {
+    width: 6.25rem;
+  }
+}

@@ -156,7 +156,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar user={user} onMenuClick={() => setMobileNavOpen(true)} />
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-2.5 py-3 sm:px-4 sm:py-5 md:px-6">
           {children}
         </main>
       </div>

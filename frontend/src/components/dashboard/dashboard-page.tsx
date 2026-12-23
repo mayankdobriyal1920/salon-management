@@ -248,7 +248,7 @@ function DashboardPage() {
         </div>
       </section>
 
-      <div className="dashboard-split" style={{ gridTemplateColumns: "1.24fr 1fr" }}>
+      <div className="dashboard-split">
         <section className="dashboard-card">
           <div className="dashboard-spread">
             <div className="dashboard-section-title">
