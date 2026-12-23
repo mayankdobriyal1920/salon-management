@@ -855,7 +855,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
         )}
       </section>
 
-      {dialog && (
+      {dialog && dialog.type !== "order" && dialog.type !== "supplier" && (
         <InventoryDialog
           mode={dialog}
           products={products}
@@ -1079,12 +1079,13 @@ function InventoryDialog({
   onAdjust: (id: string, direction: "in" | "out", quantity: number, reason: string) => Promise<void>;
   onStartAdjustment: (productId: string) => void;
 }) {
+  // Purchase orders and suppliers have their own dedicated wizard modals.
+  if (mode.type === "order" || mode.type === "supplier") return null;
+
   const title = mode.type === "product"
     ? mode.product ? "Edit Product" : "Add Inventory Item"
     : mode.type === "view" ? mode.product.name
-      : mode.type === "adjust" ? "Adjust Stock"
-        : mode.type === "order" ? "Create Purchase Order"
-          : mode.type === "supplier" ? "Add Supplier" : "Inventory Report";
+      : mode.type === "adjust" ? "Adjust Stock" : "Inventory Report";
 
   return (
     <div className="inventory-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -1111,8 +1112,6 @@ function dialogSubtitle(mode: DialogMode): string {
   if (mode.type === "product") return "Keep product and stock details up to date.";
   if (mode.type === "view") return "Product information and current stock position.";
   if (mode.type === "adjust") return "Record a stock addition or removal.";
-  if (mode.type === "order") return "Create an order to replenish inventory.";
-  if (mode.type === "supplier") return "Add contact details for an inventory supplier.";
   return "Current inventory status based on the visible product list.";
 }
 
