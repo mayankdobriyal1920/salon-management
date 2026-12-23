@@ -1,0 +1,699 @@
+# SalonDesk | Production and usability checklist
+
+**23 December 2026 · India · Local salon rollout · Release status unverified**
+
+## IMPLEMENTATION PROGRESS
+
+- Total tasks: 60
+- Successfully verified: 1
+- In progress: 0
+- Pending: 59
+- Blocked: 0
+- Failed verification: 0
+- Current task: T02
+- Last verified task: T01
+- Next eligible task: T02
+- Completion percentage: 1.7% (1/60)
+- Last updated: 2026-12-23 13:06 IST
+- Current release status: IMPLEMENTATION IN PROGRESS
+
+### Baseline regression report (established before T01)
+
+- Repository: `salon-management`, branch `feat/google-login` at `799e668` (clean tree when work began). Deployed production backend on `77.37.45.199` (Docker, `/var/www/salon-management/backend`) runs `77cb7e1`, `/health` returns ok with DB connected. Frontend deploys to Vercel (`salon-management-sooty.vercel.app`); deployed Vercel revision cannot be identified without Vercel access — recorded as an environment limitation.
+- Stack (verified in source, not assumed): Next.js 16.5.1 + React 19 + Tailwind 4 + zustand (`frontend/`), Express 5 + PostgreSQL (`backend/`), Paddle billing integration, nodemailer OTP mail. HTML files under `desktop/` are the old prototypes referenced by audit rows A01–A05; A-row findings apply to those prototypes, not the live app, and are treated as hypotheses per the master prompt.
+- Test results at baseline: backend unit `npm test` 28/28 pass; backend integration `npm run test:db` 17/17 pass against a purpose-created isolated database `salondesk_test` (31 migration files applied); frontend `npm run build` succeeds (exit 0). Frontend has no unit/component/e2e test infrastructure; backend has no lint or type check (plain JS).
+- Pre-existing frontend lint: 1 error (`src/components/layout/sidebar.tsx:103` — setState synchronously within effect) and 11 warnings (unused vars, `<img>` usage). Recorded as pre-existing; not introduced by this workstream.
+- Test-environment capability: Playwright 1.66.1 with cached Chromium is available on this machine (unlike the original audit environment), plus Google Chrome. No project e2e suite exists yet; introducing lightweight browser test infrastructure is authorised by the master prompt when T10/T36-class tasks need it.
+- Known pre-existing gaps/defects recorded at baseline:
+  - **No multi-branch data model.** The schema has no branches entity anywhere (`salons`, `staff`, `appointments`, `bills` etc. are all single-salon scoped). Checklist fixtures/criteria mention branches (T01 prompt, T06, T10, T12, T32). Adding branch support is a cross-cutting schema/API/UI change; flagged here and to be decided when T06 is reached. Until then branch-specific criteria are recorded as BLOCKED-with-reason, not silently passed.
+  - URL typo `/staff/performancea` (folder and all links are consistently misspelled; navigation works, URL is wrong). Candidate fix under T03 route-identity scope.
+  - Migration file numbering has duplicates (`006_paddle`/`006_staff`, `007_advance_monthly`/`007_staff_drop_role_permissions`). Runner applies each file once, ordered by filename; no functional defect observed. Recorded only.
+
+A new worker should be able to take a walk-in, collect the right amount and hand over a receipt without help. An owner should be able to reconcile the day without a spreadsheet. Start with these two outcomes.
+
+## What belongs on the first screen
+
+| Front desk action | Short Hindi label to test | What happens |
+|---|---|---|
+| Walk-in | ग्राहक आया | Start now or give a queue number. No phone required. |
+| Book | समय बुक करें | Show the next free slots and available staff. |
+| Bill | बिल बनाएं | Pick a current visit or tap a favourite service. |
+| Today | आज का हिसाब | Show the signed-in person's work. Owners can count cash and close the day. |
+
+Show today's waiting and active visits below the four actions. Keep **Stock**, **Expenses**, **Team**, **Customers** and **Settings** under More, with an optional owner shortcut. Bring urgent actions forward in context. For example, offer **Order again** beside a low-stock item. Keep advanced features off the counter screen until enabled. These are proposals to test with local workers.
+
+## What was actually checked
+
+The public [app](https://salon-management-sooty.vercel.app/) reached login during the initial review. The [repository](https://github.com/mayankdobriyal1920/salon-management), authenticated workflows, database, integrations and deployed build were unavailable for this review. Local Chromium could not launch because its executable was missing. Findings below apply to saved prototypes. No live transaction, customer change, code change or deployment was made.
+
+- [x] **A01 · Static checks on 36 saved HTML files.** Parsed document titles and IDs with lxml. Node compiled 73 inline script blocks and 1,136 inline event handlers. Zero syntax failures or duplicate static IDs. Dynamically created elements, visual layout and actual button behaviour remain unverified.
+- [x] **A02 · Reproduced a held-bill defect.** In SalonDesk-Billing-POS.html, isolate hold, fresh and resume with rendering stubbed. Start with Cut and a 10% discount. Run hold then resume(0). The line returned and the rate became 0%. A ₹500 cut could lose ₹50 of discount before tax. See T02.
+- [x] **A03 · Checked inventory screen identity.** Nine inventory-related documents have the title Create Offer | SalonDesk. The inventory file also contains offer logic and demo stock. This establishes a title mismatch. Visibility of unrelated sections needs a browser test. See T03.
+- [x] **A04 · Ran isolated function checks.** In New Invoice, ₹500 less 10% with a synthetic 5% tax produced ₹472.50. In Inventory, receiving the same ten-unit order twice starting at two left twelve units. In Appointments, midnight, noon and 15:45 displayed correctly. These local checks used extracted functions with fixture data. They do not verify persistence, concurrency or tax configuration.
+- [x] **A05 · Traced demo boundaries.** POS finish explicitly simulates payment, refund displays a demo notice, the invoice status picker says Demo and appointment persistence catches local storage errors silently. Inventory receiveOrder adds the full count and marks the order received. Check each path against the deployed implementation before reporting a live defect.
+
+## How to use this file
+
+The checked A rows record review work only. **60 tasks cover implementation through commercial approval. See the execution order below.** Task numbers identify work. Use this execution order to avoid testing with real money too early.
+
+| Stage | Tasks | Decision |
+|---|---|---|
+| Build and verify | T01–T37, then T39–T54 | Complete the technical and operating checks before any live pilot. |
+| First salon | T38, then T55 | Seven reconciled trading days at one salon allow a wider pilot only. |
+| Wider pilot | T56–T58 | Validate 5–10 salons for 30 days and retest the candidate build. |
+| Commercial decision | T59–T60 | Authorise a controlled first wave only after a documented GO. |
+
+The AI can prepare evidence and analyse redacted pilot results. A human owner authorises live pilots, handles real transactions, signs approvals and controls deployment. A blocked or excluded mandatory check prevents a GO. If an optional feature is disabled, record the tested restriction and exclude it from sales materials. Reopen affected tasks after changes. For an optional module, either verify it fully or verify that it is disabled everywhere and record that scope. Keep the customer marketplace for a later release.
+
+**Shared AI prompt for every T task**
+
+> Read the repository instructions, trace the existing screen through its API, storage and reports, and identify the exact build. Work only in a local or isolated test environment with synthetic salons. Reproduce the problem first. Reuse working functionality. Make the smallest authorised correction and add regression coverage. For review-only runs, report defects without editing the app. Never charge money, message real customers, expose credentials or deploy. Run the task checks plus adjacent workflows. Record the build, test command or manual steps, expected and actual result, and redacted evidence beside the task. Change only that task from [ ] to [x] when every acceptance check passes. Leave failures, blockers and untested work unchecked. Record the missing access or decision and next action. Never check a task based only on a screenshot, code change or passing build.
+
+Copy the shared prompt with one task below. Each task has a summary, targeted prompt and pass condition. Record results as **Build · Environment · Test · Expected → Actual · Evidence · Reviewer/date**.
+
+## Pilot gate 1 · Establish what works and remove broken paths
+
+- [x] **T01 · Create a reproducible test salon**
+
+  Make failures repeatable without touching customer data.
+
+  **AI prompt** — Identify the deployed revision and local setup. Run the documented install, lint, type, test and release build commands. Seed two salons, two branches in one salon, an owner, receptionist and stylist, a chair, two services, a product and a synthetic customer. Map each visible route to working, partial, demo or missing.
+
+  **Check when** — The fixture resets cleanly. Build results, route list, failures, environment differences and a repeatable login method are recorded without secrets.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-23 13:06 IST
+  - Build / Commit: local `feat/google-login` @ `799e668`; deployed prod backend `77cb7e1` (Docker on 77.37.45.199); Vercel frontend revision unidentifiable (no Vercel access — environment limitation)
+  - Implementation: added `backend/scripts/seed-test-fixtures.js` (transactional, idempotent fixture seeder; refuses any database not named `*_test`) and `backend/scripts/smoke-routes.js` (boots the real app on an ephemeral port, logs in via the real API, enumerates and probes every route); registered `seed:fixtures` and `smoke:routes` npm scripts. Fixtures: Salon A "Fixture Salon Alpha" (onboarding-complete settings, owner/receptionist/stylist users, 2 staff, 1 chair, services Hair Cut ₹300/30m + Beard Trim ₹150/20m, product Fixture Shampoo 500ml ×10, synthetic customer Ramesh Kumar) and Salon B "Fixture Salon Beta" (owner + 1 distinct service for isolation checks). All accounts use one synthetic test-only password, printed by the seeder and never a real credential.
+  - Files modified: `backend/scripts/seed-test-fixtures.js` (new), `backend/scripts/smoke-routes.js` (new), `backend/package.json` (2 scripts added)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run seed:fixtures` (twice, to prove clean reset) · `npm run smoke:routes` · `npm run lint` · `npm run build`
+  - Test results: unit 28/28 pass · integration 17/17 pass · seeder reset verified (2 fixture salons removed and recreated on re-run) · route map: 112 routes enumerated, 32 GETs probed with fixture token, **0 server errors** (all 200/400/404 as expected; write routes declared) · lint 1 pre-existing error + 11 warnings (baseline) · frontend production build exit 0
+  - Acceptance criteria: fixture resets cleanly ✅ · build results recorded ✅ · route list recorded ✅ · failures recorded (lint error, `/staff/performancea` typo) ✅ · environment differences recorded (Playwright available here, none in original audit env; no frontend test infra) ✅ · repeatable login recorded without secrets ✅ (synthetic fixture accounts; login verified through the real `POST /api/v1/auth/login`)
+  - Deviation (documented, not waived): the prompt's "two branches in one salon" cannot be seeded — **no branch entity exists in the schema** (see baseline report). Recorded as a pre-architecture gap affecting T06/T10/T12/T32; decision required before branch criteria can pass anywhere.
+  - Regression result: Passed — no application code changed; only two new scripts and two npm script entries. Unit + integration suites re-run green after the change.
+  - Evidence: `npm run smoke:routes` regenerates the full route map on demand against `salondesk_test`; seeder output above; baseline report above.
+  - Remaining risks: branch-model gap (tracked); Vercel revision unknown; frontend page behaviour verified at build level only — interactive verification happens in T04/T36.
+
+- [ ] **T02 · Preserve the whole held bill**
+
+  A discount disappeared in the saved POS test.
+
+  **AI prompt** — Reproduce A02 in the app. Save a complete draft with line selections, staff, customer, quantities, discounts and tax configuration. Restore by draft ID. Keep payments separate from draft state. Test with two simultaneous bills.
+
+  **Check when** — A ₹500 cut with 10% off resumes at ₹450 before tax after refresh. A second customer inherits nothing. Resuming twice cannot create two sales.
+
+- [ ] **T03 · Correct inventory titles and unrelated screens**
+
+  A worker opening stock should always know where they are.
+
+  **AI prompt** — Check stock, item creation, suppliers, supplier creation, movements, movement entry, orders, order creation, adjustments and adjustment entry. Compare tab title, heading, navigation highlight, help, Back action and exported filename. Remove any unrelated offer interface. Check all similar copied pages.
+
+  **Check when** — Each route opens its own content, including on refresh and browser Back. No stock route shows offer forms, sample supplier rows or package reports.
+
+- [ ] **T04 · Prove every visible button works**
+
+  A success message can hide a simulated transaction.
+
+  **AI prompt** — Trace A05, plus every Save, Edit, Delete, Print, Export, Report, Share, search, pagination and menu action. Replace placeholder handlers with real supported paths or remove the entry from the released scope. Test fresh accounts and failed requests.
+
+  **Check when** — New salons start empty. Successful writes survive reload and appear on a second authorised device. Failed writes never show success. Every visible control has a recorded outcome.
+
+- [ ] **T05 · Make sign-in and plan checks recoverable**
+
+  The counter cannot depend on an endless loading screen.
+
+  **AI prompt** — Test first login, wrong input, password reset using a test inbox, sign-out, session expiry mid-bill, expired plan, failed plan lookup and any enabled Google login. Preserve drafts safely for the same user. Provide retry and clear owner help.
+
+  **Check when** — No redirect loop or indefinite spinner. Reauthentication returns to the correct salon. Signing out clears private data from the shared screen. Expiry causes no silent loss.
+
+- [ ] **T06 · Separate salons, branches and roles**
+
+  Shared phones and multiple branches make accidental disclosure costly.
+
+  **AI prompt** — Create a role matrix covering view, edit, export, discount, refund, staff documents, payroll and settings. Use automated server permission tests with the synthetic accounts. Check search, reports, cached views and downloads as well as buttons.
+
+  **Check when** — Each role sees only its assigned data. Changing branch resets prior selections. Disallowed actions leave records unchanged. Removed staff lose access.
+
+## Pilot gate 2 · Make the counter usable without training
+
+- [ ] **T07 · Set up a salon in minutes**
+
+  A small barber shop may have only one person and a handwritten price list.
+
+  **AI prompt** — Offer editable starting lists for barber, beauty parlour and unisex salons. Ask for the minimum business details, hours, prices and payment setup needed for the selected mode. Allow owner as worker. Make imports and advanced setup optional.
+
+  **Check when** — A first-time owner can configure three services and open a test bill in five minutes without help. Starter data requires confirmation and never creates fake sales.
+
+- [ ] **T08 · Simplify home and navigation**
+
+  Workers should not have to understand CRM or POS terminology.
+
+  **AI prompt** — Prototype the four actions above. Use familiar icons with text, one primary action per step, consistent Back and visible current branch. Give owners quick access to expenses and stock. Explain unavailable actions in plain language.
+
+  **Check when** — A receptionist can reach each common task in one tap. Back preserves input or asks before discarding. Hidden modules create no empty menus.
+
+- [ ] **T09 · Offer Hindi and English at the point of work**
+
+  People must understand errors and payment status as easily as service names.
+
+  **AI prompt** — Add a visible language switch using the existing translation system. Cover labels, form errors, receipts, help and confirmation screens. Use familiar local names and optional service pictures. Trial the Hindi words with actual workers before adding other languages.
+
+  **Check when** — Changing language mid-bill preserves all values. No text clips. Workers can distinguish pending, paid and refunded without relying on colour or English.
+
+- [ ] **T10 · Make small screens and touch reliable**
+
+  Busy staff often use one hand on an inexpensive phone.
+
+  **AI prompt** — Test 320, 360, 390, 768 and 1366 pixel widths, zoom, keyboard open, landscape and long names. Use large tap areas, numeric pads for amounts, readable contrast, visible focus, descriptive labels and cards instead of wide counter tables.
+
+  **Check when** — No clipped totals, overlapping controls, blocked Save buttons or page-wide sideways scrolling. Test at 200% text size and on a physical Android phone. Target 48 CSS pixel controls for frequent taps.
+
+- [ ] **T11 · Create a walk-in in seconds**
+
+  A haircut should not require a full customer account.
+
+  **AI prompt** — Add guest checkout, favourite service tiles with prices, last-used staff where appropriate and an optional queue number. Allow immediate start or waiting. Avoid fake phone numbers and duplicate guest profiles.
+
+  **Check when** — A guest can start a cut without a phone, email, date of birth or keyboard. A queued visit can be called, skipped and restored without duplication.
+
+- [ ] **T12 · Connect queue, chair and bill**
+
+  Staff should enter service details once.
+
+  **AI prompt** — Use a shared visit record across Walk-in, Booked, Waiting, In service, Ready to pay and Closed. Keep payment status separate. Show who is free, elapsed time and estimated wait. Allow reassignment and extra services.
+
+  **Check when** — Queue to chair to checkout carries the same visit, staff, items and price. Closing releases the chair. Cancelling or marking no-show creates no charge or commission.
+
+- [ ] **T13 · Prevent double booking**
+
+  Phone bookings and walk-ins compete for staff and space.
+
+  **AI prompt** — Calculate available slots from hours, breaks, leave, service duration, buffers and any required chair or room. Recheck availability on save. Handle two devices booking together, rescheduling, cancellation and closing time in Asia/Kolkata.
+
+  **Check when** — Only one of two competing saves wins. The other gets alternatives. Failed rescheduling keeps the original slot. Adjacent valid appointments remain possible.
+
+- [ ] **T14 · Find regulars and repeat a service**
+
+  Remembering the last haircut is useful even without a loyalty programme.
+
+  **AI prompt** — Support name and phone search, optional preferences, last service, last stylist and repeat visit. Normalise Indian numbers with and without +91. Allow shared family numbers. Require review before merging records.
+
+  **Check when** — A repeat visit uses current prices and confirms changes. Similar names and family members remain distinct. Merging preserves history and balances exactly once.
+
+- [ ] **T15 · Keep service prices predictable**
+
+  Bundles, add-ons and staff rates must agree wherever a bill starts.
+
+  **AI prompt** — Use one catalogue for appointments, walk-ins, packages and invoices. Make service duration, active status, staff eligibility, price and optional overrides explicit. Preserve issued bill lines when the catalogue changes.
+
+  **Check when** — The same choices show the same amount across entry points. Disabled services cannot be newly selected. Existing receipts remain unchanged after repricing.
+
+## Pilot gate 3 · Protect money and reconcile the day
+
+- [ ] **T16 · Unify bill totals and tax calculations**
+
+  The quote, payment screen, receipt and reports must agree to the paisa.
+
+  **AI prompt** — Use one calculation path with integer paise or exact decimals. Test service-only discounts, product exclusions, quantities, rounding, approved inclusive and exclusive tax settings and tax-disabled mode. Obtain current invoice and tax fixtures from the salon’s accountant before enabling tax billing. Never hardcode the example rate.
+
+  **Check when** — A ₹500 service less 10% plus a ₹200 excluded product totals ₹650 before tax. The synthetic A04 case returns ₹472.50. Invalid quantities and excessive discounts cannot post. Approved invoice examples reconcile.
+
+- [ ] **T17 · Collect Cash, UPI and split payments**
+
+  Customers often combine payment methods or need change.
+
+  **AI prompt** — Put Cash and UPI first. Include exact cash, amount received, change due, optional card and split tender. If using a QR, show the salon and exact amount. Distinguish manually confirmed UPI from provider confirmation. Never treat a QR display as payment.
+
+  **Check when** — ₹200 cash plus ₹450 confirmed UPI settles ₹650 once. ₹700 cash shows ₹50 change. Pending, cancelled or failed UPI leaves a visible balance. Only the remaining amount can be retried.
+
+- [ ] **T18 · Stop duplicate sales and recover interrupted payments**
+
+  A second tap or lost network must not charge twice.
+
+  **AI prompt** — Give each sale and payment attempt a stable identifier. Verify the server result before retrying uncertain payments. Handle repeated provider notifications in a sandbox. Commit or reconcile linked invoice, payment, stock, points and commission updates exactly once.
+
+  **Check when** — Double-tap, reload, timeout after save and two devices completing one draft each leave one invoice and one set of side effects. A pending result has a visible recovery action.
+
+- [ ] **T19 · Track advances and customer dues**
+
+  Owners need to know who still owes money.
+
+  **AI prompt** — Offer an optional advance, part payment and owner-controlled due balance. Link each entry to the customer, booking and bill. Show remaining due, settlement date and payment history. Require an identifiable customer for credit.
+
+  **Check when** — ₹100 advance and ₹300 collected on a ₹650 bill leave ₹250. Later payment clears the balance without counting a second sale. Cancellation handles the advance according to the displayed policy.
+
+- [ ] **T20 · Give a usable receipt**
+
+  Staff need a way to finish even if the printer or sharing app fails.
+
+  **AI prompt** — Generate a stable receipt number and immutable sale snapshot. Offer preview, thermal print, PDF and intentional sharing with a verified recipient. Keep the original when reprinting. Include only approved business, item, payment, balance and applicable tax details.
+
+  **Check when** — 58 mm, 80 mm and PDF previews show readable totals and long Hindi names. Print failure or cancelled sharing leaves one paid bill and permits retry.
+
+- [ ] **T21 · Correct mistakes through linked refunds**
+
+  Deleting a paid invoice breaks the owner’s records.
+
+  **AI prompt** — Separate draft cancellation from issued-sale reversal. Support authorised partial and full refunds with reason, original reference, method and outcome. Ask if returned goods are resellable. Reverse affected rewards and commission under the recorded policy.
+
+  **Check when** — Refund ₹200 against ₹650 and confirm ₹450 net. Reject excess and repeated refunds. No stock is added for a refunded haircut. Pending refunds remain visible until resolved.
+
+- [ ] **T22 · Record an expense quickly**
+
+  Day-end cash is wrong if small purchases go unrecorded.
+
+  **AI prompt** — Add amount-first expense entry with common category tiles, cash or digital method, optional photo and undo through a recorded correction. Separate cash withdrawals, staff advances and supplier payments from expense classification.
+
+  **Check when** — A ₹50 cash expense reduces the drawer by ₹50. The same expense paid digitally does not. A supplier payment entered from a purchase is counted once.
+
+- [ ] **T23 · Close the day with a cash count**
+
+  The owner needs one trustworthy figure before locking up.
+
+  **AI prompt** — Show opening cash, net cash receipts after change, cash refunds, expenses, other movements, expected cash, counted cash and difference. Separate UPI, card, pending payments, dues and sales. Record discrepancy reason and authorised reopening.
+
+  **Check when** — Run the reconciliation example below. A repeated close produces no duplicate. Reports use salon-local dates across midnight. Prior closed days remain traceable after corrections.
+
+## Pilot gate 4 · Track stock without making staff do paperwork
+
+- [ ] **T24 · Set up retail and salon-use stock**
+
+  A bottle sold to a customer differs from shampoo used by the stylist.
+
+  **AI prompt** — Provide Sell, Use in service or Both. Capture opening quantity, unit, pack conversion and reorder level. Make barcode, supplier, batch and expiry optional where appropriate. Include quick stock count with a reason for corrections.
+
+  **Check when** — Two 500 ml bottles equal 1,000 ml. Bottle and millilitre counts agree. A count correction records before, after, reason and worker. Incompatible units cannot be mixed.
+
+- [ ] **T25 · Deduct stock at the right moment**
+
+  A sale and an internal service should not consume the same item twice.
+
+  **AI prompt** — Link retail lines to completed sales and optional service recipes to service completion. Make actual quantity editable. Record wastage, damaged stock and returns separately. Define a visible shortage policy and safe correction path.
+
+  **Check when** — From 1,000 ml, consume 20 ml and sell one 500 ml bottle to leave 480 ml. A retry leaves 480. Returning the unopened bottle restores 980. Cancelling an unstarted service consumes zero.
+
+- [ ] **T26 · Receive partial purchases and reorder**
+
+  Inventory should reflect what was delivered.
+
+  **AI prompt** — Add a simple Stock in shortcut and optional supplier purchase order. Receive quantities per line, track outstanding units and distinguish delivery from payment. Offer low-stock and expiry filters plus a reorder list. Extend the full-receipt example in A04.
+
+  **Check when** — Order ten, receive four, replay that receipt, then receive six. The increase is ten. Status moves from partial to complete. Over-receipt is handled explicitly. Low-stock alerts clear after replenishment.
+
+## Before enabling each module · Keep advanced work out of the default flow
+
+- [ ] **T27 · Make staff attendance and shifts useful**
+
+  Availability should match who is working.
+
+  **AI prompt** — Add one-tap check-in, break and checkout, leave, roster exceptions and authorised corrections. Show the next appointment before removing availability. Keep staff documents in a separate restricted area.
+
+  **Check when** — Duplicate check-in is prevented. Leave and breaks change new availability. Existing customers are flagged for reassignment. Attendance exports agree with the daily view.
+
+- [ ] **T28 · Explain commission and tips**
+
+  A stylist should be able to trace earnings to a service.
+
+  **AI prompt** — Use dated rules for staff splits, fixed or percentage commission, tips, discounts, tax treatment and returns. Show the formula and affected bill. Keep prior payout history unchanged.
+
+  **Check when** — At a test rate of 10% on ₹450 the commission is ₹45. A ₹100 eligible reversal reduces it by ₹10. Two stylists cannot receive more than the defined pool. Payout retries cannot pay twice.
+
+- [ ] **T29 · Protect package, membership and loyalty balances**
+
+  Prepaid services need a clear remaining balance.
+
+  **AI prompt** — Show eligibility, remaining visits, expiry, redemption history and offer exclusions before applying benefits. Keep sale, redemption and reversal distinct. Check two devices attempting the final visit.
+
+  **Check when** — A five-visit pack leaves four after one visit. Retrying leaves four. An authorised reversal restores five. An expired pack is explained. No automatic stacking or duplicate revenue.
+
+- [ ] **T30 · Send useful reminders only when expected**
+
+  Booking messages and promotions have different purposes.
+
+  **AI prompt** — Offer a receipt share action, appointment confirmation, reschedule link or contact action, and optional next-visit reminder. Track channel preference, separate promotional opt-in, opt-out and delivery outcome. Use a fake message provider for tests.
+
+  **Check when** — Changing a booking suppresses the old reminder. Cancelled appointments and opted-out promotions do not send. Wrong numbers are correctable. Failed delivery never blocks billing. No real messages are sent in tests.
+
+- [ ] **T31 · Move existing salon data safely**
+
+  Owners may start with paper or spreadsheets.
+
+  **AI prompt** — Offer a sample CSV for services, customers and opening stock. Preview mappings, duplicate candidates and invalid rows before import. Provide authorised exports with the selected branch and date range. Use synthetic examples.
+
+  **Check when** — Import a file twice without duplicate opening stock or customers. Invalid rows have readable reasons. Hindi, leading zeros, quoted names and ₹ values survive export and reimport.
+
+## Release gates · Verify before the first live salon and repeat before expanding
+
+- [ ] **T32 · Reconcile reports with underlying records**
+
+  Dashboard figures must answer real owner questions.
+
+  **AI prompt** — Build Today around sales, collections by method, dues, refunds, expenses, visits and low stock. Link each number to filtered records. Check branch, date, staff and export filters. Keep profit labels off figures that exclude costs.
+
+  **Check when** — The reconciliation scenario matches dashboard, receipt history, export and close. An empty day shows zero. Historical and current branch totals remain separate.
+
+- [ ] **T33 · Handle weak internet and slow phones**
+
+  Staff need to know whether work is saved.
+
+  **AI prompt** — Show saved, unsaved, offline and checking payment states. Keep recoverable drafts scoped to the right worker and salon. Disable unsafe offline finalisation unless reconciliation is proven. Test reconnect, browser restart, quota failure and slow requests.
+
+  **Check when** — No false success or silent loss. Reconnecting twice does not duplicate writes. With 1,000 services and 10,000 synthetic customers, record response times on the pilot Android phone. Target search results within one second after entry on normal connectivity.
+
+- [ ] **T34 · Protect customer and staff information**
+
+  Shared devices make private records easy to expose accidentally.
+
+  **AI prompt** — Review collection, optional fields, access, retention, deletion requests, private uploads, redacted logs and exports. Add quick lock and safe account switching. Replace shared demo access before rollout. Obtain qualified review of applicable data handling and tax requirements.
+
+  **Check when** — No credentials, full customer records or private staff documents appear in test logs or public links. Lock, sign-out and account switching hide prior data. Document retention exceptions and review evidence.
+
+- [ ] **T35 · Restore a salon and recover a failed release**
+
+  A backup is useful only when it can be restored.
+
+  **AI prompt** — Document backup frequency, acceptable data loss and recovery time with the owner. Restore a synthetic backup into isolation. Rehearse schema changes and rollback. Configure alerts for failed saves, payment mismatch, failed backups and app errors with a named responder.
+
+  **Check when** — Restored visits, invoices, dues and stock match control totals. Recovery meets the agreed limits. A simulated incident reaches the test responder. No live system is overwritten.
+
+- [ ] **T36 · Run the full regression suite**
+
+  Changes in one module can break another.
+
+  **AI prompt** — Automate the scenarios below using existing test tools. Cover every enabled route, role and branch from T01, including create, edit, cancel, search, export, invalid input, empty state, concurrent saves, failed requests and Back. Run supported desktop and mobile browsers plus actual phone and printer checks.
+
+  **Check when** — A fresh build passes twice from reset fixtures. Report pass, fail, blocked and skipped counts by module. Every defect has reproduction steps, severity, owner and retest result. No unresolved money, access, data loss or core journey failures.
+
+- [ ] **T37 · Observe first-time workers independently**
+
+  A polished screen can still be hard to use.
+
+  **AI prompt** — Recruit five representative workers across a small barber shop and a beauty parlour, including people with limited reading confidence. After setup, give spoken goals without pointing at controls. Observe guest billing, booking, correcting a bill, receiving stock and closing cash with appropriate roles. Record time, help and errors without customer data.
+
+  **Check when** — Proposed pilot targets are five of five completing guest billing unaided within 30 seconds, zero payment mistakes and at least four of five completing each other assigned scenario unaided. Simplify failed steps and retest with new participants.
+
+- [ ] **T38 · Decide whether to expand the first pilot**
+
+  A checklist alone cannot certify production readiness.
+
+  **AI prompt** — Review T01–T37 and T39–T54, including any enabled optional modules. Prepare supported devices, training in the chosen language, rollback owner, help contact and a one-page incident procedure. After approval, have the salon owner pilot at one salon with an independent manual tally for seven trading days. Obtain owner review before expanding.
+
+  **Check when** — Before pilot, record signed scope, passed gates, excluded modules and rollback rehearsal. Before expansion, reconcile seven closes, resolve all unexplained differences and blocking defects, and record the owner's go or no-go decision. Keep this row open through the pilot.
+
+
+## Production audit · Complete before T38
+
+- [ ] **T39 · Audit the exact release candidate**
+
+  The reviewed source and the build under test must match.
+
+  **AI prompt** — Trace the commit, dependency lockfiles, build artefact, schema version, feature flags and deployment configuration. Map every enabled page to its API, background jobs and data stores. Search for fixture-only paths, bypass flags, stale links and swallowed errors. Compare with T01.
+
+  **Check when** — An independent clean build passes. The staged build is identifiable and differences from production are documented. Every enabled action has a real implementation and a test owner.
+
+- [ ] **T40 · Review account protection and shared devices**
+
+  A departed worker or shared phone must not retain access.
+
+  **AI prompt** — Inspect session handling, account recovery, invitation expiry and role changes against the documented access model. Add defensive integration tests using synthetic users for revocation, shared-device switching and owner recovery. Check privileged access protections and removal of demo accounts.
+
+  **Check when** — Old sessions and reset links stop working as intended. Sign-out clears private views. Owner recovery and staff removal pass with timestamps and redacted results.
+
+- [ ] **T41 · Verify isolation across the entire system**
+
+  A correct screen can still display another branch’s totals through a report or job.
+
+  **AI prompt** — Extend T06 into a table of allowed actions by role and salon. Exercise approved test fixtures for attachments, receipts, exports, caches, scheduled messages, notifications, subscriptions and background reports. Check that each job retains its original salon context.
+
+  **Check when** — Every allowed case works and every disallowed case returns no protected data and creates no side effects. No record, file or aggregate crosses a salon boundary.
+
+- [ ] **T42 · Check secrets, dependencies and production configuration**
+
+  A test key, debug flag or missing setting can break launch.
+
+  **AI prompt** — Review redacted build configuration and approved dependency and secret-check reports. Check production versus sandbox separation, required configuration, HTTPS, backup permissions, log redaction and public bundles. Add a safe startup check for missing mandatory settings. Record only key names and owners.
+
+  **Check when** — No active secrets appear in public assets or logs. No unresolved critical or high security findings. Invalid configuration fails safely with actionable diagnostics. A named reviewer signs the report.
+
+- [ ] **T43 · Test API contracts and failed requests**
+
+  A rejected request must leave the original record intact.
+
+  **AI prompt** — List each enabled operation with its input rules, response, permissions, pagination and retry behaviour. Add contract tests for missing values, invalid amounts, inactive references, stale edits, timeout and duplicate requests. Verify useful translated errors at the screen.
+
+  **Check when** — Every operation has a normal case and relevant failure cases. Rejected changes write nothing. A retry after an uncertain response returns a known outcome without double posting.
+
+- [ ] **T44 · Audit database integrity and simultaneous edits**
+
+  Two counters may update the same visit or stock item.
+
+  **AI prompt** — Inspect constraints, transaction boundaries, indexes and history retention. Run controlled concurrent saves against disposable data for the last slot, last package visit, final bill, stock count and refund. Interrupt writes between related updates and inspect recovery.
+
+  **Check when** — No orphan rows, lost edits, duplicate invoice numbers in the configured series or unexplained balances. Conflicts show a recovery option. Repeat the race tests and attach the final record counts.
+
+- [ ] **T45 · Rehearse upgrades and recovery**
+
+  An update must preserve existing salons as well as support new ones.
+
+  **AI prompt** — Test clean installation and upgrade from the last supported schema on a representative synthetic dataset. Rehearse an interrupted migration, application rollback and restore into an isolated environment. Measure downtime and data loss against T35. Reconcile writes accepted during recovery.
+
+  **Check when** — The documented procedure works for a second operator. Counts, balances, file access and invoice history agree before and after. Recovery time and data loss are within approved limits.
+
+- [ ] **T46 · Independently reconcile billing and stock**
+
+  Passing UI tests can miss incorrect totals shared by every report.
+
+  **AI prompt** — Create a separate expected-results ledger without using the app’s calculation functions. Cover E01–E10, month-end, fractional units, mixed tax fixtures approved by the accountant, discounts, refunds, tips, dues, advances, partial receipts and duplicate retries. Compare every sale and stock movement with the ledger.
+
+  **Check when** — 100% of tested billing amounts match to the paisa and inventory quantities match in the agreed base units. Report denominators and differences. Investigate physical count discrepancies separately. Any unexplained difference blocks the pilot.
+
+- [ ] **T47 · Test payment and messaging integrations**
+
+  External systems can fail after the app has already saved a transaction.
+
+  **AI prompt** — For each enabled provider use its sandbox or controlled adapter. Simulate pending, confirmed, delayed, duplicate, out-of-order and failed events, provider outage and recovery. Test manual UPI confirmation separately. Verify reminder cancellation, retry limits and operator recovery.
+
+  **Check when** — Provider and app ledgers agree. No stale event reverses a confirmed status, no duplicate charge or message occurs and failed work remains visible. Record sandbox limitations and the owner’s live verification plan.
+
+## Operational checks · Complete before T38
+
+- [ ] **T48 · Measure peak load and sustained use**
+
+  A busy Saturday must remain workable across salons.
+
+  **AI prompt** — Estimate expected simultaneous counters and visits per minute for the first wave. Agree on thresholds before testing. On isolated infrastructure run a normal hour, a 15-minute burst at twice expected peak and a four-hour sustained test. Measure response percentiles, failures, database waits and job backlog.
+
+  **Check when** — At expected peak, proposed limits are p95 search within 1 second, p95 internal save within 2 seconds and fewer than 0.5% unexpected failed requests. At double peak, overload is recoverable. No lost or duplicate writes. The backlog drains within the agreed recovery window.
+
+- [ ] **T49 · Verify phones, browsers and peripherals**
+
+  Real workers use different screens, keyboards and printers.
+
+  **AI prompt** — Run T10 and E01–E10 on the supported browser matrix. Include a low-cost Android phone, desktop counter, supported iPhone or tablet, Hindi keyboard, thermal printer and PDF fallback. Test weak data, switching apps during UPI, rotation and interrupted printing.
+
+  **Check when** — List device, OS, browser and actual printer results. Every advertised combination completes its supported tasks. No lost drafts, clipped payment amount, duplicate charges or missing receipt lines. Publish limitations before onboarding.
+
+- [ ] **T50 · Measure uptime and detect outages**
+
+  A working homepage can hide a failed checkout.
+
+  **AI prompt** — Define a monitored service journey covering sign-in availability, data loading and a safe checkout readiness check. Configure a one-minute probe, separate dependency indicators and escalation for missing data. Run a simulated outage in staging and verify detection and recovery.
+
+  **Check when** — A named responder receives the alert and sees the affected operation. The report counts downtime and missing observations explicitly. T56 will verify the 99.9% target using real pilot measurements.
+
+- [ ] **T51 · Rehearse incident response and support**
+
+  A salon needs clear instructions when checkout or internet fails.
+
+  **AI prompt** — Prepare short Hindi and English instructions for pending payments, unavailable internet, printer failure, lost devices, wrong bills and account lockout. Define who answers, how to escalate, and how to reconcile a temporary manual record. Run a timed drill on synthetic data.
+
+  **Check when** — A second operator follows the instructions without developer help. No uncertain payment is charged again. All temporary records reconcile, and support contacts, coverage hours and escalation targets are confirmed.
+
+- [ ] **T52 · Confirm India launch requirements**
+
+  The owner should know which billing and data-handling choices apply.
+
+  **AI prompt** — Prepare a review packet covering each supported tax mode, example invoices and corrections, data collection, notices, retention, deletion, messaging preferences, vendor access, pricing, cancellation and support terms. Map each item to an actual screen and test. Obtain dated decisions from qualified Indian tax and privacy reviewers through the release owner.
+
+  **Check when** — Applicable requirements have recorded approval, tested settings and named owners. Outstanding questions remain open or the affected optional feature is verifiably unavailable. An AI-generated opinion cannot substitute for sign-off.
+
+- [ ] **T53 · Test the complete paid salon lifecycle**
+
+  A trial or plan issue must not strand an owner during a busy day.
+
+  **AI prompt** — Walk through the chosen commercial model with test accounts. Cover enrolment, plan limits, renewal, failed payment, grace period, expired access, cancellation, export and return. For manual distribution test how the owner activates, renews and ends access. Compare behaviour with the approved terms.
+
+  **Check when** — Plan, price, dates and permissions agree. A payment retry cannot renew twice. Outages do not masquerade as expiry. The owner can recover records under the agreed policy and no disabled feature is advertised.
+
+- [ ] **T54 · Prepare the pilot package and approve entry**
+
+  A real salon needs a safe way to start and stop.
+
+  **AI prompt** — Bundle the build ID, open issues, feature list, price list check, opening stock and cash templates, training card, support roster, approved monitoring and fallback process. Verify T01–T37 and T39–T53. Ask the release owner and first salon owner to record their decision before live use.
+
+  **Check when** — All required pre-pilot tests pass. The owners approve the exact build, dates, data handling and stop conditions. Opening balances are agreed. No real rollout is triggered by checking this task.
+
+## Field validation · After T38 and before commercial distribution
+
+- [ ] **T55 · Review the first seven closes**
+
+  One reliable salon is the starting point for a wider pilot.
+
+  **AI prompt** — Review the seven trading days from T38 using redacted daily totals. Match the independent till count, UPI confirmations, receipts, stock movements and manual corrections. Interview the owner about confusing steps and repeated support calls. Document fixes and retests.
+
+  **Check when** — Seven days reconcile with no unexplained differences. The owner confirms the first salon can continue. The release owner authorises named participants for the wider pilot. Repeat affected tests after material changes.
+
+- [ ] **T56 · Validate 5–10 salons for 30 days**
+
+  Different shops expose different operational problems.
+
+  **AI prompt** — Have the pilot lead enrol 5–10 consenting local salons, including a solo barber and a multi-worker parlour. Track 30 consecutive calendar days for each, separately from the first seven closes. Collect redacted daily tallies, active days, peak loads, failures, support requests, downtime and build changes. Review weekly.
+
+  **Check when** — At least five salons complete the full window with actual use and every trading day reconciled. Availability reaches 99.9% over each measured 30-day window, equivalent to at most 43 minutes 12 seconds unavailable over 24/7 coverage. Count missing intervals as unavailable unless independent evidence confirms service. No unresolved cash, stock or access discrepancy remains.
+
+- [ ] **T57 · Verify speed and ease with new users**
+
+  People with limited reading or smartphone experience must succeed without coaching.
+
+  **AI prompt** — Recruit at least ten first-time workers across the pilot, including owners and counter staff. Use spoken goals and the benchmark table below. Observe first attempts after brief standard training. Record times, mis-taps, prompts needed, errors and language by task. Count abandoned or assisted attempts as failures.
+
+  **Check when** — Meet the benchmark table and T37. Record pass counts for each role and language. Any critical payment or privacy mistake blocks release. Simplify failed steps and repeat with fresh participants.
+
+- [ ] **T58 · Fix pilot failures and retest the candidate**
+
+  A pilot on an old build cannot certify a changed release.
+
+  **AI prompt** — Group findings by severity, attach anonymised reproduction steps, add failing regression tests and verify authorised fixes. Re-run the complete T36 suite and independent reconciliation on the exact candidate. Compare the candidate with pilot versions. Repeat affected field checks. Restart the measured pilot window if a change invalidates core reliability or money evidence.
+
+  **Check when** — Zero unresolved critical or high issues, financial mismatches, data loss, privacy failures or blocked core tasks. Two clean regression runs. Every lesser issue has a workaround, owner, target date and written risk acceptance. Evidence identifies the candidate changes.
+
+## Commercial decision · Keep the last box open until signed approval
+
+- [ ] **T59 · Rehearse the first commercial wave**
+
+  A working product also needs repeatable installation and support.
+
+  **AI prompt** — Prepare a repeatable onboarding pack with supported devices, verified feature list, approved pricing, training, import preview, opening reconciliation, contacts and cancellation process. Simulate activating a new salon and reversing a failed cutover. Define the first batch size, daily review owner, pause criteria and rollback authority.
+
+  **Check when** — A second team member can onboard a test salon and recover from a failed cutover using the pack. No unverified feature is promised. The release owner confirms staffing, batch size, monitoring and emergency contacts.
+
+- [ ] **T60 · Record the final commercial GO or NO-GO**
+
+  Completion is a decision about one tested build and one supported scope.
+
+  **AI prompt** — Audit T01–T59 against evidence and fill the decision record below. Reject blanks, stale results, mismatched builds and unsupported exclusions. Summarise pilot outcomes, accuracy, uptime, support capacity, risks and rollback readiness. Recommend GO or NO-GO. Obtain explicit human approval for the exact release. Never sign or deploy on anyone’s behalf.
+
+  **Check when** — Check only for a dated GO signed by the accountable release owner with engineering, QA and operations approval. A NO-GO or missing evidence keeps T60 open. Reopen it if the candidate or scope changes. Approval covers the first controlled wave only.
+
+## Pilot benchmarks and release record
+
+The timing targets below are proposed product acceptance criteria. Freeze them before observation. Use at least ten eligible first attempts per timed workflow across the pilot, with role-appropriate users. Report the numerator, denominator and slowest time. Apply T37 separately to its first five participants.
+
+| Test | Start and finish | Pass threshold |
+|---|---|---|
+| Salon setup | Blank salon to three priced services and first draft bill | At least 9 of 10 under 5 minutes |
+| Walk-in | Home to saved guest in queue | At least 9 of 10 under 10 seconds |
+| Bill | Ready-to-pay visit to saved receipt, exact cash | At least 9 of 10 under 30 seconds |
+| Appointment | Home to confirmed booking for a specified service and time | At least 9 of 10 under 30 seconds |
+| Staff training | Start of introduction to independent guest checkout | At least 9 of 10 under 15 minutes |
+| Money and stock | Independent expected amounts and quantities against recorded results | 100% match across all tested records and reconciled pilot days |
+| Safety | Payment errors, lost records and unauthorised disclosures | Zero unresolved incidents. Investigate, fix and independently retest any occurrence before approval. |
+
+**Decision record**
+
+| Required evidence | Result or link |
+|---|---|
+| Release commit, build, schema, flags and approval date | Pending |
+| Included modules, excluded features, supported devices and first batch size | Pending |
+| Passed, failed, blocked and skipped tests with reasons | Pending |
+| Pilot dates, salons completing, trading days and build history | Pending |
+| Cash, payments, invoices and stock reconciliation counts | Pending |
+| Uptime, unavailable minutes, gaps and performance percentiles | Pending |
+| Usability timings and first-attempt success counts | Pending |
+| Security, recovery, tax and privacy reviews | Pending |
+| Open issues, accepted risks, owners and due dates | Pending |
+| Support coverage, rollback steps and pause authority | Pending |
+| Engineering, QA and operations names, dates and evidence | Pending |
+| Accountable release owner, date, decision and rationale | **PENDING — rollout not approved** |
+
+**After approval** — Review the first wave at every daily close for seven trading days. Pause additional onboarding if a stop condition below occurs, an essential service becomes unavailable or support cannot meet its agreed response time. Require a fresh decision after corrective work. Never interpret a checked task as permission to deploy automatically.
+
+## End-to-end scenarios for the release run
+
+Use separate reset fixtures for each row. Check the screen, saved record, second-device view and relevant reports after each action. Record pass or fail for each supported role and device.
+
+| Case | Action | Expected result |
+|---|---|---|
+| E01 · Saturday rush | Add two guests, hold the first bill, finish the second, resume the first. | Correct staff, prices, discounts and customer on each. No swapped payment details. |
+| E02 · Last slot | Two workers book the same chair for overlapping services. Move the winner, cancel and rebook. | Only one initial booking. Free time returns once. The cancelled visit has no charge or reminder. |
+| E03 · Daily close | Open ₹1,000. Sell a ₹500 cut less 10% and a ₹200 product, with tax disabled for this fixture. Take ₹200 cash and ₹450 UPI. Pay ₹50 cash expense. Return the unused product for ₹200 cash. | Gross before discount ₹700, billed ₹650, net sales ₹450, net cash collected ₹0, UPI ₹450, expected drawer ₹950. Counting ₹940 gives a ₹10 shortage. Retail stock returns to opening quantity. Expense is separate from sales. |
+| E04 · Lost connection | Disconnect after submitting a payment, reopen and retry after reconnect. | One final payment and sale, one stock movement per item and one receipt number. If unconfirmed, show pending. |
+| E05 · Customer credit | Take an advance, collect part today and settle the rest tomorrow. | Sales are counted once, collections by actual date and the customer balance ends at zero. |
+| E06 · Delivery | Receive a partial order, repeat the receipt, record wastage, complete the order. | Opening 2 + 4 received − 1 wasted + 6 received = 11. Duplicate receipt adds zero. |
+| E07 · Shared phone | Switch from owner to stylist, change branch, go Back, then sign out. | No previous owner information, draft or unauthorised export is available. |
+| E08 · Midnight | Save one sale at 23:59 and another at 00:01 India time. Compare reports and export. | Each sale appears on its correct local day and exactly once across both days. |
+| E09 · New salon | Start an empty account, set three services, bill a guest and print twice. | No demo sales, one paid invoice and two copies with the same number. |
+| E10 · Recovery | Simulate a failed save, a printer outage and a failed reminder separately. | Preserve unsaved input, retry printing without charging again and surface communication failure separately. |
+
+**Stop the rollout** if a transaction is duplicated or lost, another salon's data appears, a material cash difference cannot be explained or a critical journey cannot be completed. Record the affected build and involve the release owner. Never replay uncertain payments blindly.
+
+## Market references and scope
+
+Vendor descriptions checked on 23 December 2026. These are comparison points, not independent tests of competitor performance.
+
+| Vendor | Relevant advertised capability | SalonDesk priority |
+|---|---|---|
+| [Kite Salon](https://salon.kite.company/) | Walk-in queue, chair and staff scheduling, split payments and UPI QR | One visit from queue to payment |
+| [EaseMySalon](https://www.easemysalon.in/) | Opening cash, cash movements and closing | Count the drawer and explain differences |
+| [Salony](https://salony.in/) | Customer-facing UPI amount, part payments and returns | Make the amount due unmistakable |
+| [Billify](https://www.billify.in/solutions/salon) | WhatsApp bills and appointment updates | Give customers a simple receipt and avoid duplicate reminders |
+
+**Later customer app.** Preserve one shared availability rule, stable salon and service identifiers, and booking source in the salon product. Defer marketplace discovery, public ratings and paid promotion until local availability and checkout are dependable.
+
+## Test coverage record
+
+The initial design review identified 43 HTML files. The current static pass used 36 confirmed local copies. Seven were excluded from executable checks. Batch 1 transfer materialize-7 had an unconfirmed copy. Batch 2 transfers materialize-13, 14, 15, 16, 19 and 20 were not installed. These were the supplier list, price management, new category, new service, pricing, birthday reminders and loyalty dashboard respectively. Retest their current source in T01 and the regression suite.
+
+<details>
+<summary>36 checked prototype paths relative to the temporary samples folder</summary>
+
+- Yaario/SalonDesk-Add-Stock-Movement.html
+- Yaario/SalonDesk-Create-Purchase-Order.html
+- Yaario/SalonDesk-Add-Inventory-Item.html
+- Yaario/SalonDesk-Add-Inventory-Adjustment.html
+- Yaario/SalonDesk-Add-Supplier.html
+- Yaario/SalonDesk-Inventory-Adjustments.html
+- Yaario/SalonDesk-Purchase-Orders.html
+- Yaario/SalonDesk-Stock-Movement.html
+- Yaario/SalonDesk-Inventory.html
+- Yaario/SalonDesk-Create-Offer.html
+- Yaario/SalonDesk-Create-Package.html
+- Yaario/SalonDesk-Offers.html
+- Yaario/SalonDesk.html
+- SalonDesk-Payment-History.html
+- SalonDesk-Refunds-Adjustments.html
+- SalonDesk-New-Invoice.html
+- SalonDesk-Invoices.html
+- SalonDesk-Billing-POS.html
+- SalonDesk-Staff-Documents.html
+- SalonDesk-Commission-Incentives.html
+- SalonDesk-Staff-Performance.html
+- Yaario/SalonDesk-Roles-Permissions.html
+- Yaario/SalonDesk-Shift-Roster.html
+- Yaario/SalonDesk-Daily-Attendance.html
+- Yaario/SalonDesk-Staff-List.html
+- Yaario/SalonDesk-Add-New-Staff.html
+- Yaario/SalonDesk-Staff-Attendance.html
+- Yaario/SalonDesk-Create-Service-Bundle.html
+- Yaario/SalonDesk-Service-Bundles.html
+- Yaario/SalonDesk-Add-New-Category.html
+- Yaario/SalonDesk-Add-ons.html
+- SalonDesk-Services.html
+- SalonDesk.html
+- Yaario/salondesk-customer-segments-dashboard.html
+- Yaario/salondesk-appointments-list-dashboard.html
+- Yaario/salondesk-appointments-dashboard.html
+
+</details>

@@ -8,7 +8,9 @@
     "dev": "node --watch index.js",
     "migrate": "node db/migrate.js",
     "test": "node --test \"test/unit/*.test.js\"",
-    "test:db": "node --test \"test/integration/*.test.js\""
+    "test:db": "node --test \"test/integration/*.test.js\"",
+    "seed:fixtures": "node scripts/seed-test-fixtures.js",
+    "smoke:routes": "node scripts/smoke-routes.js"
   },
   "keywords": [],
   "author": "",
