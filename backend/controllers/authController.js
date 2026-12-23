@@ -17,10 +17,14 @@ const SALT_ROUNDS = 12;
 const DUMMY_HASH = bcrypt.hashSync('salondesk-dummy-password', SALT_ROUNDS);
 
 function publicUser(user) {
+  const salonAddress = [user.salon_address, user.salon_city, user.salon_state]
+    .filter(Boolean)
+    .join(', ');
   return {
     id: String(user.id),
     salonId: String(user.salon_id),
     salonName: user.salon_name,
+    salonAddress: salonAddress || undefined,
     fullName: user.full_name,
     email: user.email,
     role: user.role,

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
+import { ChevronDown, LogOut, Menu } from "lucide-react";
 import { clearSession, logout, type SessionUser } from "@/lib/auth-client";
 import { useSubscriptionStore } from "@/store/subscriptionStore";
 import { confirm } from "@/store/confirmStore";
@@ -82,25 +82,10 @@ function Popover({
 
 export function Topbar({ user, onMenuClick }: TopbarProps) {
   const router = useRouter();
-  const searchRef = useRef<HTMLInputElement>(null);
-  // One salon per profile — the name comes from the API session, not storage.
+  // One salon per profile — the name & address come from the API session.
   const salonName = user.salonName ?? "SalonDesk";
+  const salonAddress = user.salonAddress ?? "";
   const roleLabel = ROLE_LABELS[toNavRole(user.role)];
-
-  useEffect(() => {
-    const focusSearch = (event: KeyboardEvent) => {
-      if (
-        event.key === "/" &&
-        !(event.target instanceof HTMLInputElement) &&
-        !(event.target instanceof HTMLTextAreaElement)
-      ) {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", focusSearch);
-    return () => document.removeEventListener("keydown", focusSearch);
-  }, []);
 
   // Confirm first via the global custom popup, then revoke the session
   // server-side and clear local state; the app shell redirects to /login once
@@ -136,53 +121,25 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
         <Menu className="size-5" />
       </button>
 
-      <span
-        className="hidden min-w-0 truncate text-sm font-semibold text-foreground sm:block"
-        title={salonName}
-      >
-        {salonName}
-      </span>
+      <div className="hidden min-w-0 flex-1 flex-col justify-center sm:flex">
+        <span
+          className="truncate text-base font-extrabold leading-tight tracking-tight text-foreground"
+          title={salonName}
+        >
+          {salonName}
+        </span>
+        {salonAddress && (
+          <span className="truncate text-xs leading-tight text-muted" title={salonAddress}>
+            {salonAddress}
+          </span>
+        )}
+      </div>
 
-      <form
-        className="relative ml-auto hidden min-w-0 flex-1 justify-center md:flex lg:max-w-sm"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const value = searchRef.current?.value.trim();
-          if (value) router.push(`/search?q=${encodeURIComponent(value)}`);
-        }}
-        role="search"
-      >
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
-          aria-hidden="true"
-        />
-        <input
-          ref={searchRef}
-          type="search"
-          aria-label="Search customer, appointment, service, invoice"
-          placeholder="Search customer, appointment, service, invoice…"
-          className="h-10 w-full rounded-control border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
-        />
-        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border px-1 text-[10px] text-muted lg:block">
-          /
-        </kbd>
-      </form>
-
-      <div className="ml-auto flex items-center gap-1 md:ml-0">
+      <div className="ml-auto flex items-center gap-1">
         <span className="hidden items-center gap-2 rounded-pill bg-success-soft px-3 py-1.5 text-xs font-semibold text-success xl:inline-flex">
           <span className="size-2 rounded-full bg-success" />
           Open
         </span>
-        <button
-          type="button"
-          aria-label="Notifications, 1 unread"
-          className="relative flex size-10 items-center justify-center rounded-control text-secondary hover:bg-primary-soft hover:text-primary"
-        >
-          <Bell className="size-5" />
-          <span className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-error text-[10px] font-bold text-white">
-            1
-          </span>
-        </button>
         <Popover
           label="Account"
           trigger={

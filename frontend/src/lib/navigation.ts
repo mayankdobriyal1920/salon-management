@@ -1,14 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity,
   BarChart3,
-  CalendarCheck,
   CalendarDays,
-  CreditCard,
-  Crown,
   Gift,
   LayoutDashboard,
-  Megaphone,
   Package,
   Receipt,
   Scissors,
@@ -79,7 +74,6 @@ const ownerNav: NavItem[] = [
     label: "Inventory",
     href: "/inventory",
     icon: Package,
-    release: "R2",
     children: [
       { label: "Products", href: "/inventory/products", icon: Package },
       {
@@ -92,52 +86,22 @@ const ownerNav: NavItem[] = [
   },
   { label: "Expenses & Payments", href: "/expenses", icon: Wallet },
   { label: "Reports & Analytics", href: "/reports", icon: BarChart3 },
-  {
-    label: "Marketing & Communication",
-    href: "/marketing",
-    icon: Megaphone,
-    release: "R2",
-  },
-  {
-    label: "Online Booking",
-    href: "/online-booking",
-    icon: CalendarCheck,
-    release: "R2",
-  },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
+// Only screens backed by real pages/APIs are listed.
 const receptionistNav: NavItem[] = [
   { label: "Appointments", href: "/appointments", icon: CalendarDays },
   { label: "Customers", href: "/customers", icon: Users },
   { label: "Billing", href: "/billing/new", icon: Receipt },
-  { label: "Cash Register", href: "/register", icon: Wallet },
 ];
 
 const staffNav: NavItem[] = [
-  { label: "My Day", href: "/staff/my-day", icon: CalendarDays },
-  { label: "Attendance", href: "/staff/attendance", icon: Activity },
-  { label: "Earnings", href: "/staff/earnings", icon: Wallet },
-  { label: "Profile", href: "/staff/profile", icon: Users },
+  { label: "Attendance", href: "/staff/attendance", icon: CalendarDays },
 ];
 
-const customerNav: NavItem[] = [
-  { label: "Book", href: "/book", icon: CalendarCheck },
-  { label: "My Bookings", href: "/bookings", icon: CalendarDays },
-  { label: "Packages", href: "/bookings/packages", icon: Gift, release: "R2" },
-  { label: "Profile", href: "/profile", icon: Users },
-];
-
-const superAdminNav: NavItem[] = [
-  { label: "Overview", href: "/admin", icon: LayoutDashboard },
-  { label: "Salons", href: "/admin/salons", icon: UsersRound },
-  { label: "Plans", href: "/admin/plans", icon: Crown },
-  { label: "Subscriptions", href: "/admin/subscriptions", icon: CreditCard },
-  { label: "Support", href: "/admin/support", icon: Activity },
-  { label: "Audit", href: "/admin/audit", icon: Receipt },
-  { label: "System Health", href: "/admin/system-health", icon: BarChart3 },
-  { label: "Feature Flags", href: "/admin/feature-flags", icon: Settings },
-];
+const customerNav: NavItem[] = [];
+const superAdminNav: NavItem[] = [];
 
 export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   owner: ownerNav,

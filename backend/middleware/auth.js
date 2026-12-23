@@ -34,7 +34,8 @@ async function requireAuth(req, _res, next) {
 
     const { rows } = await query(
       `SELECT u.id, u.salon_id, u.full_name, u.email, u.role,
-              u.email_verified_at, s.name AS salon_name
+              u.email_verified_at, s.name AS salon_name,
+              s.address AS salon_address, s.city AS salon_city, s.state AS salon_state
          FROM users u
          JOIN salons s ON s.id = u.salon_id
         WHERE u.id = $1`,

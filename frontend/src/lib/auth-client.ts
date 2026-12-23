@@ -9,6 +9,7 @@ export type SessionUser = {
   id: string;
   salonId: string;
   salonName?: string;
+  salonAddress?: string;
   fullName: string;
   email: string;
   role: string;
