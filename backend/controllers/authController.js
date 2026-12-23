@@ -17,9 +17,15 @@ const SALT_ROUNDS = 12;
 const DUMMY_HASH = bcrypt.hashSync('salondesk-dummy-password', SALT_ROUNDS);
 
 function publicUser(user) {
-  const salonAddress = [user.salon_address, user.salon_city, user.salon_state]
-    .filter(Boolean)
-    .join(', ');
+  const address = user.salon_address || '';
+  const parts = [address];
+  if (user.salon_city && !address.toLowerCase().includes(user.salon_city.toLowerCase())) {
+    parts.push(user.salon_city);
+  }
+  if (user.salon_state && !parts.join(', ').toLowerCase().includes(user.salon_state.toLowerCase())) {
+    parts.push(user.salon_state);
+  }
+  const salonAddress = parts.filter(Boolean).join(', ');
   return {
     id: String(user.id),
     salonId: String(user.salon_id),
