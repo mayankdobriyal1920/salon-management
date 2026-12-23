@@ -95,13 +95,13 @@ async function get(req, res) {
          FROM appointments WHERE salon_id = $1 AND appointment_date BETWEEN $2 AND $3
         GROUP BY 1, extract(dow from appointment_date) ORDER BY extract(dow from appointment_date)`, params),
     query(
-      `SELECT s.id, s.name, s.role, COUNT(a.id) AS appointments,
+      `SELECT s.id, s.name, s.staff_type, COUNT(a.id) AS appointments,
               COALESCE(SUM(a.total_price) FILTER (WHERE a.status = 'completed'), 0) AS revenue
          FROM staff s
          LEFT JOIN appointments a
            ON a.staff_id = s.id AND a.salon_id = $1 AND a.appointment_date BETWEEN $2 AND $3
         WHERE s.salon_id = $1 AND s.is_active
-        GROUP BY s.id, s.name, s.role
+        GROUP BY s.id, s.name, s.staff_type
         ORDER BY appointments DESC, revenue DESC LIMIT 10`, params),
 
     // Customers
@@ -215,7 +215,7 @@ async function get(req, res) {
       byCustomerType: rows(apptType).map((row) => ({ key: row.key, count: num(row.count) })),
       byWeekday: rows(apptWeekday).map((row) => ({ key: row.day, count: num(row.count) })),
       byStaff: rows(apptStaff).map((row) => ({
-        id: String(row.id), name: row.name, role: row.role,
+        id: String(row.id), name: row.name, staffType: row.staff_type,
         appointments: num(row.appointments), revenue: num(row.revenue),
       })),
     },
@@ -262,7 +262,7 @@ async function get(req, res) {
       activeStaff: num(rows(staffCount)[0].total),
       attendance: rows(attendanceRows).map((row) => ({ key: row.key, count: num(row.count) })),
       byStaff: rows(apptStaff).map((row) => ({
-        id: String(row.id), name: row.name, role: row.role,
+        id: String(row.id), name: row.name, staffType: row.staff_type,
         appointments: num(row.appointments), revenue: num(row.revenue),
       })),
     },

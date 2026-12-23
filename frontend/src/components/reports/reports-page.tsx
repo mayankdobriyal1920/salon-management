@@ -39,7 +39,7 @@ interface ReportData {
   appointments: {
     total: number; completed: number; completionRate: number;
     byStatus: KeyRow[]; byCustomerType: KeyRow[]; byWeekday: KeyRow[];
-    byStaff: Array<{ id: string; name: string; role: string; appointments: number; revenue: number }>;
+    byStaff: Array<{ id: string; name: string; staffType: string; appointments: number; revenue: number }>;
   };
   customers: {
     total: number; newInRange: number; repeatInRange: number;
@@ -58,7 +58,7 @@ interface ReportData {
   };
   staff: {
     activeStaff: number; attendance: KeyRow[];
-    byStaff: Array<{ id: string; name: string; role: string; appointments: number; revenue: number }>;
+    byStaff: Array<{ id: string; name: string; staffType: string; appointments: number; revenue: number }>;
   };
 }
 
@@ -401,7 +401,7 @@ function ReportsPage() {
                   <div className="rp-table-wrap"><table className="rp-table">
                     <thead><tr><th>Staff</th><th>Appointments</th><th>Revenue</th></tr></thead>
                     <tbody>{data.appointments.byStaff.length ? data.appointments.byStaff.map((s) => (
-                      <tr key={s.id}><td><strong>{s.name}</strong><small>{s.role}</small></td><td>{s.appointments}</td><td>{money(s.revenue)}</td></tr>
+                      <tr key={s.id}><td><strong>{s.name}</strong><small>{s.staffType}</small></td><td>{s.appointments}</td><td>{money(s.revenue)}</td></tr>
                     )) : <tr><td colSpan={3} className="rp-empty">No active staff.</td></tr>}</tbody>
                   </table></div>
                 </Panel>
@@ -513,7 +513,7 @@ function ReportsPage() {
                 <div className="rp-table-wrap"><table className="rp-table">
                   <thead><tr><th>Staff</th><th>Role</th><th>Appointments</th><th>Revenue</th></tr></thead>
                   <tbody>{data.staff.byStaff.length ? data.staff.byStaff.map((s) => (
-                    <tr key={s.id}><td><strong>{s.name}</strong></td><td>{s.role}</td><td>{s.appointments}</td><td>{money(s.revenue)}</td></tr>
+                    <tr key={s.id}><td><strong>{s.name}</strong></td><td>{s.staffType}</td><td>{s.appointments}</td><td>{money(s.revenue)}</td></tr>
                   )) : <tr><td colSpan={4} className="rp-empty">No active staff.</td></tr>}</tbody>
                 </table></div>
               </Panel>
