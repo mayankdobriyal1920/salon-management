@@ -61,16 +61,26 @@ function normalizeDays(value) {
   return DAYS.filter((day) => days.includes(day));
 }
 
-/** Case-insensitive dedupe that preserves the first occurrence. */
+/** Accepts [{name, price}] or [string], dedupes by name, validates prices. */
 function normalizeServices(value) {
   if (!Array.isArray(value)) return null;
   const seen = new Set();
   const services = [];
   for (const entry of value) {
-    const name = tidy(entry);
+    let name, price;
+    if (typeof entry === 'string') {
+      name = tidy(entry);
+      price = 0;
+    } else if (entry && typeof entry === 'object') {
+      name = tidy(entry.name);
+      price = Number(entry.price);
+      if (!Number.isFinite(price) || price < 0) price = 0;
+    } else {
+      continue;
+    }
     if (!name || name.length > 120 || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
-    services.push(name);
+    services.push({ name, price });
   }
   return services.length <= 100 ? services : null;
 }

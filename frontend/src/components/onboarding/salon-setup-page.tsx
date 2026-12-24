@@ -116,7 +116,7 @@ export function SalonSetupPage() {
           method: "POST",
           body: JSON.stringify({ ...form, timezone: "Asia/Kolkata" }),
         });
-        router.push("/onboarding/business-setup");
+        router.push(`/onboarding/business-setup?salonType=${encodeURIComponent(form.salonType)}`);
       } catch (cause) {
         if (cause instanceof ApiRequestError && cause.status === 401) {
           router.push("/login");

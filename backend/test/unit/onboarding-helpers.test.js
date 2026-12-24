@@ -44,7 +44,7 @@ test('normalizeDays returns weekday order and removes duplicates', () => {
 test('normalizeServices deduplicates case-insensitively', () => {
   assert.deepEqual(
     normalizeServices([' Haircut ', 'haircut', 'Beard Trim']),
-    ['Haircut', 'Beard Trim'],
+    [{ name: 'Haircut', price: 0 }, { name: 'Beard Trim', price: 0 }],
   );
   assert.deepEqual(normalizeServices([]), []);
   assert.equal(normalizeServices('Haircut'), null);

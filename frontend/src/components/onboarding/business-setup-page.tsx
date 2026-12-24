@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
   Armchair,
@@ -22,10 +22,50 @@ import { ApiRequestError, apiFetch } from "@/lib/auth-client";
 import "../../styles/business-setup.css";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-const INITIAL_SERVICES = ["Haircut", "Beard Trim", "Hair Spa", "Facial", "Hair Colour"];
+
+// Starter service lists by salon type, each with an editable price in INR.
+// These are suggestions only — the owner can edit, add or remove before saving.
+// No sales are created during onboarding.
+const STARTER_SERVICES_BY_TYPE: Record<string, Array<{ name: string; price: number }>> = {
+  "Men's Salon": [
+    { name: "Hair Cut", price: 150 },
+    { name: "Beard Trim", price: 100 },
+    { name: "Hair Colour", price: 300 },
+    { name: "Head Massage", price: 200 },
+  ],
+  "Women's Salon": [
+    { name: "Haircut", price: 250 },
+    { name: "Facial", price: 500 },
+    { name: "Hair Spa", price: 800 },
+    { name: "Hair Colour", price: 400 },
+    { name: "Waxing", price: 300 },
+  ],
+  Spa: [
+    { name: "Massage", price: 1000 },
+    { name: "Facial", price: 800 },
+    { name: "Body Scrub", price: 1200 },
+    { name: "Hair Spa", price: 900 },
+  ],
+  // Default: Unisex Salon
+  "Unisex Salon": [
+    { name: "Hair Cut (Men)", price: 150 },
+    { name: "Hair Cut (Women)", price: 300 },
+    { name: "Beard Trim", price: 100 },
+    { name: "Facial", price: 500 },
+    { name: "Hair Spa", price: 800 },
+  ],
+};
+
+function starterServicesFor(salonType: string): Array<{ name: string; price: number }> {
+  return STARTER_SERVICES_BY_TYPE[salonType] ?? STARTER_SERVICES_BY_TYPE["Unisex Salon"];
+}
 
 export function BusinessSetupPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const salonTypeFromUrl = searchParams.get("salonType") ?? "Unisex Salon";
+  const starter = starterServicesFor(salonTypeFromUrl);
+
   const [days, setDays] = useState<Set<string>>(
     () => new Set(["Mon", "Tue", "Wed", "Thu", "Fri"]),
   );
@@ -35,8 +75,12 @@ export function BusinessSetupPage() {
   const [chairs, setChairs] = useState("4");
   const [washStations, setWashStations] = useState("2");
   const [rooms, setRooms] = useState("1");
-  const [services, setServices] = useState<string[]>(INITIAL_SERVICES);
+  // Each service has an editable name and price (₹).
+  const [services, setServices] = useState<{ name: string; price: number }[]>(
+    starter.map((s) => ({ name: s.name, price: s.price })),
+  );
   const [newService, setNewService] = useState("");
+  const [newServicePrice, setNewServicePrice] = useState("");
   const [adding, setAdding] = useState(false);
   const [currency, setCurrency] = useState("INR (₹)");
   const [prefix, setPrefix] = useState("SD");
@@ -56,9 +100,13 @@ export function BusinessSetupPage() {
 
   function addService() {
     const name = newService.trim();
+    const price = Number(newServicePrice);
     if (!name) return;
-    if (!services.includes(name)) setServices((current) => [...current, name]);
+    if (!services.some((s) => s.name === name)) {
+      setServices((current) => [...current, { name, price: Number.isFinite(price) ? price : 0 }]);
+    }
     setNewService("");
+    setNewServicePrice("");
     setAdding(false);
   }
 
@@ -87,7 +135,7 @@ export function BusinessSetupPage() {
             serviceChairs: Number(chairs),
             washStations: Number(washStations),
             serviceRooms: Number(rooms),
-            services,
+            services: services.map((s) => ({ name: s.name, price: s.price })),
             currency,
             invoicePrefix: prefix.trim(),
             gstBilling: gst,
@@ -292,27 +340,59 @@ export function BusinessSetupPage() {
             <p className="bs-desc">
               Create the key services you offer. You can add more later in the system.
             </p>
-            <div className="bs-chips">
-              {services.map((service) => (
-                <span className="bs-chip" key={service}>
-                  {service}
+            <div className="bs-service-list">
+              {services.map((service, index) => (
+                <div className="bs-service-row" key={index}>
+                  <input
+                    className="bs-control bs-service-name"
+                    value={service.name}
+                    onChange={(event) =>
+                      setServices((current) =>
+                        current.map((s, i) =>
+                          i === index ? { ...s, name: event.target.value.trim() } : s
+                        )
+                      )
+                    }
+                    placeholder="Service name"
+                    aria-label={`Service name ${index + 1}`}
+                  />
+                  <span className="bs-rupee">₹</span>
+                  <input
+                    className="bs-control bs-service-price"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={service.price}
+                    onChange={(event) =>
+                      setServices((current) =>
+                        current.map((s, i) =>
+                          i === index ? { ...s, price: Number(event.target.value) || 0 } : s
+                        )
+                      )
+                    }
+                    aria-label={`Price for ${service.name}`}
+                  />
                   <button
                     type="button"
+                    className="bs-remove"
                     onClick={() =>
-                      setServices((current) => current.filter((s) => s !== service))
+                      setServices((current) => current.filter((_, i) => i !== index))
                     }
-                    aria-label={`Remove ${service}`}
+                    aria-label={`Remove ${service.name}`}
                   >
                     <X size={16} aria-hidden="true" />
                   </button>
-                </span>
+                </div>
               ))}
+              {services.length === 0 && (
+                <p className="bs-empty">No services added yet. Add at least one service.</p>
+              )}
             </div>
             {adding ? (
               <div style={{ display: "flex", gap: 8, marginLeft: 12 }}>
                 <input
                   autoFocus
-                  className="bs-control"
+                  className="bs-control bs-service-name"
                   value={newService}
                   onChange={(event) => setNewService(event.target.value)}
                   onKeyDown={(event) => {
@@ -323,10 +403,33 @@ export function BusinessSetupPage() {
                     if (event.key === "Escape") {
                       setAdding(false);
                       setNewService("");
+                      setNewServicePrice("");
                     }
                   }}
                   placeholder="Service name"
                   aria-label="New service name"
+                />
+                <span className="bs-rupee">₹</span>
+                <input
+                  className="bs-control bs-service-price"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={newServicePrice}
+                  onChange={(event) => setNewServicePrice(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addService();
+                    }
+                    if (event.key === "Escape") {
+                      setAdding(false);
+                      setNewService("");
+                      setNewServicePrice("");
+                    }
+                  }}
+                  placeholder="0"
+                  aria-label="Price"
                 />
                 <button type="button" className="bs-outline" onClick={addService}>
                   Add

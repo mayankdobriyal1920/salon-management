@@ -136,7 +136,10 @@ test('business setup validation normalizes days, currency and prefix', () => {
   assert.deepEqual(result.workingDays, ['Mon', 'Tue', 'Wed']);
   assert.equal(result.currency, 'INR');
   assert.equal(result.invoicePrefix, 'SD');
-  assert.deepEqual(result.services, ['Haircut', 'Beard Trim']);
+  assert.deepEqual(result.services, [
+    { name: 'Haircut', price: 0 },
+    { name: 'Beard Trim', price: 0 },
+  ]);
 });
 
 test('business setup validation rejects invalid days, hours, counts and flags', () => {

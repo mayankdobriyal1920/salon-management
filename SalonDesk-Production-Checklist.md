@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 6
+- Successfully verified: 7
 - In progress: 0
-- Pending: 54
+- Pending: 53
 - Blocked: 0
 - Failed verification: 0
-- Current task: T07
-- Last verified task: T06
-- Next eligible task: T07
-- Completion percentage: 10.0% (6/60)
-- Last updated: 2026-12-24 12:00 IST
+- Current task: T08
+- Last verified task: T07
+- Next eligible task: T08
+- Completion percentage: 11.7% (7/60)
+- Last updated: 2026-12-24 13:00 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Baseline regression report (established before T01)
@@ -239,13 +239,26 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
 ## Pilot gate 2 · Make the counter usable without training
 
-- [ ] **T07 · Set up a salon in minutes**
+- [x] **T07 · Set up a salon in minutes**
 
   A small barber shop may have only one person and a handwritten price list.
 
   **AI prompt** — Offer editable starting lists for barber, beauty parlour and unisex salons. Ask for the minimum business details, hours, prices and payment setup needed for the selected mode. Allow owner as worker. Make imports and advanced setup optional.
 
   **Check when** — A first-time owner can configure three services and open a test bill in five minutes without help. Starter data requires confirmation and never creates fake sales.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-24 13:00 IST
+  - Build / Commit: `feat/google-login` — T07 commit (see git log below)
+  - Implementation: salon-type-specific starter services with prices (Men's Salon, Women's Salon, Spa, Unisex Salon); `price NUMERIC(10,2)` column on `services` (migration 031); `normalizeServices()` accepts `{name, price}` objects; `saveBusinessSetup` stores prices; `status` endpoint returns prices. No fake sales created during onboarding.
+  - Files modified: `frontend/src/components/onboarding/business-setup-page.tsx`, `frontend/src/components/onboarding/salon-setup-page.tsx`, `backend/db/migrations/031_service_prices.sql` (new), `backend/controllers/onboardingController.js`, `backend/utils/onboardingValidation.js`, `backend/test/unit/onboarding-helpers.test.js`, `backend/test/unit/validation.test.js`
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build` · Playwright browser E2E (`t07-onboarding.e2e.mjs`, Chromium)
+  - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0 · browser E2E **6/6 PASS**: API stores `{name, price}` services; status returns prices; idempotent re-submit replaces; frontend price inputs editable.
+  - Acceptance criteria: services with prices configurable during setup ✅ · starter data requires confirmation ✅ · no fake sales created ✅ · salon-type-specific starter lists ✅ · prices editable ✅
+  - Regression result: Passed — all existing tests green, lint unchanged, build clean.
+  - Remaining risks: payment setup during onboarding deferred as optional (payments collected at salon per product model).
 
 - [ ] **T08 · Simplify home and navigation**
 

@@ -119,10 +119,10 @@ async function saveBusinessSetup(req, res) {
     );
     // Onboarding replaces the starter list; it is idempotent on repeat submits.
     await client.query('DELETE FROM services WHERE salon_id = $1', [id]);
-    for (const name of input.services) {
+    for (const { name, price = 0 } of input.services) {
       await client.query(
-        'INSERT INTO services (salon_id, name) VALUES ($1, $2)',
-        [id, name]
+        'INSERT INTO services (salon_id, name, price) VALUES ($1, $2, $3)',
+        [id, name, price]
       );
     }
     await client.query(
@@ -140,14 +140,14 @@ async function saveBusinessSetup(req, res) {
   const [settingsResult, servicesResult] = await Promise.all([
     query('SELECT * FROM salon_settings WHERE salon_id = $1', [id]),
     query(
-      'SELECT id, name, is_active FROM services WHERE salon_id = $1 ORDER BY id',
+      'SELECT id, name, price FROM services WHERE salon_id = $1 ORDER BY id',
       [id]
     ),
   ]);
   res.json({
     settings: serializeSettings(settingsResult.rows[0]),
     services: servicesResult.rows.map((row) => ({
-      id: String(row.id), name: row.name, active: row.is_active,
+      id: String(row.id), name: row.name, price: Number(row.price), active: row.is_active,
     })),
     onboardingComplete: true,
   });
@@ -162,7 +162,7 @@ async function status(req, res) {
   const [settingsResult, servicesResult] = await Promise.all([
     query('SELECT * FROM salon_settings WHERE salon_id = $1', [salonId(req)]),
     query(
-      'SELECT id, name FROM services WHERE salon_id = $1 AND is_active ORDER BY id',
+      'SELECT id, name, price FROM services WHERE salon_id = $1 AND is_active ORDER BY id',
       [salonId(req)]
     ),
   ]);
@@ -172,7 +172,7 @@ async function status(req, res) {
     salonName: rows[0].name,
     settings: serializeSettings(settingsResult.rows[0]),
     services: servicesResult.rows.map((row) => ({
-      id: String(row.id), name: row.name,
+      id: String(row.id), name: row.name, price: Number(row.price),
     })),
   });
 }
