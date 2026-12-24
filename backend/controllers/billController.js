@@ -23,8 +23,8 @@ const isoDay = (value) => (value instanceof Date
 
 const BILL_SELECT = `
   SELECT b.id, b.customer_name, b.customer_phone, b.bill_date, b.customer_type,
-         b.payment_method, b.subtotal, b.discount, b.total, b.notes, b.status,
-         b.created_at
+         b.payment_method, b.subtotal, b.discount, b.total, b.notes,
+         b.queue_number, b.status, b.created_at
     FROM bills b`;
 
 async function itemsFor(billId) {
@@ -54,6 +54,7 @@ async function serializeBill(row) {
     discount: num(row.discount),
     total: num(row.total),
     notes: row.notes,
+    queueNumber: row.queue_number == null ? null : Number(row.queue_number),
     status: row.status,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
     items: await itemsFor(row.id),
@@ -117,12 +118,12 @@ async function insertBill(executor, salon, input, priced, status) {
   const inserted = await executor.query(
     `INSERT INTO bills
        (salon_id, customer_name, customer_phone, bill_date, customer_type,
-        payment_method, subtotal, discount, total, notes, status)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        payment_method, subtotal, discount, total, notes, queue_number, status)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      RETURNING id`,
     [salon, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
-      priced.total, input.notes, status],
+      priced.total, input.notes, input.queueNumber, status],
   );
   const billId = inserted.rows[0].id;
   for (const line of priced.lines) {
@@ -141,11 +142,11 @@ async function rewriteBill(executor, billId, input, priced) {
     `UPDATE bills
         SET customer_name = $2, customer_phone = $3, bill_date = $4,
             customer_type = $5, payment_method = $6, subtotal = $7,
-            discount = $8, total = $9, notes = $10
+            discount = $8, total = $9, notes = $10, queue_number = $11
       WHERE id = $1`,
     [billId, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
-      priced.total, input.notes],
+      priced.total, input.notes, input.queueNumber],
   );
   await executor.query('DELETE FROM bill_items WHERE bill_id = $1', [billId]);
   for (const line of priced.lines) {

@@ -74,6 +74,16 @@ function validateBill(body = {}) {
   const notes = str(body.notes);
   if (notes.length > 500) fieldErrors.notes = 'Notes are too long.';
 
+  const queueNumberRaw = Number(body.queueNumber);
+  let queueNumber = null;
+  if (body.queueNumber !== undefined && body.queueNumber !== null && body.queueNumber !== '') {
+    if (!Number.isInteger(queueNumberRaw) || queueNumberRaw < 1) {
+      fieldErrors.queueNumber = 'Queue number must be a positive whole number.';
+    } else {
+      queueNumber = queueNumberRaw;
+    }
+  }
+
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
   return {
     customerType,
@@ -85,6 +95,7 @@ function validateBill(body = {}) {
     customerName: customerName || null,
     customerPhone: customerPhone || null,
     notes: notes || null,
+    queueNumber,
   };
 }
 

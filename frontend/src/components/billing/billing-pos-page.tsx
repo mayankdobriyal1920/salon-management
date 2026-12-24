@@ -42,6 +42,7 @@ interface ApiBill {
   discount: number;
   total: number;
   notes: string | null;
+  queueNumber: number | null;
   status: "draft" | "final";
   createdAt: string;
   items: BillItem[];
@@ -112,6 +113,7 @@ function BillingPosPage() {
   const [discount, setDiscount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [notes, setNotes] = useState("");
+  const [queueNumber, setQueueNumber] = useState("");
   const [saving, setSaving] = useState(false);
   const [holding, setHolding] = useState(false);
   // Id of the held bill currently loaded into the form (null = new bill).
@@ -258,6 +260,7 @@ function BillingPosPage() {
       services: selectedServices.map((service) => ({ id: service.id, quantity: serviceQtys[service.id] ?? 1 })),
       addons: selectedAddons.map((addon) => ({ id: addon.id, quantity: addonQtys[addon.id] ?? 1 })),
       notes: notes.trim(),
+      queueNumber: queueNumber.trim() || undefined,
     };
   }
 
@@ -268,6 +271,7 @@ function BillingPosPage() {
     setAddonQtys({});
     setDiscount("");
     setNotes("");
+    setQueueNumber("");
     setPaymentMethod("cash");
     setEditingHoldId(null);
   }
@@ -360,6 +364,7 @@ function BillingPosPage() {
     setDiscount(hold.discount > 0 ? String(hold.discount) : "");
     setPaymentMethod(hold.paymentMethod);
     setNotes(hold.notes ?? "");
+    setQueueNumber(hold.queueNumber ? String(hold.queueNumber) : "");
     setEditingHoldId(hold.id);
     if (unavailable > 0) {
       showToast(`${unavailable} item(s) from this hold are no longer available — re-select them before saving.`);
@@ -529,6 +534,10 @@ function BillingPosPage() {
                 <span>Phone (optional)</span>
                 <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+91 98765 43210" />
               </label>
+              <label className="bp-field">
+                <span>Queue number (optional)</span>
+                <input type="number" min="1" value={queueNumber} onChange={(e) => setQueueNumber(e.target.value)} placeholder="1" />
+              </label>
             </div>
             <div className="bp-grid">
               <label className="bp-field">
@@ -605,6 +614,7 @@ function BillingPosPage() {
                   <th>Customer</th>
                   <th>Items</th>
                   <th>Total</th>
+                  <th>Queue</th>
                   <th>Held at</th>
                   <th>Actions</th>
                 </tr>
@@ -629,6 +639,7 @@ function BillingPosPage() {
                       {money(hold.total)}
                       {hold.discount > 0 && <small> (−{money(hold.discount)})</small>}
                     </td>
+                    <td>{hold.queueNumber != null ? `#${hold.queueNumber}` : "—"}</td>
                     <td>{heldAt(hold.createdAt)}</td>
                     <td className="bp-actions">
                       <button
@@ -721,6 +732,9 @@ function BillingPosPage() {
                 <div><span>Customer</span><strong>{viewing.customerName || "Walk-in"}{viewing.customerPhone ? ` · ${viewing.customerPhone}` : ""}</strong></div>
                 <div><span>Type</span><strong className="bp-capitalize">{viewing.customerType}</strong></div>
                 <div><span>Payment</span><strong>{PAYMENT_LABELS[viewing.paymentMethod]}</strong></div>
+                {viewing.queueNumber != null && (
+                  <div><span>Queue</span><strong>#{viewing.queueNumber}</strong></div>
+                )}
               </div>
 
               <table className="bp-modal-items">
