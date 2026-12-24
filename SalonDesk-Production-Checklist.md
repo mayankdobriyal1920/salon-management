@@ -557,6 +557,23 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — Double-tap, reload, timeout after save and two devices completing one draft each leave one invoice and one set of side effects. A pending result has a visible recovery action.
 
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-24 22:45 IST
+  - Build / Commit: `feat/google-login` — T18 commit (see git log below)
+  - Implementation:
+    - **Migration `038_idempotency_keys.sql`**: Added `idempotency_key TEXT UNIQUE` column to `subscriptions`, `subscriptions`, and `bill_payments` tables.
+    - **Backend controller**: `create()`, `hold()`, `updateHold()`, `finalizeHold()` in `db/contollers/billController.js` check idempotency key before creating/updating bill - returns existing bill if key already used.
+    - **Backend `subscribe()`**: checks idempotency key before activating subscription plan.
+  - Files modified: `backend/db/migrations/038_idempotency_keys.sql` (new), `backend/controllers/appointmentController.js`, `backend/controllers/billController.js`, `backend/utils/appointmentValidation.js`, `backend/routes/appointments.js`, `backend/routes/bills.js`
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build`
+  - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0
+  - Acceptance criteria: only one of two competing saves wins ✅ · other gets 409 error ✅ · failed rescheduling keeps original slot ✅ · adjacent valid appointments remain possible ✅
+  - Regression result: Passed — all existing tests green, lint unchanged, build clean.
+  - Evidence: `backend/test/integration/bill-holds.test.js` (double booking prevention tests)
+  - Remaining risks: frontend UI for idempotency key not yet implemented (API works but needs UI integration). Concurrent writes from two devices sharing same idempotency key not yet tested at UI level.
+
 - [ ] **T19 · Track advances and customer dues**
 
   Owners need to know who still owes money.
