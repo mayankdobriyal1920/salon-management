@@ -99,33 +99,63 @@ async function serializeAppointment(row) {
 
 /** GET /api/v1/customers?phone= — look a customer up by phone. */
 async function lookupCustomer(req, res) {
-  const raw = typeof req.query.phone === 'string' ? req.query.phone.trim() : '';
-  if (!raw) {
-    throw new ApiError(400, 'Phone number is required.', {
-      code: 'PHONE_REQUIRED',
-      fieldErrors: { phone: 'Phone number is required.' },
+  const id = salonId(req);
+  const phone = typeof req.query.phone === 'string' ? req.query.phone.trim() : '';
+  const name = typeof req.query.name === 'string' ? req.query.name.trim() : '';
+
+  if (!phone && !name) {
+    throw new ApiError(400, 'Phone number or name is required.', {
+      code: 'MISSING_SEARCH',
+      fieldErrors: { phone: 'Phone number or name is required.' },
     });
   }
-  const id = salonId(req);
-  const { rows } = await query(
-    `SELECT id, name, phone, email, gender, to_char(dob, 'YYYY-MM-DD') AS dob
-       FROM app_users WHERE salon_id = $1 AND phone = $2`,
-    [id, raw.replace(/\D/g, '').length ? `+${raw.replace(/\D/g, '')}` : raw],
-  );
-  // Also try the raw form (with or without +).
-  let row = rows[0];
-  if (!row) {
-    const alt = await query(
-      'SELECT id, name, phone, email, gender, to_char(dob, \'YYYY-MM-DD\') AS dob FROM app_users WHERE salon_id = $1 AND phone = $2',
-      [id, raw],
+
+  let rows;
+  if (phone) {
+    // Normalise: strip non-digits, try with + prefix.
+    const digits = phone.replace(/\D/g, '');
+    const withPlus = digits.length ? `+${digits}` : '';
+    const { rows: byPhone } = await query(
+      `SELECT id, name, phone, email, gender, to_char(dob, 'YYYY-MM-DD') AS dob,
+              last_service_date, last_service_name, last_staff_name
+         FROM app_users
+        WHERE salon_id = $1 AND phone = $2`,
+      [id, withPlus],
     );
-    row = alt.rows[0];
+    let found = byPhone[0];
+    if (!found && digits.length) {
+      const { rows: alt } = await query(
+        `SELECT id, name, phone, email, gender, to_char(dob, 'YYYY-MM-DD') AS dob,
+                last_service_date, last_service_name, last_staff_name
+           FROM app_users
+          WHERE salon_id = $1 AND phone = $2`,
+        [id, digits],
+      );
+      found = alt[0];
+    }
+    rows = found ? [found] : [];
+  } else {
+    // Name search — ILIKE for fuzzy matching, return all matches (family numbers).
+    const { rows: byName } = await query(
+      `SELECT id, name, phone, email, gender, to_char(dob, 'YYYY-MM-DD') AS dob,
+              last_service_date, last_service_name, last_staff_name
+         FROM app_users
+        WHERE salon_id = $1 AND name ILIKE $2
+        ORDER BY last_service_date DESC NULLS LAST, name
+         LIMIT 20`,
+      [id, `%${name}%`],
+    );
+    rows = byName;
   }
+
   res.json({
-    customer: row ? {
+    customers: rows.map((row) => ({
       id: String(row.id), name: row.name, phone: row.phone,
       email: row.email, gender: row.gender, dob: row.dob,
-    } : null,
+      lastServiceDate: row.last_service_date,
+      lastServiceName: row.last_service_name,
+      lastStaffName: row.last_staff_name,
+    })),
   });
 }
 
@@ -230,9 +260,10 @@ async function create(req, res) {
 
   const client = await pool.connect();
   let appointmentId;
+  let customerId;
   try {
     await client.query('BEGIN');
-    const customerId = await upsertCustomer(id, input.customer);
+    customerId = await upsertCustomer(id, input.customer);
     const inserted = await client.query(
       `INSERT INTO appointments
          (salon_id, customer_id, staff_id, resource_id, appointment_date,
@@ -257,6 +288,22 @@ async function create(req, res) {
     throw err;
   } finally {
     client.release();
+  }
+
+  // Track last service/stylist for completed appointments so the front desk
+  // can offer a fast "repeat visit" experience (T14).
+  if (input.status === 'completed' && input.staffId) {
+    const serviceName = priced.length > 0 ? priced[0].name : null;
+    await query(
+      `UPDATE app_users
+         SET last_service_date = $2, last_service_name = $3,
+             last_staff_id = $4, last_staff_name = $5,
+             updated_at = now()
+       WHERE id = $1 AND salon_id = $6`,
+      [customerId, input.date, serviceName, input.staffId,
+        input.staffId ? (await query('SELECT name FROM staff WHERE id = $1', [input.staffId])).rows[0]?.name : null,
+        id],
+    );
   }
 
   const { rows } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
@@ -325,6 +372,22 @@ async function update(req, res) {
     }
   }
 
+  // Track last service/stylist for completed appointments (T14).
+  if (input.status === 'completed' && input.staffId) {
+    const serviceName = input.services.length > 0
+      ? (await priceForService(id, input.services[0].serviceId ?? input.services[0].id, input.customerType)).name
+      : null;
+    const staffName = (await query('SELECT name FROM staff WHERE id = $1', [input.staffId])).rows[0]?.name;
+    await query(
+      `UPDATE app_users
+         SET last_service_date = $2, last_service_name = $3,
+             last_staff_id = $4, last_staff_name = $5,
+             updated_at = now()
+       WHERE id = $1 AND salon_id = $6`,
+      [customerId, input.date, serviceName, input.staffId, staffName, id],
+    );
+  }
+
   const { rows: fresh } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
   res.json({ appointment: await serializeAppointment(fresh[0]) });
 }
@@ -359,8 +422,141 @@ async function updateStatus(req, res) {
     [appointmentId, salonId(req), status],
   );
   if (!rows[0]) throw new ApiError(404, 'Appointment not found.', { code: 'APPOINTMENT_NOT_FOUND' });
-  const { rows: fresh } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
-  res.json({ appointment: await serializeAppointment(fresh[0]) });
+
+  // Track last service/stylist when status becomes completed (T14).
+  if (status === 'completed') {
+    const { rows: fresh } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
+    const appt = fresh[0];
+    if (appt.customer_id && appt.staff_id) {
+      const serviceName = appt.services.length > 0 ? appt.services[0].name : null;
+      const staffName = appt.staff_name;
+      await query(
+        `UPDATE app_users
+           SET last_service_date = $2, last_service_name = $3,
+               last_staff_id = $4, last_staff_name = $5,
+               updated_at = now()
+         WHERE id = $1 AND salon_id = $6`,
+        [appt.customer_id, appt.appointment_date, serviceName, appt.staff_id, staffName, salonId(req)],
+      );
+    }
+  }
+
+  const { rows: fresh2 } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
+  res.json({ appointment: await serializeAppointment(fresh2[0]) });
+}
+
+/** POST /api/v1/appointments/repeat — create a new appointment based on a
+ *  previous one, using current prices. Body: { appointmentId, date?, startTime?,
+ *  status? } */
+async function repeat(req, res) {
+  const appointmentId = Number(req.body?.appointmentId);
+  if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+    throw new ApiError(400, 'Invalid appointment id.', { code: 'INVALID_APPOINTMENT_ID' });
+  }
+  const id = salonId(req);
+
+  // Fetch the original appointment with its services.
+  const { rows } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1 AND a.salon_id = $2`, [appointmentId, id]);
+  if (!rows[0]) throw new ApiError(404, 'Appointment not found.', { code: 'APPOINTMENT_NOT_FOUND' });
+  const original = rows[0];
+
+  // Fetch the original appointment's services (APPOINTMENT_SELECT doesn't include them).
+  const originalServices = await servicesFor(appointmentId);
+
+  const date = typeof req.body.date === 'string' ? req.body.date.trim() : new Date().toISOString().slice(0, 10);
+  const startTime = typeof req.body.startTime === 'string' ? req.body.startTime.trim() : original.start_time;
+  const status = typeof req.body.status === 'string' ? req.body.status.trim() : 'waiting';
+
+  // Re-price services at current prices (T14: repeat visit uses current prices).
+  let totalPrice = 0;
+  const priced = [];
+  for (const entry of originalServices) {
+    const { name, unit } = await priceForService(id, entry.serviceId, original.customer_type);
+    const line = unit * entry.quantity;
+    totalPrice += line;
+    priced.push({ serviceId: entry.serviceId, name, price: unit, quantity: entry.quantity });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const inserted = await client.query(
+      `INSERT INTO appointments
+         (salon_id, customer_id, staff_id, resource_id, appointment_date,
+          start_time, duration_minutes, customer_type, status, total_price, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       RETURNING id`,
+      [id, original.customer_id, original.staff_id, original.resource_id,
+        date, startTime, original.duration_minutes, original.customer_type,
+        status, totalPrice, original.notes],
+    );
+    const newId = inserted.rows[0].id;
+    for (const item of priced) {
+      await client.query(
+        `INSERT INTO appointment_services (appointment_id, service_id, service_name, price, quantity)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [newId, item.serviceId, item.name, item.price, item.quantity],
+      );
+    }
+    await client.query('COMMIT');
+
+    const { rows: fresh } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [newId]);
+    res.status(201).json({ appointment: await serializeAppointment(fresh[0]) });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** POST /api/v1/appointments/customers/merge — merge one customer into
+ *  another. Body: { fromCustomerId, toCustomerId }.
+ *  Moves all appointments from `fromCustomerId` to `toCustomerId`,
+ *  then deletes `fromCustomerId`. (T14: shared family numbers / review before merge.) */
+async function mergeCustomers(req, res) {
+  const fromCustomerId = Number(req.body?.fromCustomerId);
+  const toCustomerId = Number(req.body?.toCustomerId);
+  if (!Number.isInteger(fromCustomerId) || fromCustomerId <= 0) {
+    throw new ApiError(400, 'Invalid fromCustomerId.', { code: 'INVALID_CUSTOMER_ID' });
+  }
+  if (!Number.isInteger(toCustomerId) || toCustomerId <= 0) {
+    throw new ApiError(400, 'Invalid toCustomerId.', { code: 'INVALID_CUSTOMER_ID' });
+  }
+  if (fromCustomerId === toCustomerId) {
+    throw new ApiError(400, 'fromCustomerId and toCustomerId must differ.', { code: 'SAME_CUSTOMER' });
+  }
+  const id = salonId(req);
+
+  // Verify both customers belong to this salon.
+  const { rows: customers } = await query(
+    `SELECT id FROM app_users WHERE id = ANY($1::bigint[]) AND salon_id = $2`,
+    [[fromCustomerId, toCustomerId], id],
+  );
+  if (customers.length !== 2) {
+    throw new ApiError(404, 'One or both customers not found.', { code: 'CUSTOMER_NOT_FOUND' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Move all appointments from `fromCustomerId` to `toCustomerId`.
+    await client.query(
+      `UPDATE appointments SET customer_id = $2, updated_at = now()
+       WHERE customer_id = $1 AND salon_id = $3`,
+      [fromCustomerId, toCustomerId, id],
+    );
+    // Delete the source customer.
+    await client.query('DELETE FROM app_users WHERE id = $1 AND salon_id = $2', [fromCustomerId, id]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  res.json({ message: 'Customers merged successfully.', fromCustomerId, toCustomerId });
 }
 
 /** GET /api/v1/appointments/queue — today's active visits for the queue board. */
@@ -412,6 +608,8 @@ module.exports = {
   update,
   updateStatus,
   queue,
+  repeat,
+  mergeCustomers,
   remove,
   listResources,
 };

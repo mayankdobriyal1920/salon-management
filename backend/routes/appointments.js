@@ -12,6 +12,8 @@ router.get('/resources', requireAuth, asyncHandler(appointmentController.listRes
 router.get('/', requireAuth, asyncHandler(appointmentController.list));
 router.get('/queue', requireAuth, asyncHandler(appointmentController.queue));
 router.post('/', requireAuth, asyncHandler(appointmentController.create));
+router.post('/repeat', requireAuth, asyncHandler(appointmentController.repeat));
+router.post('/customers/merge', requireAuth, asyncHandler(appointmentController.mergeCustomers));
 router.patch('/:id/status', requireAuth, asyncHandler(appointmentController.updateStatus));
 router.patch('/:id', requireAuth, asyncHandler(appointmentController.update));
 router.delete('/:id', requireAuth, asyncHandler(appointmentController.remove));
