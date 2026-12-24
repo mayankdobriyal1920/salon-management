@@ -44,6 +44,12 @@
     line-height: 1.45;
   }
 
+  /* Strong focus rings for keyboard navigation on small screens. */
+  :where(button, input, select, textarea):focus-visible {
+    outline: 3px solid var(--primary, #7c3aed);
+    outline-offset: 2px;
+  }
+
   /* Compact headings on every page. */
   .dashboard-welcome h1,
   .ex-intro h1,

@@ -76,7 +76,7 @@
 .bp-item-main strong { font-size: 0.875em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bp-item-main small { color: var(--muted); font-size: 0.75em; }
 .bp-qty { display: inline-flex; align-items: center; gap: 0.5em; flex-shrink: 0; }
-.bp-qty button { width: 1.625em; height: 1.625em; padding: 0; font-weight: 700; }
+.bp-qty button { width: 3rem; height: 3rem; min-width: 48px; min-height: 48px; padding: 0; font-weight: 700; }
 .bp-qty span { min-width: 1.25em; text-align: center; font-size: 0.875em; font-weight: 700; }
 .bp-empty { margin: 0; color: var(--muted); font-size: 0.8125em; }
 
@@ -88,7 +88,7 @@
 .bp-grand span { color: var(--foreground); }
 .bp-grand strong { color: var(--primary-strong); }
 .bp-save {
-  width: 100%; height: 2.75em; font-weight: 700;
+  width: 100%; height: 3rem; min-height: 48px; font-weight: 700;
   border-color: transparent;
   background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong));
   color: var(--text-inverse);
