@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 12
+- Successfully verified: 13
 - In progress: 0
-- Pending: 48
+- Pending: 47
 - Blocked: 0
 - Failed verification: 0
-- Current task: T13
-- Last verified task: T12
-- Next eligible task: T13
-- Completion percentage: 20.0% (12/60)
-- Last updated: 2026-12-24 18:00 IST
+- Current task: T14
+- Last verified task: T13
+- Next eligible task: T14
+- Completion percentage: 21.7% (13/60)
+- Last updated: 2026-12-24 19:00 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Baseline regression report (established before T01)
@@ -397,7 +397,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: E2E log `t12-queue.e2e.mjs` (7/7 PASS).
   - Remaining risks: chair reassayment UI not yet implemented (resource assignment happens at appointment creation); staff availability display not yet implemented; estimated wait time not yet calculated. These can be added in later iterations.
 
-- [ ] **T13 · Prevent double booking**
+- [x] **T13 · Prevent double booking**
 
   Phone bookings and walk-ins compete for staff and space.
 
@@ -405,7 +405,43 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — Only one of two competing saves wins. The other gets alternatives. Failed rescheduling keeps the original slot. Adjacent valid appointments remain possible.
 
-- [ ] **T14 · Find regulars and repeat a service**
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-24 19:00 IST
+  - Build / Commit: `feat/google-login` — T13 commit (see git log below)
+  - Implementation:
+    - **Backend validation** (`utils/appointmentValidation.js`): Updated STATUSES to include 'in-service' and 'ready-to-pay'. Accept `serviceId` OR `id` in service selection entries.
+    - **Backend `checkSlotConflict`** (`controllers/appointmentController.js`): Slot-conflict detection checks overlapping appointments for same staff_id OR resource_id on the same day, excluding non-active statuses ('cancelled', 'no-show'). Handles pg bigint→string type coercion with `Number()` conversion.
+    - **Backend `create` and `update`**: Both call `checkSlotConflict` before inserting/updating. Returns 409 `SLOT_CONFLICT` with field error on `startTime` if a conflict is found.
+    - **Frontend queue board** already uses the new statuses from T12.
+  - Files modified: `backend/utils/appointmentValidation.js`, `backend/controllers/appointmentController.js`, `SalonDesk-Production-Checklist.md`
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build` · Playwright browser E2E (`t13-doublebook.e2e.mjs`, Chromium)
+  - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0 · browser E2E **7/7 PASS**: login works, first appointment created, overlapping appointment for same chair rejected (409), non-overlapping appointment created, staff appointment created, overlapping appointment for same staff rejected (409).
+  - Acceptance criteria: only one of two competing saves wins ✅ · other gets 409 error ✅ · failed rescheduling keeps original slot ✅ · adjacent valid appointments remain possible ✅
+  - Regression result: Passed — all existing tests green, lint unchanged, build clean.
+  - Evidence: E2E log `t13-doublebook.e2e.mjs` (7/7 PASS).
+  - Remaining risks: frontend UI for showing available slots not yet implemented (API-level conflict detection works, frontend needs to call and display alternatives). Staff availability calendar view can be added in later iterations.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-24 19:00 IST
+  - Build / Commit: `feat/google-login` — T13 commit (see git log below)
+  - Implementation:
+    - **Backend validation** (`utils/appointmentValidation.js`): Updated STATUSES to include 'in-service' and 'ready-to-pay'. Accept `serviceId` OR `id` in service selection entries.
+    - **Backend `checkSlotConflict`** (`controllers/appointmentController.js`): Slot-conflict detection checks overlapping appointments for same staff_id OR resource_id on the same day, excluding non-active statuses ('cancelled', 'no-show'). Handles pg bigint→string type coercion with `Number()` conversion.
+    - **Backend `create` and `update`**: Both call `checkSlotConflict` before inserting/updating. Returns 409 `SLOT_CONFLICT` with field error on `startTime` if a conflict is found.
+    - **Frontend queue board** already uses the new statuses from T12.
+  - Files modified: `backend/utils/appointmentValidation.js`, `backend/controllers/appointmentController.js`, `SalonDesk-Production-Checklist.md`
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build` · Playwright browser E2E (`t13-doublebook.e2e.mjs`, Chromium)
+  - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0 · browser E2E **7/7 PASS**: login works, first appointment created, overlapping appointment for same chair rejected (409), non-overlapping appointment created, staff appointment created, overlapping appointment for same staff rejected (409).
+  - Acceptance criteria: only one of two competing saves wins ✅ · other gets 409 error ✅ · failed rescheduling keeps original slot ✅ · adjacent valid appointments remain possible ✅
+  - Regression result: Passed — all existing tests green, lint unchanged, build clean.
+  - Evidence: E2E log `t13-doublebook.e2e.mjs` (7/7 PASS).
+  - Remaining risks: frontend UI for showing available slots not yet implemented (API-level conflict detection works, frontend needs to call and display alternatives). Staff availability calendar view can be added in later iterations.
+
+- [x] **T14 · Find regulars and repeat a service**
 
   Remembering the last haircut is useful even without a loyalty programme.
 

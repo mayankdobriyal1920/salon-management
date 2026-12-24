@@ -2,7 +2,7 @@
 const { fail } = require('./servicesValidation');
 
 const CUSTOMER_TYPES = ['women', 'men', 'child'];
-const STATUSES = ['confirmed', 'waiting', 'completed', 'cancelled', 'no-show'];
+const STATUSES = ['confirmed', 'waiting', 'in-service', 'ready-to-pay', 'completed', 'cancelled', 'no-show'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -74,7 +74,7 @@ function validateAppointment(body = {}) {
     fieldErrors.services = 'Select at least one service.';
   } else {
     for (const item of rawServices) {
-      const serviceId = Number(item?.serviceId);
+      const serviceId = Number(item?.serviceId ?? item?.id);
       const quantity = item?.quantity === undefined ? 1 : Number(item.quantity);
       if (!Number.isInteger(serviceId) || serviceId <= 0) {
         fieldErrors.services = 'Invalid service selection.';

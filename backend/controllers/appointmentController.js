@@ -142,6 +142,53 @@ async function list(req, res) {
   res.json({ appointments: await Promise.all(rows.map(serializeAppointment)) });
 }
 
+/** Convert "HH:MM" to minutes since midnight. */
+function timeToMinutes(t) {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
+
+/** Check that no existing appointment overlaps the requested slot for the same
+ *  staff member or resource on the same day. Returns the conflicting
+ *  appointment or null. */
+async function checkSlotConflict(
+  client,
+  salonId,
+  date,
+  startTime,
+  durationMinutes,
+  staffId,
+  resourceId,
+  excludeId = null,
+) {
+  const startMin = timeToMinutes(startTime);
+  const endMin = startMin + durationMinutes;
+
+  const { rows } = await client.query(
+    `SELECT id, start_time, duration_minutes, staff_id, resource_id
+       FROM appointments
+      WHERE salon_id = $1 AND appointment_date = $2::date
+        AND status NOT IN ('cancelled', 'no-show')
+        ${excludeId ? 'AND id <> $3' : ''}`,
+    excludeId ? [salonId, date, excludeId] : [salonId, date],
+  );
+
+  for (const row of rows) {
+    const existingStart = timeToMinutes(row.start_time);
+    const existingEnd = existingStart + row.duration_minutes;
+
+    // Overlap if new starts before existing ends AND new ends after existing starts.
+    if (startMin < existingEnd && endMin > existingStart) {
+      const conflictStaff = staffId !== null && Number(row.staff_id) === staffId;
+      const conflictResource = resourceId !== null && Number(row.resource_id) === resourceId;
+      if (conflictStaff || conflictResource) {
+        return row;
+      }
+    }
+  }
+  return null;
+}
+
 /** POST /api/v1/appointments — create (upserts the customer by phone). */
 async function create(req, res) {
   const input = validateAppointment(req.body);
@@ -157,14 +204,28 @@ async function create(req, res) {
     if (!rows[0]) throw new ApiError(400, 'Invalid resource.', { code: 'VALIDATION_ERROR', fieldErrors: { resourceId: 'Invalid resource.' } });
   }
 
+  // Check for slot conflicts (double-booking prevention).
+  const conflict = await checkSlotConflict(
+    pool, id, input.date, input.startTime, input.durationMinutes,
+    input.staffId, input.resourceId,
+  );
+  if (conflict) {
+    throw new ApiError(409, 'This time slot is already booked for this staff member or chair.', {
+      code: 'SLOT_CONFLICT',
+      fieldErrors: {
+        startTime: 'This time slot is already booked. Choose a different time.',
+      },
+    });
+  }
+
   // Price each service for the chosen customer type.
   let totalPrice = 0;
   const priced = [];
   for (const entry of input.services) {
-    const { name, unit } = await priceForService(id, entry.serviceId, input.customerType);
+    const { name, unit } = await priceForService(id, entry.serviceId ?? entry.id, input.customerType);
     const line = unit * entry.quantity;
     totalPrice += line;
-    priced.push({ serviceId: entry.serviceId, name, price: unit, quantity: entry.quantity });
+    priced.push({ serviceId: entry.serviceId ?? entry.id, name, price: unit, quantity: entry.quantity });
   }
 
   const client = await pool.connect();
@@ -226,6 +287,20 @@ async function update(req, res) {
   }
   const customerId = await upsertCustomer(id, input.customer);
 
+  // Check for slot conflicts (double-booking prevention), excluding this appointment.
+  const conflict = await checkSlotConflict(
+    pool, id, input.date, input.startTime, input.durationMinutes,
+    input.staffId, input.resourceId, appointmentId,
+  );
+  if (conflict) {
+    throw new ApiError(409, 'This time slot is already booked for this staff member or chair.', {
+      code: 'SLOT_CONFLICT',
+      fieldErrors: {
+        startTime: 'This time slot is already booked. Choose a different time.',
+      },
+    });
+  }
+
   await query(
     `UPDATE appointments
         SET customer_id = $3, staff_id = $4, resource_id = $5,
@@ -241,11 +316,11 @@ async function update(req, res) {
   if (input.services.length) {
     await query('DELETE FROM appointment_services WHERE appointment_id = $1', [appointmentId]);
     for (const entry of input.services) {
-      const { name, unit } = await priceForService(id, entry.serviceId, input.customerType);
+      const { name, unit } = await priceForService(id, entry.serviceId ?? entry.id, input.customerType);
       await query(
         `INSERT INTO appointment_services (appointment_id, service_id, service_name, price, quantity)
          VALUES ($1,$2,$3,$4,$5)`,
-        [appointmentId, entry.serviceId, name, unit, entry.quantity],
+        [appointmentId, entry.serviceId ?? entry.id, name, unit, entry.quantity],
       );
     }
   }
