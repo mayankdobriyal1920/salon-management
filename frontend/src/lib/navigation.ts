@@ -11,6 +11,7 @@ import {
   Users,
   UsersRound,
   Wallet,
+  Clock,
 } from "lucide-react";
 
 export type Role =
@@ -65,6 +66,7 @@ export function toNavRole(apiRole: string): Role {
 const ownerNav: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Appointments", href: "/appointments", icon: CalendarDays },
+  { label: "Queue", href: "/queue", icon: Clock },
   { label: "Customers", href: "/customers", icon: Users },
   { label: "Services & Pricing", href: "/services", icon: Scissors },
   { label: "Staff & Attendance", href: "/staff", icon: UsersRound },

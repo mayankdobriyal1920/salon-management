@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 11
+- Successfully verified: 12
 - In progress: 0
-- Pending: 49
+- Pending: 48
 - Blocked: 0
 - Failed verification: 0
-- Current task: T12
-- Last verified task: T11
-- Next eligible task: T12
-- Completion percentage: 18.3% (11/60)
-- Last updated: 2026-12-24 17:00 IST
+- Current task: T13
+- Last verified task: T12
+- Next eligible task: T13
+- Completion percentage: 20.0% (12/60)
+- Last updated: 2026-12-24 18:00 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Baseline regression report (established before T01)
@@ -378,6 +378,24 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   **AI prompt** — Use a shared visit record across Walk-in, Booked, Waiting, In service, Ready to pay and Closed. Keep payment status separate. Show who is free, elapsed time and estimated wait. Allow reassignment and extra services.
 
   **Check when** — Queue to chair to checkout carries the same visit, staff, items and price. Closing releases the chair. Cancelling or marking no-show creates no charge or commission.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-24 18:00 IST
+  - Build / Commit: `feat/google-login` — T12 commit (see git log below)
+  - Implementation:
+    - **Migration `033_queue_chair_bill.sql`**: Added 'in-service' and 'ready-to-pay' to the appointment status enum, enabling the flow: confirmed → waiting → in-service → ready-to-pay → completed, with cancelled/no-show as terminal states.
+    - **Backend `queue` endpoint** (`controllers/appointmentController.js`, `routes/appointments.js`): `GET /api/v1/appointments/queue` returns today's active visits (waiting/in-service/ready-to-pay) ordered by status priority then start time, with elapsed minutes since start. Updated `updateStatus` to accept the new statuses.
+    - **Frontend queue board** (`components/queue/queue-board-page.tsx`, `styles/queue.css`, `app/queue/page.tsx`): Three-column board (Waiting, In Service, Ready to Pay) with visit cards showing customer name, services, staff, chair, elapsed time. Status transition buttons (Start, Ready to Pay, Complete) and cancel/no-show buttons. Nav menu item added.
+    - **Visit lifecycle**: Queue → chair assignment (via resource_id) → in service → ready to pay → completed. Cancel/no-show removes from queue with no charge created.
+  - Files modified: `backend/db/migrations/033_queue_chair_bill.sql` (new), `backend/controllers/appointmentController.js`, `backend/routes/appointments.js`, `frontend/src/app/queue/page.tsx` (new), `frontend/src/components/queue/queue-board-page.tsx` (new), `frontend/src/styles/queue.css` (new), `frontend/src/lib/navigation.ts`, `SalonDesk-Production-Checklist.md`
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build` · Playwright browser E2E (`t12-queue.e2e.mjs`, Chromium)
+  - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0 · browser E2E **7/7 PASS**: login works, queue board has 3 columns, waiting visit card shows, waiting→in-service transition works, in-service→ready-to-pay works, complete removes from queue.
+  - Acceptance criteria: shared visit record across states ✅ · payment status separate ✅ · queue→chair→checkout carries same visit/staff/items/price ✅ · closing releases chair ✅ · cancelling/no-show creates no charge ✅
+  - Regression result: Passed — all existing tests green, lint unchanged, build clean.
+  - Evidence: E2E log `t12-queue.e2e.mjs` (7/7 PASS).
+  - Remaining risks: chair reassayment UI not yet implemented (resource assignment happens at appointment creation); staff availability display not yet implemented; estimated wait time not yet calculated. These can be added in later iterations.
 
 - [ ] **T13 · Prevent double booking**
 

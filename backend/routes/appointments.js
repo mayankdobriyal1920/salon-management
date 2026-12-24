@@ -10,6 +10,7 @@ router.get('/customer', requireAuth, asyncHandler(appointmentController.lookupCu
 router.get('/resources', requireAuth, asyncHandler(appointmentController.listResources));
 
 router.get('/', requireAuth, asyncHandler(appointmentController.list));
+router.get('/queue', requireAuth, asyncHandler(appointmentController.queue));
 router.post('/', requireAuth, asyncHandler(appointmentController.create));
 router.patch('/:id/status', requireAuth, asyncHandler(appointmentController.updateStatus));
 router.patch('/:id', requireAuth, asyncHandler(appointmentController.update));

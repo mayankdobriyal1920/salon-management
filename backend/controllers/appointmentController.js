@@ -275,7 +275,7 @@ async function updateStatus(req, res) {
     throw new ApiError(400, 'Invalid appointment id.', { code: 'INVALID_APPOINTMENT_ID' });
   }
   const status = typeof req.body?.status === 'string' ? req.body.status.trim() : '';
-  if (!['confirmed', 'waiting', 'completed', 'cancelled', 'no-show'].includes(status)) {
+  if (!['confirmed', 'waiting', 'in-service', 'ready-to-pay', 'completed', 'cancelled', 'no-show'].includes(status)) {
     throw new ApiError(400, 'Invalid status.', { code: 'INVALID_STATUS', fieldErrors: { status: 'Invalid status.' } });
   }
   const { rows } = await query(
@@ -286,6 +286,39 @@ async function updateStatus(req, res) {
   if (!rows[0]) throw new ApiError(404, 'Appointment not found.', { code: 'APPOINTMENT_NOT_FOUND' });
   const { rows: fresh } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
   res.json({ appointment: await serializeAppointment(fresh[0]) });
+}
+
+/** GET /api/v1/appointments/queue — today's active visits for the queue board. */
+async function queue(req, res) {
+  const id = salonId(req);
+  const today = new Date().toISOString().slice(0, 10);
+  const { rows } = await query(
+    `${APPOINTMENT_SELECT}
+      WHERE a.salon_id = $1 AND a.appointment_date = $2::date
+        AND a.status IN ('waiting', 'in-service', 'ready-to-pay')
+      ORDER BY
+        CASE a.status
+          WHEN 'waiting' THEN 1
+          WHEN 'in-service' THEN 2
+          WHEN 'ready-to-pay' THEN 3
+        END,
+        a.start_time, a.id`,
+    [id, today],
+  );
+  const now = new Date();
+  const queueItems = await Promise.all(rows.map(async (row) => {
+    const appt = await serializeAppointment(row);
+    // Elapsed minutes since start_time today.
+    let elapsedMinutes = null;
+    if (row.start_time) {
+      const [hh, mm] = row.start_time.split(':').map(Number);
+      const start = new Date(today);
+      start.setHours(hh, mm, 0, 0);
+      elapsedMinutes = Math.max(0, Math.floor((now - start) / 60000));
+    }
+    return { ...appt, elapsedMinutes };
+  }));
+  res.json({ queue: queueItems });
 }
 
 /** GET /api/v1/resources — chairs/rooms for the staff+resource step. */
@@ -303,6 +336,7 @@ module.exports = {
   create,
   update,
   updateStatus,
+  queue,
   remove,
   listResources,
 };
