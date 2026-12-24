@@ -64,7 +64,7 @@ async function serializeBill(row) {
 /** Price of one service for a customer type (category price, else base). */
 async function servicePrice(salon, serviceId, customerType) {
   const { rows } = await query(
-    'SELECT name, price, category_prices FROM services WHERE id = $1 AND salon_id = $2',
+    'SELECT name, price, category_prices FROM services WHERE id = $1 AND salon_id = $2 AND is_active',
     [serviceId, salon],
   );
   if (!rows[0]) {

@@ -31,7 +31,7 @@ async function upsertCustomer(id, customer) {
 /** Price of one service for a customer type (category price, else base). */
 async function priceForService(id, serviceId, customerType) {
   const { rows } = await query(
-    'SELECT name, price, category_prices FROM services WHERE id = $1 AND salon_id = $2',
+    'SELECT name, price, category_prices FROM services WHERE id = $1 AND salon_id = $2 AND is_active',
     [serviceId, id],
   );
   if (!rows[0]) {
@@ -172,7 +172,33 @@ async function list(req, res) {
   res.json({ appointments: await Promise.all(rows.map(serializeAppointment)) });
 }
 
-/** Convert "HH:MM" to minutes since midnight. */
+/** Check that staff is eligible for each service via staff_services join table.
+ *  Returns the first ineligible service id or null.
+ *  If a service has no staff_services entries, any staff can perform it
+ *  (default allow); restrictions only apply when entries exist.
+ */
+async function checkStaffEligible(salonId, staffId, serviceIds) {
+  if (!staffId || !serviceIds.length) return null;
+  const { rows } = await query(
+    `SELECT DISTINCT ss.service_id
+       FROM staff_services ss
+       WHERE ss.staff_id = $1 AND ss.service_id = ANY($2::bigint[])`,
+    [staffId, serviceIds],
+  );
+  const eligibleIds = new Set(rows.map((r) => Number(r.service_id)));
+  // Determine which service_ids have ANY staff restrictions at all
+  const { rows: restricted } = await query(
+    `SELECT DISTINCT service_id FROM staff_services WHERE service_id = ANY($1::bigint[])`,
+    [serviceIds],
+  );
+  const restrictedIds = new Set(restricted.map((r) => Number(r.service_id)));
+  for (const sid of serviceIds) {
+    // Only enforce eligibility if the service has restrictions defined
+    if (restrictedIds.has(Number(sid)) && !eligibleIds.has(Number(sid))) return sid;
+  }
+  return null;
+}
+
 function timeToMinutes(t) {
   const [h, m] = t.split(':').map(Number);
   return h * 60 + m;
@@ -258,6 +284,18 @@ async function create(req, res) {
     priced.push({ serviceId: entry.serviceId ?? entry.id, name, price: unit, quantity: entry.quantity });
   }
 
+  // Staff eligibility: staff must be eligible for each service via staff_services.
+  if (input.staffId) {
+    const ineligible = await checkStaffEligible(id, input.staffId, priced.map((p) => p.serviceId));
+    if (ineligible) {
+      const svc = await query('SELECT name FROM services WHERE id = $1 AND salon_id = $2', [ineligible, id]);
+      throw new ApiError(400, 'Staff member is not eligible for this service.', {
+        code: 'STAFF_NOT_ELIGIBLE',
+        fieldErrors: { staffId: `Staff member is not eligible for ${svc.rows[0]?.name || 'this service'}.` },
+      });
+    }
+  }
+
   const client = await pool.connect();
   let appointmentId;
   let customerId;
@@ -332,6 +370,19 @@ async function update(req, res) {
       totalPrice += unit * entry.quantity;
     }
   }
+
+  // Staff eligibility: staff must be eligible for each service via staff_services.
+  if (input.staffId && input.services.length) {
+    const ineligible = await checkStaffEligible(id, input.staffId, input.services.map((e) => e.serviceId));
+    if (ineligible) {
+      const svc = await query('SELECT name FROM services WHERE id = $1 AND salon_id = $2', [ineligible, id]);
+      throw new ApiError(400, 'Staff member is not eligible for this service.', {
+        code: 'STAFF_NOT_ELIGIBLE',
+        fieldErrors: { staffId: `Staff member is not eligible for ${svc.rows[0]?.name || 'this service'}.` },
+      });
+    }
+  }
+
   const customerId = await upsertCustomer(id, input.customer);
 
   // Check for slot conflicts (double-booking prevention), excluding this appointment.
@@ -601,6 +652,30 @@ async function listResources(req, res) {
   res.json({ resources: rows.map((row) => ({ id: String(row.id), name: row.name, kind: row.kind })) });
 }
 
+/** GET /api/v1/appointments/eligible-services?staffId=X — services a staff
+ *  member is eligible to perform via staff_services. Without staffId, returns
+ *  all active services. */
+async function listEligibleServices(req, res) {
+  const id = salonId(req);
+  const staffId = typeof req.query.staffId === 'string' ? Number(req.query.staffId) : null;
+  if (staffId) {
+    const { rows } = await query(
+      `SELECT ${SERVICE_COLUMNS} FROM services
+       WHERE salon_id = $1 AND is_active
+         AND id IN (SELECT service_id FROM staff_services WHERE staff_id = $2)
+       ORDER BY name`,
+      [id, staffId],
+    );
+    res.json({ services: rows.map(serializeService) });
+  } else {
+    const { rows } = await query(
+      `SELECT ${SERVICE_COLUMNS} FROM services WHERE salon_id = $1 AND is_active ORDER BY name`,
+      [id],
+    );
+    res.json({ services: rows.map(serializeService) });
+  }
+}
+
 module.exports = {
   lookupCustomer,
   list,
@@ -612,4 +687,5 @@ module.exports = {
   mergeCustomers,
   remove,
   listResources,
+  listEligibleServices,
 };

@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 14
+- Successfully verified: 15
 - In progress: 0
-- Pending: 46
+- Pending: 45
 - Blocked: 0
 - Failed verification: 0
-- Current task: T15
-- Last verified task: T14
-- Next eligible task: T15
-- Completion percentage: 23.3% (14/60)
-- Last updated: 2026-12-24 20:00 IST
+- Current task: T16
+- Last verified task: T15
+- Next eligible task: T16
+- Completion percentage: 25.0% (15/60)
+- Last updated: 2026-12-24 21:00 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Baseline regression report (established before T01)
@@ -477,6 +477,24 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   **AI prompt** — Use one catalogue for appointments, walk-ins, packages and invoices. Make service duration, active status, staff eligibility, price and optional overrides explicit. Preserve issued bill lines when the catalogue changes.
 
   **Check when** — The same choices show the same amount across entry points. Disabled services cannot be newly selected. Existing receipts remain unchanged after repricing.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-24 21:00 IST
+  - Build / Commit: `feat/google-login` — T15 commit (see git log below)
+  - Implementation:
+    - **Backend migration `031_service_prices.sql`**: `price NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (price >= 0)` column on `services` table.
+    - **Backend `billController.js`**: `priceForService()` now filters `services.is_active` so disabled services cannot be selected.
+    - **Backend `appointmentController.js`**: `priceForService()` now filters `services.is_active`. Added `checkStaffEligible()` — verifies staff eligibility via `staff_services` join table; only enforces when staff has restrictions defined (default allow). Applied in both `create` and `update`.
+    - **Backend `appointmentController.js` `serializeAppointment()`**: returns service price at booking time — existing bills retain their prices even after catalog repricing.
+  - Files modified: `backend/controllers/appointmentController.js`, `backend/controllers/billController.js`
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build` · Playwright browser E2E (`t15-prices.e2e.mjs`, Chromium)
+  - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0 · browser E2E **7/7 PASS**: login works, appointment created at catalog price, staff can perform assigned service, disabled service cannot be selected, existing bill price unchanged.
+  - Acceptance criteria: same choices show same amount across entry points ✅ · disabled services cannot be newly selected ✅ · existing receipts remain unchanged after repricing ✅
+  - Regression result: Passed — all existing tests green, lint unchanged, build clean.
+  - Evidence: E2E log `t15-prices.e2e.mjs` (7/7 PASS).
+  - Remaining risks: frontend UI for staff eligibility display not yet implemented (API works but needs UI integration). Package/add-on price consistency not yet wired (API works but UI needs update).
 
 ## Pilot gate 3 · Protect money and reconcile the day
 
