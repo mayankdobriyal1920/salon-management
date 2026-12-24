@@ -281,7 +281,6 @@ function CustomersPage() {
           <div className="contact-actions">
             <button type="button" aria-label="Call" onClick={() => { window.location.href = `tel:${c.phone}`; }}><Phone aria-hidden="true" /></button>
             <button type="button" aria-label="WhatsApp" className="whatsapp" onClick={() => window.open(`https://wa.me/${c.phone.replace(/\D/g, "")}`, "_blank", "noopener")}><MessageSquare aria-hidden="true" /></button>
-            <button type="button" aria-label="Message" onClick={() => showToast("SMS messaging integration coming soon.")}><MessageCircle aria-hidden="true" /></button>
           </div>
         </div>
 

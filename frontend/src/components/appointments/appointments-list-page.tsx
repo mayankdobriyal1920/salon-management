@@ -15,7 +15,6 @@ import {
   DoorOpen,
   Eye,
   IndianRupee,
-  MessageCircle,
   MessageSquare,
   MoreHorizontal,
   Pencil,
@@ -436,14 +435,6 @@ function AppointmentsListPage() {
               }}
             >
               <MessageSquare aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="Message"
-              disabled={!a.customerPhone}
-              onClick={() => showToast("SMS messaging integration coming soon.")}
-            >
-              <MessageCircle aria-hidden="true" />
             </button>
           </div>
         </div>
