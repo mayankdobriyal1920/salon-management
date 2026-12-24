@@ -29,7 +29,7 @@ const BILL_SELECT = `
 
 async function itemsFor(billId) {
   const { rows } = await query(
-    `SELECT item_type, item_id, name, price, quantity
+    `SELECT item_type, item_id, name, price, quantity, tax_amount
        FROM bill_items WHERE bill_id = $1 ORDER BY id`,
     [billId],
   );
@@ -39,6 +39,7 @@ async function itemsFor(billId) {
     name: row.name,
     price: num(row.price),
     quantity: row.quantity,
+    tax: num(row.tax_amount),
   }));
 }
 
@@ -53,6 +54,7 @@ async function serializeBill(row) {
     subtotal: num(row.subtotal),
     discount: num(row.discount),
     total: num(row.total),
+    tax: num(row.tax_amount),
     notes: row.notes,
     queueNumber: row.queue_number == null ? null : Number(row.queue_number),
     status: row.status,
@@ -94,23 +96,78 @@ async function addonPrice(salon, addonId) {
   return { name: rows[0].name, unit: num(rows[0].price) };
 }
 
-/** Price every selected line against the live catalogue (server-side truth). */
+/** Parse a tax rate string like '18% GST' into a numeric percentage. */
+function parseTaxRate(value) {
+  if (!value) return 0;
+  const match = String(value).match(/(\d+(?:\.\d+)?)%/);
+  return match ? Number(match[1]) : 0;
+}
+
+/** Determine tax mode from rate: 0% = disabled, anything else = inclusive (GST in India is inclusive). */
+function taxModeFromRate(rate) {
+  return rate > 0 ? 'inclusive' : 'disabled';
+}
+
+/** Calculate tax for a line item subtotal. */
+function taxOnAmount(amount, rate, mode) {
+  if (!rate || mode === 'disabled') return 0;
+  if (mode === 'exclusive') return amount * rate / 100;
+  // inclusive: price already includes tax, extract tax portion
+  return amount * rate / (100 + rate);
+}
+
+/** Price every selected line against the live catalogue (server-side truth).
+ *  Single calculation path used by create, hold, updateHold and finalize.
+ */
 async function priceLines(salon, input) {
   let subtotal = 0;
+  let discountableSubtotal = 0;
   const lines = [];
   for (const entry of input.services) {
     const { name, unit } = await servicePrice(salon, entry.id, input.customerType);
-    subtotal += unit * entry.quantity;
-    lines.push({ type: 'service', id: entry.id, name, price: unit, quantity: entry.quantity });
+    const lineSubtotal = unit * entry.quantity;
+    subtotal += lineSubtotal;
+    discountableSubtotal += lineSubtotal;
+    lines.push({ type: 'service', id: entry.id, name, price: unit, quantity: entry.quantity, lineSubtotal });
   }
   for (const entry of input.addons) {
     const { name, unit } = await addonPrice(salon, entry.id);
-    subtotal += unit * entry.quantity;
-    lines.push({ type: 'addon', id: entry.id, name, price: unit, quantity: entry.quantity });
+    const lineSubtotal = unit * entry.quantity;
+    subtotal += lineSubtotal;
+    discountableSubtotal += lineSubtotal;
+    lines.push({ type: 'addon', id: entry.id, name, price: unit, quantity: entry.quantity, lineSubtotal });
   }
-  const discount = Math.min(input.discount, subtotal);
-  const total = Math.max(subtotal - discount, 0);
-  return { subtotal, discount, total, lines };
+  const discount = Math.min(input.discount, discountableSubtotal);
+  const taxableBase = subtotal - discount;
+
+  // Determine tax rate from salon preferences.
+  const { rows } = await query(
+    'SELECT default_tax_rate FROM salon_preferences WHERE salon_id = $1',
+    [salon]
+  );
+  let taxRate = 0;
+  let taxMode = 'disabled';
+  if (rows[0] && rows[0].default_tax_rate) {
+    taxRate = parseTaxRate(rows[0].default_tax_rate);
+    taxMode = taxModeFromRate(taxRate);
+  }
+
+  let taxAmount = 0;
+  if (taxMode === 'exclusive' && taxRate > 0) {
+    taxAmount = taxableBase * taxRate / 100;
+  } else if (taxMode === 'inclusive' && taxRate > 0) {
+    taxAmount = taxableBase * taxRate / (100 + taxRate);
+  }
+  const total = taxableBase + taxAmount;
+
+  // Distribute tax proportionally across line items.
+  for (const line of lines) {
+    const lineShare = subtotal > 0 ? line.lineSubtotal / subtotal : 0;
+    line.taxAmount = taxableBase > 0 ? taxAmount * (line.lineSubtotal / taxableBase) : 0;
+    line.taxAmount = Math.round(line.taxAmount * 100) / 100;
+  }
+
+  return { subtotal, discount, tax: Math.round(taxAmount * 100) / 100, total: Math.round(total * 100) / 100, lines };
 }
 
 /** Insert a bill row plus its snapshot items. `executor` is a pg client. */
@@ -118,19 +175,19 @@ async function insertBill(executor, salon, input, priced, status) {
   const inserted = await executor.query(
     `INSERT INTO bills
        (salon_id, customer_name, customer_phone, bill_date, customer_type,
-        payment_method, subtotal, discount, total, notes, queue_number, status)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        payment_method, subtotal, discount, total, notes, queue_number, status, tax_amount)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
      RETURNING id`,
     [salon, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
-      priced.total, input.notes, input.queueNumber, status],
+      priced.total, input.notes, input.queueNumber, status, priced.tax],
   );
   const billId = inserted.rows[0].id;
   for (const line of priced.lines) {
     await executor.query(
-      `INSERT INTO bill_items (bill_id, item_type, item_id, name, price, quantity)
-       VALUES ($1,$2,$3,$4,$5,$6)`,
-      [billId, line.type, line.id, line.name, line.price, line.quantity],
+      `INSERT INTO bill_items (bill_id, item_type, item_id, name, price, quantity, tax_amount)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [billId, line.type, line.id, line.name, line.price, line.quantity, line.taxAmount],
     );
   }
   return billId;
@@ -142,18 +199,19 @@ async function rewriteBill(executor, billId, input, priced) {
     `UPDATE bills
         SET customer_name = $2, customer_phone = $3, bill_date = $4,
             customer_type = $5, payment_method = $6, subtotal = $7,
-            discount = $8, total = $9, notes = $10, queue_number = $11
+            discount = $8, total = $9, notes = $10, queue_number = $11,
+            tax_amount = $12
       WHERE id = $1`,
     [billId, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
-      priced.total, input.notes, input.queueNumber],
+      priced.total, input.notes, input.queueNumber, priced.tax],
   );
   await executor.query('DELETE FROM bill_items WHERE bill_id = $1', [billId]);
   for (const line of priced.lines) {
     await executor.query(
-      `INSERT INTO bill_items (bill_id, item_type, item_id, name, price, quantity)
-       VALUES ($1,$2,$3,$4,$5,$6)`,
-      [billId, line.type, line.id, line.name, line.price, line.quantity],
+      `INSERT INTO bill_items (bill_id, item_type, item_id, name, price, quantity, tax_amount)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [billId, line.type, line.id, line.name, line.price, line.quantity, line.taxAmount],
     );
   }
 }
