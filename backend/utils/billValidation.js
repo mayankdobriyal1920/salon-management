@@ -84,6 +84,11 @@ function validateBill(body = {}) {
     }
   }
 
+  const idempotencyKey = str(body.idempotency_key);
+  if (idempotencyKey && idempotencyKey.length > 255) {
+    fieldErrors.idempotency_key = 'Idempotency key must be 255 characters or fewer.';
+  }
+
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
   return {
     customerType,
@@ -96,6 +101,7 @@ function validateBill(body = {}) {
     customerPhone: customerPhone || null,
     notes: notes || null,
     queueNumber,
+    idempotency_key: idempotencyKey || null,
   };
 }
 
