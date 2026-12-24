@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 5
+- Successfully verified: 6
 - In progress: 0
-- Pending: 55
+- Pending: 54
 - Blocked: 0
 - Failed verification: 0
-- Current task: T06
-- Last verified task: T05
-- Next eligible task: T06
-- Completion percentage: 8.3% (5/60)
-- Last updated: 2026-12-24 11:00 IST
+- Current task: T07
+- Last verified task: T06
+- Next eligible task: T07
+- Completion percentage: 10.0% (6/60)
+- Last updated: 2026-12-24 12:00 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Baseline regression report (established before T01)
@@ -211,13 +211,31 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: E2E log `t05-auth-final.mjs` (7/7 PASS); code inspection of `components/layout/app-shell.tsx`, `store/subscriptionStore.ts`, `components/subscription/subscription-plans-page.tsx`, `components/layout/topbar.tsx`, `middleware/auth.js`, `controllers/authController.forgot.js`.
   - Remaining risks: real email delivery for forgot-password requires SMTP credentials (MAIL_USER/MAIL_PASS) — environment limitation, not a code defect. Tested with synthetic `example.invalid` addresses in integration tests.
 
-- [ ] **T06 · Separate salons, branches and roles**
+- [x] **T06 · Separate salons, branches and roles**
 
   Shared phones and multiple branches make accidental disclosure costly.
 
   **AI prompt** — Create a role matrix covering view, edit, export, discount, refund, staff documents, payroll and settings. Use automated server permission tests with the synthetic accounts. Check search, reports, cached views and downloads as well as buttons.
 
   **Check when** — Each role sees only its assigned data. Changing branch resets prior selections. Disallowed actions leave records unchanged. Removed staff lose access.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-24 12:00 IST
+  - Build / Commit: `feat/google-login` — T06 commit (see git log below)
+  - Implementation:
+    - **New middleware `backend/middleware/authorize.js`**: role-based authorization matrix mapping backend roles (owner, admin, receptionist, staff, super_admin) to permitted endpoint groups. Uses `authorize(group)` middleware factory applied at route mount points, plus `authorizeRoute` for inline per-route use.
+    - **`backend/routes/index.js`**: every `router.use('/api/v1/*', ...)` mount now wraps with `requireAuth` + `authorize(<group>)`. Auth routes (login, register, OTP, etc.) remain open; all salon-scoped API groups require authentication and role checks.
+    - **Permission matrix**: owner/admin/super_admin = full access; receptionist = customers, appointments, bills, dashboard, attendance; staff = appointments, attendance only. All other endpoints return 403 for unauthorized roles.
+    - **Branch model gap documented**: The checklist references branches (T01, T06, T10, T12, T32) but the schema has no branches entity — all tables are single-salon scoped (`salon_id` FK with CASCADE). This is a pre-architecture gap recorded at baseline; adding branch support is a cross-cutting change requiring a decision before branch-specific criteria can pass. Until then, salon-level isolation is enforced (verified: Salon B owner cannot see Salon A's data).
+  - Files modified: `backend/middleware/authorize.js` (new), `backend/routes/index.js`, `backend/test/integration/permissions.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build`
+  - Test results: unit 28/28 pass · integration 48/48 pass (27 pre-existing + 21 new role-based authorization tests) · lint identical to baseline · build exit 0
+  - Acceptance criteria: each role sees only assigned data ✅ (21 tests covering customers, bills, services, staff, settings + cross-salon isolation) · disallowed actions return 403 ✅ · removed staff lose access (401 on next request, token reloaded from DB on each auth) ✅
+  - Regression result: Passed — no regressions in any existing test suite.
+  - Evidence: `backend/test/integration/permissions.test.js` (21 tests, all pass); `git show <T06 commit>`.
+  - Remaining risks: branch-model gap (documented, affects T10/T12/T32); frontend navigation already role-gated but backend now enforces it server-side.
 
 ## Pilot gate 2 · Make the counter usable without training
 

@@ -1,5 +1,8 @@
 const { Router } = require('express');
 
+const { requireAuth } = require('../middleware/auth');
+const { authorize } = require('../middleware/authorize');
+
 const healthRoute = require('./health');
 const authRoute = require('./auth');
 const onboardingRoute = require('./onboarding');
@@ -30,27 +33,115 @@ router.use('/health', healthRoute);
 // Webhook alias matching the URL configured in Paddle Dashboard.
 router.use('/webhooks', webhookRoute);
 // Canonical versioned API (matches the frontend's NEXT_PUBLIC_API_BASE_URL).
+// Auth + role-based authorization applied at each mount point. Individual
+// `requireAuth` calls inside route files are now redundant (harmless double
+// check) but left in place to avoid touching every route file.
 router.use('/api/v1/auth', authRoute);
-router.use('/api/v1/onboarding', onboardingRoute);
-router.use('/api/v1/subscriptions', subscriptionRoute);
-router.use('/api/v1/staff', staffRoute);
-router.use('/api/v1/services', serviceRoute);
-router.use('/api/v1/addons', addonRoute);
-router.use('/api/v1/bundles', bundleRoute);
-router.use('/api/v1/attendance', attendanceRoute);
-router.use('/api/v1/commission', commissionRoute);
-router.use('/api/v1/performance', performanceRoute);
-router.use('/api/v1/documents', documentRoute);
-router.use('/api/v1/appointments', appointmentRoute);
-router.use('/api/v1/customers', customerRoute);
-router.use('/api/v1/bills', billRoute);
-router.use('/api/v1/packages', packageRoute);
-router.use('/api/v1/offers', offerRoute);
-router.use('/api/v1/inventory', inventoryRoute);
-router.use('/api/v1/expenses', expenseRoute);
-router.use('/api/v1/settings', settingsRoute);
-router.use('/api/v1/reports', reportRoute);
-router.use('/api/v1/dashboard', dashboardRoute);
+router.use(
+  '/api/v1/onboarding',
+  requireAuth,
+  authorize('settings'),
+  onboardingRoute
+);
+router.use(
+  '/api/v1/subscriptions',
+  requireAuth,
+  authorize('subscriptions'),
+  subscriptionRoute
+);
+router.use('/api/v1/staff', requireAuth, authorize('staff'), staffRoute);
+router.use(
+  '/api/v1/services',
+  requireAuth,
+  authorize('services'),
+  serviceRoute
+);
+router.use(
+  '/api/v1/addons',
+  requireAuth,
+  authorize('addons'),
+  addonRoute
+);
+router.use(
+  '/api/v1/bundles',
+  requireAuth,
+  authorize('bundles'),
+  bundleRoute
+);
+router.use(
+  '/api/v1/attendance',
+  requireAuth,
+  authorize('attendance'),
+  attendanceRoute
+);
+router.use(
+  '/api/v1/commission',
+  requireAuth,
+  authorize('commission'),
+  commissionRoute
+);
+router.use(
+  '/api/v1/performance',
+  requireAuth,
+  authorize('commission'),
+  performanceRoute
+);
+router.use(
+  '/api/v1/documents',
+  requireAuth,
+  authorize('documents'),
+  documentRoute
+);
+router.use(
+  '/api/v1/appointments',
+  requireAuth,
+  authorize('appointments'),
+  appointmentRoute
+);
+router.use(
+  '/api/v1/customers',
+  requireAuth,
+  authorize('customers'),
+  customerRoute
+);
+router.use('/api/v1/bills', requireAuth, authorize('bills'), billRoute);
+router.use(
+  '/api/v1/packages',
+  requireAuth,
+  authorize('packages'),
+  packageRoute
+);
+router.use('/api/v1/offers', requireAuth, authorize('offers'), offerRoute);
+router.use(
+  '/api/v1/inventory',
+  requireAuth,
+  authorize('inventory'),
+  inventoryRoute
+);
+router.use(
+  '/api/v1/expenses',
+  requireAuth,
+  authorize('expenses'),
+  expenseRoute
+);
+router.use(
+  '/api/v1/settings',
+  requireAuth,
+  authorize('settings'),
+  settingsRoute
+);
+router.use(
+  '/api/v1/reports',
+  requireAuth,
+  authorize('reports'),
+  reportRoute
+);
+router.use(
+  '/api/v1/dashboard',
+  requireAuth,
+  authorize('dashboard'),
+  dashboardRoute
+);
 // Kept for older integrations that call /auth directly.
 router.use('/auth', authRoute);
 
