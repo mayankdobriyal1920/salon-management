@@ -14,6 +14,7 @@ router.post('/', requireAuth, asyncHandler(billController.create));
 router.post('/holds', requireAuth, asyncHandler(billController.hold));
 router.put('/holds/:id', requireAuth, asyncHandler(billController.updateHold));
 router.post('/:id/finalize', requireAuth, asyncHandler(billController.finalizeHold));
+router.post('/:id/payments', requireAuth, asyncHandler(billController.recordPayment));
 
 router.delete('/:id', requireAuth, asyncHandler(billController.remove));
 

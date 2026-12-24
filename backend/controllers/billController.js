@@ -24,7 +24,8 @@ const isoDay = (value) => (value instanceof Date
 const BILL_SELECT = `
   SELECT b.id, b.customer_name, b.customer_phone, b.bill_date, b.customer_type,
          b.payment_method, b.subtotal, b.discount, b.total, b.notes,
-         b.queue_number, b.status, b.created_at
+         b.queue_number, b.status, b.created_at,
+         b.payment_status, b.change_due
     FROM bills b`;
 
 async function itemsFor(billId) {
@@ -51,10 +52,12 @@ async function serializeBill(row) {
     date: isoDay(row.bill_date),
     customerType: row.customer_type,
     paymentMethod: row.payment_method,
+    paymentStatus: row.payment_status,
     subtotal: num(row.subtotal),
     discount: num(row.discount),
     total: num(row.total),
     tax: num(row.tax_amount),
+    changeDue: num(row.change_due),
     notes: row.notes,
     queueNumber: row.queue_number == null ? null : Number(row.queue_number),
     status: row.status,
@@ -175,12 +178,14 @@ async function insertBill(executor, salon, input, priced, status) {
   const inserted = await executor.query(
     `INSERT INTO bills
        (salon_id, customer_name, customer_phone, bill_date, customer_type,
-        payment_method, subtotal, discount, total, notes, queue_number, status, tax_amount)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        payment_method, subtotal, discount, total, notes, queue_number, status, tax_amount,
+         payment_status, change_due)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
      RETURNING id`,
     [salon, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
-      priced.total, input.notes, input.queueNumber, status, priced.tax],
+      priced.total, input.notes, input.queueNumber, status, priced.tax,
+      input.paymentStatus || 'pending', input.changeDue || 0],
   );
   const billId = inserted.rows[0].id;
   for (const line of priced.lines) {
@@ -200,11 +205,13 @@ async function rewriteBill(executor, billId, input, priced) {
         SET customer_name = $2, customer_phone = $3, bill_date = $4,
             customer_type = $5, payment_method = $6, subtotal = $7,
             discount = $8, total = $9, notes = $10, queue_number = $11,
-            tax_amount = $12
+            tax_amount = $12, payment_status = COALESCE($13, payment_status),
+            change_due = COALESCE($14, change_due)
       WHERE id = $1`,
     [billId, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
-      priced.total, input.notes, input.queueNumber, priced.tax],
+      priced.total, input.notes, input.queueNumber, priced.tax,
+      input.paymentStatus, input.changeDue],
   );
   await executor.query('DELETE FROM bill_items WHERE bill_id = $1', [billId]);
   for (const line of priced.lines) {
@@ -395,6 +402,95 @@ async function finalizeHold(req, res) {
   res.json({ bill: await serializeBill(rows[0]) });
 }
 
+/** POST /api/v1/bills/:id/payments — record a payment for a bill.
+ *
+ * Records a payment method + amount for a bill. Multiple payments can be
+ * recorded for a single bill (split payments: cash + UPI, cash + card, etc.).
+ * Body: { method: 'cash'|'card'|'upi', amount: number, reference?: string }
+ */
+async function recordPayment(req, res) {
+  const billId = Number(req.params.id);
+  if (!Number.isInteger(billId) || billId <= 0) {
+    throw new ApiError(400, 'Invalid bill id.', { code: 'INVALID_BILL_ID' });
+  }
+  const id = salonId(req);
+  const { method, amount, reference } = req.body || {};
+  if (!method || !['cash', 'card', 'upi'].includes(method)) {
+    throw new ApiError(400, 'Invalid payment method.', { code: 'INVALID_PAYMENT_METHOD' });
+  }
+  const amountNum = Number(amount);
+  if (!Number.isInteger(amountNum) && !Number.isFinite(amountNum) || amountNum <= 0) {
+    throw new ApiError(400, 'Invalid amount.', { code: 'INVALID_AMOUNT' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Verify bill exists and belongs to this salon.
+    const { rows } = await client.query(
+      'SELECT id, status, total FROM bills WHERE id = $1 AND salon_id = $2 FOR UPDATE',
+      [billId, id]
+    );
+    if (!rows[0]) {
+      throw new ApiError(404, 'Bill not found.', { code: 'BILL_NOT_FOUND' });
+    }
+    const bill = rows[0];
+
+    // Insert payment record.
+    const { rows: paymentRows } = await client.query(
+      `INSERT INTO bill_payments (bill_id, method, amount, status)
+       VALUES ($1, $2, $3, 'pending')
+       RETURNING id`,
+      [billId, method, amountNum]
+    );
+    const paymentId = paymentRows[0].id;
+
+    // Calculate total paid so far for this bill (confirmed only).
+    const { rows: paidRows } = await client.query(
+      `SELECT COALESCE(SUM(amount), 0) as total_paid FROM bill_payments
+       WHERE bill_id = $1 AND status = 'confirmed'`,
+      [billId]
+    );
+    const totalPaid = Number(paidRows[0].total_paid) + amountNum;
+
+    // Determine new bill payment status.
+    let billPaymentStatus = 'pending';
+    if (totalPaid >= bill.total) {
+      billPaymentStatus = 'confirmed';
+    } else if (totalPaid > 0) {
+      billPaymentStatus = 'pending';
+    }
+
+    // Update bill payment status.
+    await client.query(
+      'UPDATE bills SET payment_status = $1 WHERE id = $2',
+      [billPaymentStatus, billId]
+    );
+
+    await client.query('COMMIT');
+    res.status(201).json({
+      payment: {
+        id: paymentId,
+        salon_id: id,
+        bill_id: billId,
+        method,
+        amount: amountNum,
+        status: 'pending',
+      },
+      bill: {
+        id: billId,
+        paymentStatus: billPaymentStatus,
+        totalPaid,
+      },
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 /** DELETE /api/v1/bills/:id — discard a hold or delete a final bill. */
 async function remove(req, res) {
   const billId = Number(req.params.id);
@@ -417,5 +513,6 @@ module.exports = {
   hold,
   updateHold,
   finalizeHold,
+  recordPayment,
   remove,
 };
