@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, LogOut, Menu } from "lucide-react";
+import { ChevronDown, Globe, LogOut, Menu } from "lucide-react";
 import { clearSession, logout, type SessionUser } from "@/lib/auth-client";
 import { useSubscriptionStore } from "@/store/subscriptionStore";
+import { useLanguage } from "@/store/language";
 import { confirm } from "@/store/confirmStore";
 import { ROLE_LABELS, toNavRole } from "@/lib/navigation";
 
@@ -86,6 +87,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
   const salonName = user.salonName ?? "SalonDesk";
   const salonAddress = user.salonAddress ?? "";
   const roleLabel = ROLE_LABELS[toNavRole(user.role)];
+  const { lang, setLang } = useLanguage();
 
   // Confirm first via the global custom popup, then revoke the session
   // server-side and clear local state; the app shell redirects to /login once
@@ -143,6 +145,16 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
           <span className="size-2 rounded-full bg-success" />
           Open
         </span>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => setLang(lang === "en" ? "hi" : "en")}
+          aria-label={lang === "en" ? "Switch to Hindi" : "Switch to English"}
+          className="flex size-9 items-center justify-center rounded-full bg-primary-soft text-primary-soft hover:bg-primary-soft/80"
+        >
+          <Globe className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline text-xs font-semibold">{lang === "en" ? "EN" : "HI"}</span>
+        </button>
         <Popover
           label="Account"
           trigger={

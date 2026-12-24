@@ -15,6 +15,8 @@ import {
   Zap,
 } from "lucide-react";
 import { apiFetch } from "@/lib/auth-client";
+import { t } from "@/lib/i18n";
+import { useLanguage } from "@/store/language";
 import "../../styles/dashboard.css";
 
 function CalendarPlus({ ...props }: React.SVGProps<SVGSVGElement>) {
@@ -86,6 +88,7 @@ function paymentPill(method: string): string {
 /** Live salon dashboard — all stats, chart and tables from /api/v1/dashboard. */
 function DashboardPage() {
   const router = useRouter();
+  const { lang } = useLanguage();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -306,13 +309,13 @@ function DashboardPage() {
         <div className="dashboard-section-title"><Zap width={20} height={20} aria-hidden="true" /> Today&rsquo;s Actions</div>
         <div className="dashboard-quick">
           <button className="dashboard-quick-primary" onClick={() => router.push("/billing/new")}>
-            <CalendarDays width={20} height={20} aria-hidden="true" /><span>Walk-in<br /><span className="dashboard-hindi">ग्राहक आया</span></span>
+            <CalendarDays width={20} height={20} aria-hidden="true" /><span>{t("walkIn", lang)}<br /><span className="dashboard-hindi">{t("walkInHi", lang)}</span></span>
           </button>
           <button onClick={() => router.push("/appointments")}>
-            <CalendarPlus width={20} height={20} aria-hidden="true" /><span>Book<br /><span className="dashboard-hindi">समय बुक करें</span></span>
+            <CalendarPlus width={20} height={20} aria-hidden="true" /><span>{t("book", lang)}<br /><span className="dashboard-hindi">{t("bookHi", lang)}</span></span>
           </button>
-          <button onClick={() => router.push("/billing/new")}><Receipt width={20} height={20} aria-hidden="true" /><span>Bill<br /><span className="dashboard-hindi">बिल बनाएं</span></span></button>
-          <button onClick={() => router.push("/dashboard")}><Wallet width={20} height={20} aria-hidden="true" /><span>Today<br /><span className="dashboard-hindi">आज का हिसाब</span></span></button>
+          <button onClick={() => router.push("/billing/new")}><Receipt width={20} height={20} aria-hidden="true" /><span>{t("bill", lang)}<br /><span className="dashboard-hindi">{t("billHi", lang)}</span></span></button>
+          <button onClick={() => router.push("/dashboard")}><Wallet width={20} height={20} aria-hidden="true" /><span>{t("today", lang)}<br /><span className="dashboard-hindi">{t("todayHi", lang)}</span></span></button>
         </div>
         <p className="dashboard-hint">Start with Walk-in for a new customer, or Book for a scheduled appointment.</p>
       </div>
