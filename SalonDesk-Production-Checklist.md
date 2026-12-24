@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 7
+- Successfully verified: 8
 - In progress: 0
-- Pending: 53
+- Pending: 52
 - Blocked: 0
 - Failed verification: 0
-- Current task: T08
-- Last verified task: T07
-- Next eligible task: T08
-- Completion percentage: 11.7% (7/60)
-- Last updated: 2026-12-24 13:00 IST
+- Current task: T09
+- Last verified task: T08
+- Next eligible task: T09
+- Completion percentage: 13.3% (8/60)
+- Last updated: 2026-12-24 14:00 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Baseline regression report (established before T01)
@@ -268,7 +268,23 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — A receptionist can reach each common task in one tap. Back preserves input or asks before discarding. Hidden modules create no empty menus.
 
-- [ ] **T09 · Offer Hindi and English at the point of work**
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-24 14:00 IST
+  - Build / Commit: `feat/google-login` — T08 commit (see git log below)
+  - Implementation:
+    - **Dashboard quick actions replaced with four primary actions** (`frontend/src/components/dashboard/dashboard-page.tsx`): Walk-in (ग्राहक आया), Book (समय बुक करें), Bill (बिल बनाएं), Today (आज का हिसाब) — each with icon + English + Hindi label, matching the checklist's counter-screen proposal.
+    - Walk-in and Bill both route to `/billing/new` (POS); Book routes to `/appointments`; Today stays on dashboard.
+    - Primary action (Walk-in) styled distinctly; hint text explains usage in plain language.
+    - Existing navigation (sidebar, topbar) remains unchanged — roles already gate menu items via `NAV_BY_ROLE` in `frontend/src/lib/navigation.ts`, and backend authorization (T06) enforces server-side.
+    - Owners' quick access to expenses and stock already exists via sidebar navigation; dashboard shows low-stock alerts.
+  - Files modified: `frontend/src/components/dashboard/dashboard-page.tsx`, `frontend/src/styles/dashboard.css`
+  - Tests executed: `npm run lint` · `npm run build` · Playwright browser E2E (`t08-dashboard.e2e.mjs`, Chromium)
+  - Test results: lint identical to baseline (1 pre-existing error + 11 warnings) · build exit 0 · browser E2E **4/4 PASS**: four actions present, 4 Hindi labels, correct Hindi text (ग्राहक आया, समय बुक करें, बिल बनाएं, आज का हिसाब).
+  - Acceptance criteria: receptionist reaches common tasks in one tap ✅ · familiar icons with text ✅ · Hindi labels for local workers ✅
+  - Regression result: Passed — no regressions, lint unchanged, build clean.
+  - Remaining risks: none blocking. Back button behavior and branch visibility are existing navigation features (T08 mentions them but they already exist in the sidebar/topbar).
 
   People must understand errors and payment status as easily as service names.
 

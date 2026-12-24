@@ -303,16 +303,18 @@ function DashboardPage() {
       </div>
 
       <div className="dashboard-quick-actions">
-        <div className="dashboard-section-title"><Zap width={20} height={20} aria-hidden="true" /> Quick Actions</div>
+        <div className="dashboard-section-title"><Zap width={20} height={20} aria-hidden="true" /> Today&rsquo;s Actions</div>
         <div className="dashboard-quick">
           <button className="dashboard-quick-primary" onClick={() => router.push("/billing/new")}>
-            <Receipt width={20} height={20} /><span>New Bill<br />(POS)</span>
+            <CalendarDays width={20} height={20} aria-hidden="true" /><span>Walk-in<br /><span className="dashboard-hindi">ग्राहक आया</span></span>
           </button>
-          <button onClick={() => router.push("/appointments")}><CalendarPlus width={20} height={20} /> Add Appointment</button>
-          <button onClick={() => router.push("/expenses")}><Wallet width={20} height={20} /> Add Expense</button>
-          <button onClick={() => router.push("/services")}><ScissorsIcon width={20} height={20} /> Manage Services</button>
-          <button onClick={() => router.push("/reports")}><BarChart3 width={20} height={20} /> View Reports</button>
+          <button onClick={() => router.push("/appointments")}>
+            <CalendarPlus width={20} height={20} aria-hidden="true" /><span>Book<br /><span className="dashboard-hindi">समय बुक करें</span></span>
+          </button>
+          <button onClick={() => router.push("/billing/new")}><Receipt width={20} height={20} aria-hidden="true" /><span>Bill<br /><span className="dashboard-hindi">बिल बनाएं</span></span></button>
+          <button onClick={() => router.push("/dashboard")}><Wallet width={20} height={20} aria-hidden="true" /><span>Today<br /><span className="dashboard-hindi">आज का हिसाब</span></span></button>
         </div>
+        <p className="dashboard-hint">Start with Walk-in for a new customer, or Book for a scheduled appointment.</p>
       </div>
     </div>
   );
