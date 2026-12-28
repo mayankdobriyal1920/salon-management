@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
+  Ban,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -14,11 +15,10 @@ import {
   Receipt,
   RefreshCw,
   Search,
-  Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/auth-client";
-import { useConfirmStore } from "@/store/confirmStore";
 import AddExpenseModal, {
   EXPENSE_CATEGORIES,
   PAYMENT_METHODS,
@@ -34,11 +34,15 @@ interface Expense {
   amount: number;
   expenseDate: string;
   paymentMethod: string;
-  status: "Paid" | "Pending" | "Overdue";
+  status: "Paid" | "Pending" | "Overdue" | "Cancelled";
   storedStatus: string;
   vendor: string | null;
   referenceNo: string | null;
   notes: string;
+  entryType: string;
+  purchaseOrderId: string | null;
+  cancelledAt: string | null;
+  correctionReason: string | null;
   createdAt: string;
 }
 
@@ -49,6 +53,10 @@ interface ExpenseSummary {
   overdue: number;
   thisMonth: number;
   byCategory: Record<string, number>;
+  // T22: paid money-out split for day closing (T23) — cash leaves the
+  // drawer, digital does not.
+  cashOutflow: number;
+  digitalOutflow: number;
 }
 
 const PAGE_SIZES = [8, 16, 32];
@@ -72,19 +80,20 @@ function toFormValues(expense: Expense): ExpenseFormValues {
     amount: expense.amount,
     expenseDate: expense.expenseDate,
     paymentMethod: expense.paymentMethod,
-    status: expense.status,
+    status: expense.status === "Cancelled" ? "Paid" : expense.status,
     vendor: expense.vendor ?? "",
     referenceNo: expense.referenceNo ?? "",
     notes: expense.notes ?? "",
+    entryType: expense.entryType ?? "expense",
   };
 }
 
 /** Expenses & Payments dashboard — wired to /api/v1/expenses. */
 function ExpensesPage() {
-  const confirmDialog = useConfirmStore((store) => store.confirm);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [summary, setSummary] = useState<ExpenseSummary>({
     total: 0, paid: 0, pending: 0, overdue: 0, thisMonth: 0, byCategory: {},
+    cashOutflow: 0, digitalOutflow: 0,
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -99,6 +108,10 @@ function ExpensesPage() {
   const [pageSize, setPageSize] = useState(8);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
+  const [cancelling, setCancelling] = useState<Expense | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState("");
+  const [cancelSaving, setCancelSaving] = useState(false);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -200,6 +213,7 @@ function ExpensesPage() {
     form.set("vendor", values.vendor);
     form.set("referenceNo", values.referenceNo);
     form.set("notes", values.notes);
+    form.set("entryType", values.entryType);
 
     if (editing) {
       await apiFetch(`/api/v1/expenses/${editing.id}`, { method: "PATCH", body: form });
@@ -225,20 +239,29 @@ function ExpensesPage() {
     }
   }
 
-  async function remove(expense: Expense) {
-    const confirmed = await confirmDialog({
-      title: "Delete expense?",
-      message: `${expense.title} (${expense.expenseNumber}) will be permanently removed. This action cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
-    });
-    if (!confirmed) return;
+  // T22: mistakes are corrected, never deleted. Cancelling records the
+  // reason + who + when, keeps the entry visible (audit trail, day-close)
+  // and removes it from every total.
+  async function cancelExpense() {
+    if (!cancelling || cancelSaving) return;
+    if (!cancelReason.trim()) {
+      setCancelError("A reason is required so the correction stays on record.");
+      return;
+    }
+    setCancelSaving(true);
+    setCancelError("");
     try {
-      await apiFetch(`/api/v1/expenses/${expense.id}`, { method: "DELETE" });
+      const form = new FormData();
+      form.set("reason", cancelReason.trim());
+      await apiFetch(`/api/v1/expenses/${cancelling.id}/cancel`, { method: "POST", body: form });
       await refresh();
-      showToast(`${expense.title} deleted.`);
+      showToast(`${cancelling.expenseNumber} cancelled — kept on record.`);
+      setCancelling(null);
+      setCancelReason("");
     } catch {
-      showToast("Could not delete the expense.");
+      setCancelError("Could not cancel the expense. Please try again.");
+    } finally {
+      setCancelSaving(false);
     }
   }
 
@@ -357,11 +380,18 @@ function ExpensesPage() {
                     <td><span className={`ex-status ${expense.storedStatus}`}>{expense.status}</span></td>
                     <td>
                       <div className="ex-row-actions">
-                        {expense.status !== "Paid" && (
-                          <button type="button" title="Mark as paid" aria-label={`Mark ${expense.expenseNumber} as paid`} onClick={() => void markStatus(expense, "Paid")}><Check aria-hidden="true" /></button>
+                        {expense.storedStatus !== "cancelled" && (
+                          <>
+                            {expense.status !== "Paid" && (
+                              <button type="button" title="Mark as paid" aria-label={`Mark ${expense.expenseNumber} as paid`} onClick={() => void markStatus(expense, "Paid")}><Check aria-hidden="true" /></button>
+                            )}
+                            <button type="button" title="Edit expense" aria-label={`Edit ${expense.expenseNumber}`} onClick={() => openEdit(expense)}><Pencil aria-hidden="true" /></button>
+                            <button type="button" className="danger" title="Cancel expense (correction)" aria-label={`Cancel ${expense.expenseNumber}`} onClick={() => { setCancelling(expense); setCancelReason(""); setCancelError(""); }}><Ban aria-hidden="true" /></button>
+                          </>
                         )}
-                        <button type="button" title="Edit expense" aria-label={`Edit ${expense.expenseNumber}`} onClick={() => openEdit(expense)}><Pencil aria-hidden="true" /></button>
-                        <button type="button" className="danger" title="Delete expense" aria-label={`Delete ${expense.expenseNumber}`} onClick={() => void remove(expense)}><Trash2 aria-hidden="true" /></button>
+                        {expense.storedStatus === "cancelled" && (
+                          <small className="ex-cancelled-note">Cancelled — correction on record</small>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -399,6 +429,47 @@ function ExpensesPage() {
           onSave={saveExpense}
         />
       )}
+
+      {/* T22: correction-based undo — the reason is recorded with the entry. */}
+      {cancelling && (
+        <div
+          className="ex-backdrop"
+          onMouseDown={(event) => { if (event.target === event.currentTarget && !cancelSaving) setCancelling(null); }}
+        >
+          <div className="ex-dialog ex-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="ex-cancel-title">
+            <header className="ex-dialog-head">
+              <span className="ex-dialog-icon" aria-hidden="true"><Ban /></span>
+              <div>
+                <h2 id="ex-cancel-title">Cancel {cancelling.expenseNumber}?</h2>
+                <p>{cancelling.title} · {money(cancelling.amount)}. The entry stays on record (audit trail) but leaves all totals.</p>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setCancelling(null)} disabled={cancelSaving}><X aria-hidden="true" /></button>
+            </header>
+            <div className="ex-dialog-body">
+              <label className="ex-field ex-wide">
+                <span>Reason <em>*</em></span>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={cancelReason}
+                  onChange={(event) => setCancelReason(event.target.value)}
+                  placeholder="e.g. Entered twice — duplicate of another entry"
+                  autoFocus
+                />
+                <small className="ex-counter">{cancelReason.length}/500</small>
+              </label>
+              {cancelError && <p className="ex-error" role="alert">{cancelError}</p>}
+            </div>
+            <footer className="ex-dialog-actions">
+              <button type="button" onClick={() => setCancelling(null)} disabled={cancelSaving}>Keep entry</button>
+              <button type="button" className="primary danger" onClick={() => void cancelExpense()} disabled={cancelSaving}>
+                {cancelSaving ? "Cancelling…" : "Cancel expense"}
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
+
       {toast && <div className="ex-toast" role="status">{toast}</div>}
     </div>
   );

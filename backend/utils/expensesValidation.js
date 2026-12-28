@@ -8,10 +8,16 @@ const CATEGORIES = [
 ];
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque'];
 const STATUSES = ['paid', 'pending', 'overdue'];
+// T22: money-out events that are not classified as expenses.
+const ENTRY_TYPES = ['expense', 'cash_withdrawal', 'staff_advance', 'supplier_payment'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function str(body, key) {
-  return typeof body[key] === 'string' ? body[key].trim() : '';
+  const value = body[key];
+  if (typeof value === 'string') return value.trim();
+  // JSON clients send numbers (amount: 50); multipart always sends strings.
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
 }
 
 function has(body, key) {
@@ -74,6 +80,40 @@ function checkFields(fieldErrors, body, patch, { requireAll }) {
       fieldErrors.notes = 'Notes must be 300 characters or fewer.';
     }
   }
+  // T22: entry classification (defaults handled by the DB column).
+  if (has(body, 'entryType')) {
+    patch.entryType = str(body, 'entryType');
+    if (!ENTRY_TYPES.includes(patch.entryType)) {
+      fieldErrors.entryType = 'Choose a valid entry type.';
+    }
+  }
+  // T22: supplier payments may reference the purchase they settle.
+  if (has(body, 'purchaseOrderId')) {
+    const raw = str(body, 'purchaseOrderId');
+    if (raw === '') {
+      patch.purchaseOrderId = null;
+    } else {
+      const id = Number(raw);
+      if (!Number.isInteger(id) || id <= 0) {
+        fieldErrors.purchaseOrderId = 'Invalid purchase order.';
+      } else {
+        patch.purchaseOrderId = id;
+      }
+    }
+  }
+}
+
+/** POST /api/v1/expenses/:id/cancel — { reason } (T22 correction undo). */
+function validateCancelExpense(body = {}) {
+  const fieldErrors = {};
+  const reason = str(body, 'reason');
+  if (!reason) {
+    fieldErrors.reason = 'A reason is required so the correction stays on record.';
+  } else if (reason.length > 500) {
+    fieldErrors.reason = 'Reason must be 500 characters or fewer.';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { reason };
 }
 
 function validateCreateExpense(body = {}) {
@@ -92,4 +132,12 @@ function validateUpdateExpense(body = {}) {
   return patch;
 }
 
-module.exports = { validateCreateExpense, validateUpdateExpense, CATEGORIES, PAYMENT_METHODS, STATUSES };
+module.exports = {
+  validateCreateExpense,
+  validateUpdateExpense,
+  validateCancelExpense,
+  CATEGORIES,
+  PAYMENT_METHODS,
+  STATUSES,
+  ENTRY_TYPES,
+};

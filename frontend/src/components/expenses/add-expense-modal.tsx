@@ -12,6 +12,14 @@ export const EXPENSE_CATEGORIES = [
 ];
 export const PAYMENT_METHODS = ["Cash", "UPI", "Card", "Bank Transfer", "Cheque"];
 
+// T22: money-out events that are not classified as expenses.
+export const ENTRY_TYPES: Array<{ value: string; label: string; hint: string }> = [
+  { value: "expense", label: "Expense", hint: "Money spent for the salon" },
+  { value: "cash_withdrawal", label: "Cash withdrawal", hint: "Cash taken from the drawer" },
+  { value: "staff_advance", label: "Staff advance", hint: "Money advanced to a staff member" },
+  { value: "supplier_payment", label: "Supplier payment", hint: "Payment towards a purchase order" },
+];
+
 export interface ExpenseFormValues {
   expenseNumber: string;
   title: string;
@@ -23,6 +31,7 @@ export interface ExpenseFormValues {
   vendor: string;
   referenceNo: string;
   notes: string;
+  entryType: string;
 }
 
 function errorText(err: unknown): string {
@@ -56,6 +65,7 @@ export default function AddExpenseModal({
   const [expenseNumber, setExpenseNumber] = useState(expense?.expenseNumber ?? initialNumber);
   const [title, setTitle] = useState(expense?.title ?? "");
   const [category, setCategory] = useState(expense?.category ?? EXPENSE_CATEGORIES[0]);
+  const [entryType, setEntryType] = useState(expense?.entryType ?? "expense");
   const [amount, setAmount] = useState(expense ? String(expense.amount) : "");
   const [expenseDate, setExpenseDate] = useState(expense?.expenseDate ?? today());
   const [paymentMethod, setPaymentMethod] = useState(expense?.paymentMethod ?? PAYMENT_METHODS[1]);
@@ -96,6 +106,7 @@ export default function AddExpenseModal({
         vendor: vendor.trim(),
         referenceNo: referenceNo.trim(),
         notes: notes.trim(),
+        entryType,
       });
     } catch (err) {
       setError(errorText(err));
@@ -117,7 +128,43 @@ export default function AddExpenseModal({
         </header>
 
         <div className="ex-dialog-body">
+          {/* T22: amount-first entry — the amount is what the worker knows
+              first ("₹50 for cleaning"), then tap a category tile. */}
+          <label className="ex-field ex-wide ex-amount-first">
+            <span>Amount (₹) <em>*</em></span>
+            <input required type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" autoFocus />
+          </label>
+
+          <div className="ex-field ex-wide">
+            <span>What kind of payment? <em>*</em></span>
+            <select value={entryType} onChange={(event) => setEntryType(event.target.value)}>
+              {ENTRY_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label} — {item.hint}</option>)}
+            </select>
+          </div>
+
+          <div className="ex-field ex-wide">
+            <span>Category <em>*</em></span>
+            <div className="ex-tiles" role="radiogroup" aria-label="Category">
+              {EXPENSE_CATEGORIES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  role="radio"
+                  aria-checked={category === item}
+                  className={category === item ? "active" : ""}
+                  onClick={() => setCategory(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="ex-form-grid">
+            <label className="ex-field ex-wide">
+              <span>Title <em>*</em></span>
+              <input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. December shop rent" />
+            </label>
             <label className="ex-field">
               <span>Expense No. <em>*</em></span>
               <input required maxLength={24} value={expenseNumber} readOnly={Boolean(expense)} onChange={(event) => setExpenseNumber(event.target.value.toUpperCase())} />
@@ -125,20 +172,6 @@ export default function AddExpenseModal({
             <label className="ex-field">
               <span>Expense Date <em>*</em></span>
               <input required type="date" value={expenseDate} onChange={(event) => setExpenseDate(event.target.value)} />
-            </label>
-            <label className="ex-field ex-wide">
-              <span>Title <em>*</em></span>
-              <input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. December shop rent" />
-            </label>
-            <label className="ex-field">
-              <span>Category <em>*</em></span>
-              <select required value={category} onChange={(event) => setCategory(event.target.value)}>
-                {EXPENSE_CATEGORIES.map((item) => <option key={item}>{item}</option>)}
-              </select>
-            </label>
-            <label className="ex-field">
-              <span>Amount (₹) <em>*</em></span>
-              <input required type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" />
             </label>
             <label className="ex-field">
               <span>Payment Method <em>*</em></span>

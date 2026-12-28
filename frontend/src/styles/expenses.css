@@ -259,3 +259,42 @@
   .ex-intro { flex-direction: column; }
   .ex-form-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- T22: amount-first entry, category tiles, cancelled state ---- */
+.ex-amount-first input {
+  font-size: 1.5rem;
+  font-weight: 800;
+  padding: 0.75rem 1rem;
+  min-height: 3.25rem;
+}
+.ex-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ex-tiles button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: var(--radius-control, 0.5rem);
+  background: var(--surface, #fff);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ex-tiles button:hover { background: var(--surface-muted, #f4f4f5); }
+.ex-tiles button.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+.ex-status.cancelled {
+  background: var(--surface-muted, #f4f4f5);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.ex-cancelled-note { color: var(--muted); font-size: 0.75rem; }
+.ex-cancel-dialog .ex-dialog-actions button.primary.danger {
+  background: var(--error-text);
+  color: #fff;
+}
