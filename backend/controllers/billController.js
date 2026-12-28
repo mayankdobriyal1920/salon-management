@@ -25,7 +25,7 @@ const BILL_SELECT = `
   SELECT b.id, b.customer_name, b.customer_phone, b.bill_date, b.customer_type,
          b.payment_method, b.subtotal, b.discount, b.total, b.notes,
          b.queue_number, b.status, b.created_at,
-         b.payment_status, b.change_due
+         b.payment_status, b.change_due, b.customer_id
     FROM bills b`;
 
 async function itemsFor(billId) {
@@ -47,6 +47,7 @@ async function itemsFor(billId) {
 async function serializeBill(row) {
   return {
     id: String(row.id),
+    customerId: row.customer_id == null ? null : String(row.customer_id),
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
     date: isoDay(row.bill_date),
@@ -179,13 +180,14 @@ async function insertBill(executor, salon, input, priced, status) {
     `INSERT INTO bills
        (salon_id, customer_name, customer_phone, bill_date, customer_type,
         payment_method, subtotal, discount, total, notes, queue_number, status, tax_amount,
-         payment_status, change_due)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         payment_status, change_due, customer_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
      RETURNING id`,
     [salon, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
       priced.total, input.notes, input.queueNumber, status, priced.tax,
-      input.paymentStatus || 'pending', input.changeDue || 0],
+      input.paymentStatus || 'pending', input.changeDue || 0,
+      input.customerId ?? null],
   );
   const billId = inserted.rows[0].id;
   for (const line of priced.lines) {
@@ -206,12 +208,13 @@ async function rewriteBill(executor, billId, input, priced) {
             customer_type = $5, payment_method = $6, subtotal = $7,
             discount = $8, total = $9, notes = $10, queue_number = $11,
             tax_amount = $12, payment_status = COALESCE($13, payment_status),
-            change_due = COALESCE($14, change_due)
+            change_due = COALESCE($14, change_due),
+            customer_id = COALESCE($15, customer_id)
       WHERE id = $1`,
     [billId, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
       priced.total, input.notes, input.queueNumber, priced.tax,
-      input.paymentStatus, input.changeDue],
+      input.paymentStatus, input.changeDue, input.customerId ?? null],
   );
   await executor.query('DELETE FROM bill_items WHERE bill_id = $1', [billId]);
   for (const line of priced.lines) {
@@ -258,9 +261,25 @@ async function getById(req, res) {
 }
 
 /** POST /api/v1/bills — save a final bill record (no payment is processed). */
+/** Reject a customerId that does not belong to this salon (T19 dues link). */
+async function assertCustomerInSalon(salon, customerId) {
+  if (customerId == null) return;
+  const { rows } = await query(
+    'SELECT 1 FROM app_users WHERE id = $1 AND salon_id = $2',
+    [customerId, salon],
+  );
+  if (!rows[0]) {
+    throw new ApiError(400, 'Validation failed', {
+      code: 'VALIDATION_ERROR',
+      fieldErrors: { customerId: 'Invalid customer.' },
+    });
+  }
+}
+
 async function create(req, res) {
   const input = validateBill(req.body);
   const salon = salonId(req);
+  await assertCustomerInSalon(salon, input.customerId);
   const priced = await priceLines(salon, input);
 
   const client = await pool.connect();
@@ -284,6 +303,7 @@ async function create(req, res) {
 async function hold(req, res) {
   const input = validateBill(req.body);
   const salon = salonId(req);
+  await assertCustomerInSalon(salon, input.customerId);
   const priced = await priceLines(salon, input);
 
   const client = await pool.connect();
@@ -311,6 +331,7 @@ async function updateHold(req, res) {
   }
   const input = validateBill(req.body);
   const salon = salonId(req);
+  await assertCustomerInSalon(salon, input.customerId);
 
   const client = await pool.connect();
   try {

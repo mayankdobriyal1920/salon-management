@@ -89,6 +89,18 @@ function validateBill(body = {}) {
     fieldErrors.idempotency_key = 'Idempotency key must be 255 characters or fewer.';
   }
 
+  // Optional link to an identified customer for dues/credit tracking (T19).
+  // Guest bills simply omit it.
+  let customerId = null;
+  if (body.customerId !== undefined && body.customerId !== null && body.customerId !== '') {
+    const customerIdNum = Number(body.customerId);
+    if (!Number.isInteger(customerIdNum) || customerIdNum <= 0) {
+      fieldErrors.customerId = 'Invalid customer.';
+    } else {
+      customerId = customerIdNum;
+    }
+  }
+
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
   return {
     customerType,
@@ -101,6 +113,7 @@ function validateBill(body = {}) {
     customerPhone: customerPhone || null,
     notes: notes || null,
     queueNumber,
+    customerId,
     idempotency_key: idempotencyKey || null,
   };
 }
