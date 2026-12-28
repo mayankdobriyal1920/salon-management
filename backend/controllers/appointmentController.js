@@ -4,12 +4,68 @@ const {
   validateCustomer,
   validateAppointment,
 } = require('../utils/appointmentValidation');
+const { consumeRecipe } = require('../utils/stockConsumption');
 
 function salonId(req) {
   return req.user.salon_id;
 }
 
 const num = (value) => Number(value ?? 0);
+
+/** T25 — consume stock recipes for a COMPLETED appointment, exactly once.
+ *
+ *  Each recipe line deducts under the reference APPT:{id}:{productId};
+ *  the pre-check guard makes retries and re-completion no-ops, and a
+ *  cancelled/no-show appointment never reaches this path (zero consumed).
+ *  `overrides` lets staff record the ACTUAL amount used per product
+ *  (editable actuals); missing entries fall back to the recipe amount.
+ *  Shortages never block completion — they are reported for the UI.
+ *
+ *  Caller passes its own transaction client so consumption commits
+ *  atomically with the status change.
+ */
+async function consumeAppointmentStock(client, { salon, appointmentId, serviceIds, overrides, userId }) {
+  if (!serviceIds.length) return [];
+
+  const { rows: recipes } = await client.query(
+    `SELECT r.id, r.service_id, r.product_id, r.amount, p.name AS product_name
+       FROM service_recipes r
+       JOIN inventory_products p ON p.id = r.product_id
+      WHERE r.salon_id = $1 AND r.service_id = ANY($2::bigint[])
+      ORDER BY r.id`,
+    [salon, serviceIds],
+  );
+  if (!recipes.length) return [];
+
+  const overrideList = Array.isArray(overrides) ? overrides : [];
+  const shortages = [];
+  for (const recipe of recipes) {
+    const override = overrideList.find(
+      (entry) => entry && Number(entry.productId) === Number(recipe.product_id),
+    );
+    const amount = override && Number.isFinite(Number(override.amount)) && Number(override.amount) > 0
+      ? Number(override.amount)
+      : Number(recipe.amount);
+    const result = await consumeRecipe(client, {
+      salon,
+      productId: recipe.product_id,
+      amount,
+      reference: `APPT:${appointmentId}:${recipe.product_id}`,
+      reason: 'Service consumption',
+      userId,
+    });
+    if (result.missing > 0) {
+      shortages.push({
+        productId: String(recipe.product_id),
+        productName: recipe.product_name,
+        requested: result.requested,
+        deducted: result.deducted,
+        missing: result.missing,
+      });
+    }
+  }
+  return shortages;
+}
 
 /** Find or create a customer (app_user) by phone for this salon. */
 async function upsertCustomer(id, customer) {
@@ -439,8 +495,30 @@ async function update(req, res) {
     );
   }
 
+  // T25: completing a service consumes its stock recipes (once).
+  let stockAlerts = [];
+  if (input.status === 'completed') {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      stockAlerts = await consumeAppointmentStock(client, {
+        salon: id,
+        appointmentId,
+        serviceIds: input.services.map((e) => e.serviceId ?? e.id),
+        overrides: req.body?.consumption,
+        userId: req.user.id,
+      });
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   const { rows: fresh } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
-  res.json({ appointment: await serializeAppointment(fresh[0]) });
+  res.json({ appointment: await serializeAppointment(fresh[0]), stockAlerts });
 }
 
 /** DELETE /api/v1/appointments/:id */
@@ -475,7 +553,10 @@ async function updateStatus(req, res) {
   if (!rows[0]) throw new ApiError(404, 'Appointment not found.', { code: 'APPOINTMENT_NOT_FOUND' });
 
   // Track last service/stylist when status becomes completed (T14).
+  // T25: completing also consumes the booked services' stock recipes once.
+  let stockAlerts = [];
   if (status === 'completed') {
+    const salon = salonId(req);
     const { rows: fresh } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
     const appt = fresh[0];
     if (appt.customer_id && appt.staff_id) {
@@ -487,13 +568,35 @@ async function updateStatus(req, res) {
                last_staff_id = $4, last_staff_name = $5,
                updated_at = now()
          WHERE id = $1 AND salon_id = $6`,
-        [appt.customer_id, appt.appointment_date, serviceName, appt.staff_id, staffName, salonId(req)],
+        [appt.customer_id, appt.appointment_date, serviceName, appt.staff_id, staffName, salon],
       );
+    }
+
+    const { rows: apptServices } = await query(
+      'SELECT service_id FROM appointment_services WHERE appointment_id = $1',
+      [appointmentId],
+    );
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      stockAlerts = await consumeAppointmentStock(client, {
+        salon,
+        appointmentId,
+        serviceIds: apptServices.map((row) => row.service_id),
+        overrides: req.body?.consumption,
+        userId: req.user.id,
+      });
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
     }
   }
 
   const { rows: fresh2 } = await query(`${APPOINTMENT_SELECT} WHERE a.id = $1`, [appointmentId]);
-  res.json({ appointment: await serializeAppointment(fresh2[0]) });
+  res.json({ appointment: await serializeAppointment(fresh2[0]), stockAlerts });
 }
 
 /** POST /api/v1/appointments/repeat — create a new appointment based on a

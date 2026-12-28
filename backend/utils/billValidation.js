@@ -52,8 +52,10 @@ function validateBill(body = {}) {
 
   const services = parseSelection(body.services, fieldErrors, 'services', 'Invalid service selection.');
   const addons = parseSelection(body.addons, fieldErrors, 'addons', 'Invalid add-on selection.');
-  if (!services.length && !addons.length && !fieldErrors.services) {
-    fieldErrors.services = 'Select at least one service or add-on.';
+  // T25: retail product lines (stock deducts when the bill becomes final).
+  const products = parseSelection(body.products, fieldErrors, 'products', 'Invalid product selection.');
+  if (!services.length && !addons.length && !products.length && !fieldErrors.services) {
+    fieldErrors.services = 'Select at least one service, add-on or product.';
   }
 
   const discountRaw = Number(body.discount ?? 0);
@@ -121,6 +123,7 @@ function validateBill(body = {}) {
     paymentMethod,
     services,
     addons,
+    products,
     discount,
     customerName: customerName || null,
     customerPhone: customerPhone || null,

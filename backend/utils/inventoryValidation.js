@@ -8,7 +8,8 @@ const UNITS = ['Bottle', 'Jar', 'Box', 'Pack', 'Tin', 'Piece', 'Tube'];
 const USAGE_TYPES = ['sell', 'service', 'both'];
 const CONTENT_UNITS = ['ml', 'l', 'g', 'kg'];
 const TAX_RATES = ['0% GST', '5% GST', '12% GST', '18% GST', '28% GST'];
-const MOVEMENT_TYPES = ['Stock In', 'Stock Out', 'Adjustment', 'Transfer'];
+// T25: wastage, damaged stock and returns are recorded separately.
+const MOVEMENT_TYPES = ['Stock In', 'Stock Out', 'Adjustment', 'Transfer', 'Wastage', 'Damage', 'Return'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function str(body, key) {
@@ -214,6 +215,35 @@ function validateAdjustment(body = {}) {
   return { change, reason, type };
 }
 
+/** POST /api/v1/inventory/recipes — { serviceId, productId, amount, notes? }
+ *  (T25 service stock recipe). Amount is in the product's content unit when
+ *  the product has a content size; otherwise whole units (integer). */
+function validateRecipe(body = {}) {
+  const fieldErrors = {};
+  const serviceId = Number(body.serviceId);
+  if (!Number.isInteger(serviceId) || serviceId <= 0) {
+    fieldErrors.serviceId = 'Choose a service.';
+  }
+  const productId = Number(body.productId);
+  if (!Number.isInteger(productId) || productId <= 0) {
+    fieldErrors.productId = 'Choose a product.';
+  }
+  const amount = Number(body.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    fieldErrors.amount = 'Enter the amount used per service (greater than zero).';
+  }
+  const integerAmount = body.integerAmount === true;
+  if (integerAmount && (!Number.isInteger(amount) || amount <= 0)) {
+    fieldErrors.amount = 'This product is counted in whole units — enter a whole number.';
+  }
+  const notes = str(body, 'notes');
+  if (notes.length > 300) {
+    fieldErrors.notes = 'Notes must be 300 characters or fewer.';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { serviceId, productId, amount, notes: notes || null };
+}
+
 /** POST /api/v1/inventory/products/:id/count — { counted, reason } (T24). */
 function validateCount(body = {}) {
   const fieldErrors = {};
@@ -234,6 +264,7 @@ module.exports = {
   validateUpdateProduct,
   validateAdjustment,
   validateCount,
+  validateRecipe,
   CATEGORIES,
   UNITS,
   USAGE_TYPES,

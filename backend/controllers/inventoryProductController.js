@@ -5,6 +5,7 @@ const {
   validateUpdateProduct,
   validateAdjustment,
   validateCount,
+  validateRecipe,
 } = require('../utils/inventoryValidation');
 const { deleteImageByUrl, uploadImage } = require('../utils/storage');
 
@@ -25,6 +26,9 @@ const PRODUCT_COLUMNS = `
   p.supplier, p.description, p.track_inventory, p.expiry_applicable,
   p.shelf_life_days, p.batch_tracking, p.notes, p.image_url, p.is_draft,
   p.usage_type, p.content_quantity, p.content_unit, p.pack_size,
+  -- T25: partial content consumed by services (derived, never stored).
+  COALESCE((SELECT SUM(-m.content_change) FROM inventory_movements m
+             WHERE m.product_id = p.id AND m.content_change < 0), 0) AS partial_consumed,
   p.created_at, p.updated_at`;
 
 function serializeProduct(row) {
@@ -61,6 +65,12 @@ function serializeProduct(row) {
     contentQuantity,
     contentUnit: row.content_unit ?? null,
     contentTotal: contentQuantity == null ? null : Math.round(quantity * contentQuantity * 100) / 100,
+    // T25: what is actually left — whole-unit stock minus partial service
+    // consumption (2 × 500 ml − 20 ml used = 980 ml; after selling one
+    // bottle: 1 × 500 − 20 = 480 ml). Derived from movements, cannot drift.
+    contentRemaining: contentQuantity == null
+      ? null
+      : Math.round((quantity * contentQuantity - num(row.partial_consumed)) * 100) / 100,
     packSize,
     packs: Math.floor(quantity / packSize),
     looseUnits: quantity % packSize,
@@ -451,6 +461,112 @@ async function count(req, res) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// T25 — service stock recipes: which product, how much per service.
+// Consumed when an appointment with the service is COMPLETED (exactly once,
+// guarded by movement references). Cancelled/no-show consumes zero.
+// ---------------------------------------------------------------------------
+
+/** GET /api/v1/inventory/recipes?serviceId= — list recipes (all, or one service). */
+async function listRecipes(req, res) {
+  const salon = salonId(req);
+  const serviceIdRaw = req.query.serviceId;
+  let sql = `SELECT r.id, r.service_id, r.product_id, r.amount, r.notes,
+                    s.name AS service_name, p.name AS product_name, p.sku,
+                    p.content_quantity, p.content_unit
+               FROM service_recipes r
+               JOIN services s ON s.id = r.service_id
+               JOIN inventory_products p ON p.id = r.product_id
+              WHERE r.salon_id = $1`;
+  const params = [salon];
+  if (serviceIdRaw !== undefined && serviceIdRaw !== '') {
+    const serviceId = Number(serviceIdRaw);
+    if (!Number.isInteger(serviceId) || serviceId <= 0) {
+      throw new ApiError(400, 'Invalid service id.', { code: 'INVALID_SERVICE_ID' });
+    }
+    params.push(serviceId);
+    sql += ` AND r.service_id = $${params.length}`;
+  }
+  sql += ' ORDER BY s.name, p.name';
+
+  const { rows } = await query(sql, params);
+  res.json({
+    recipes: rows.map((row) => ({
+      id: String(row.id),
+      serviceId: String(row.service_id),
+      serviceName: row.service_name,
+      productId: String(row.product_id),
+      productName: row.product_name,
+      sku: row.sku,
+      amount: num(row.amount),
+      // Amount meaning: content unit when the product has a content size.
+      unit: row.content_unit ? String(row.content_unit) : 'unit',
+      notes: row.notes ?? '',
+    })),
+  });
+}
+
+/** POST /api/v1/inventory/recipes — { serviceId, productId, amount, notes? }. */
+async function createRecipe(req, res) {
+  const input = validateRecipe(req.body);
+  const salon = salonId(req);
+
+  const { rows: serviceRows } = await query(
+    'SELECT id FROM services WHERE id = $1 AND salon_id = $2',
+    [input.serviceId, salon],
+  );
+  if (!serviceRows[0]) {
+    throw new ApiError(404, 'Service not found.', { code: 'SERVICE_NOT_FOUND' });
+  }
+  const { rows: productRows } = await query(
+    'SELECT id, content_quantity FROM inventory_products WHERE id = $1 AND salon_id = $2',
+    [input.productId, salon],
+  );
+  if (!productRows[0]) {
+    throw new ApiError(404, 'Product not found.', { code: 'PRODUCT_NOT_FOUND' });
+  }
+  // Whole-unit products need whole-unit amounts.
+  if (productRows[0].content_quantity == null && !Number.isInteger(input.amount)) {
+    throw new ApiError(400, 'Validation failed', {
+      code: 'VALIDATION_ERROR',
+      fieldErrors: { amount: 'This product is counted in whole units — enter a whole number.' },
+    });
+  }
+
+  try {
+    const { rows } = await query(
+      `INSERT INTO service_recipes (salon_id, service_id, product_id, amount, notes)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [salon, input.serviceId, input.productId, input.amount, input.notes],
+    );
+    res.status(201).json({ recipeId: String(rows[0].id) });
+  } catch (err) {
+    if (err.code === '23505') {
+      throw new ApiError(409, 'This service already uses that product.', {
+        code: 'RECIPE_EXISTS',
+      });
+    }
+    throw err;
+  }
+}
+
+/** DELETE /api/v1/inventory/recipes/:id */
+async function removeRecipe(req, res) {
+  const recipeId = Number(req.params.id);
+  if (!Number.isInteger(recipeId) || recipeId <= 0) {
+    throw new ApiError(400, 'Invalid recipe id.', { code: 'INVALID_RECIPE_ID' });
+  }
+  const { rowCount } = await query(
+    'DELETE FROM service_recipes WHERE id = $1 AND salon_id = $2',
+    [recipeId, salonId(req)],
+  );
+  if (!rowCount) {
+    throw new ApiError(404, 'Recipe not found.', { code: 'RECIPE_NOT_FOUND' });
+  }
+  res.json({ message: 'Recipe removed.' });
+}
+
 /** DELETE /api/v1/inventory/products/:id */
 async function remove(req, res) {
   const productId = parseProductId(req.params.id);
@@ -467,4 +583,7 @@ async function remove(req, res) {
   res.json({ message: 'Product deleted.' });
 }
 
-module.exports = { list, movements, create, update, adjust, count, remove };
+module.exports = {
+  list, movements, create, update, adjust, count, remove,
+  listRecipes, createRecipe, removeRecipe,
+};

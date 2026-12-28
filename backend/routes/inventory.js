@@ -14,6 +14,10 @@ router.use('/suppliers', supplierRoute);
 // Every inventory route is tenant-scoped by the JWT's salon claim.
 router.get('/products', requireAuth, asyncHandler(inventoryProductController.list));
 router.get('/movements', requireAuth, asyncHandler(inventoryProductController.movements));
+// T25: service stock recipes (consumed on appointment completion).
+router.get('/recipes', requireAuth, asyncHandler(inventoryProductController.listRecipes));
+router.post('/recipes', requireAuth, asyncHandler(inventoryProductController.createRecipe));
+router.delete('/recipes/:id', requireAuth, asyncHandler(inventoryProductController.removeRecipe));
 router.post(
   '/products',
   requireAuth,

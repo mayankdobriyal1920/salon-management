@@ -1,4 +1,5 @@
 const { pool, query } = require('../db/pool');
+const { deductUnits } = require('../utils/stockConsumption');
 const ApiError = require('../utils/ApiError');
 const { validateBill } = require('../utils/billValidation');
 
@@ -162,6 +163,25 @@ async function priceLines(salon, input) {
     discountableSubtotal += lineSubtotal;
     lines.push({ type: 'addon', id: entry.id, name, price: unit, quantity: entry.quantity, lineSubtotal });
   }
+  // T25: retail product lines priced at the catalogue selling price.
+  // Products are not discountable (discounts apply to services/add-ons).
+  for (const entry of input.products || []) {
+    const { rows } = await query(
+      `SELECT name, selling_price FROM inventory_products
+        WHERE id = $1 AND salon_id = $2 AND is_draft = false`,
+      [entry.id, salon],
+    );
+    if (!rows[0]) {
+      throw new ApiError(400, 'Validation failed', {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: { products: 'Some selected products are no longer available.' },
+      });
+    }
+    const unit = num(rows[0].selling_price);
+    const lineSubtotal = unit * entry.quantity;
+    subtotal += lineSubtotal;
+    lines.push({ type: 'product', id: entry.id, name: rows[0].name, price: unit, quantity: entry.quantity, lineSubtotal });
+  }
   // T16: an excessive discount is rejected, never silently clamped into a
   // 100%-off bill.
   if (input.discount > discountableSubtotal) {
@@ -305,6 +325,38 @@ async function assertCustomerInSalon(salon, customerId) {
   }
 }
 
+/** T25 — deduct stock for a bill's retail product lines, exactly once.
+ *  Caller holds the issuing transaction; the SALE:{billId} reference guard
+ *  makes retries/replays no-ops. Shortages never block the sale — they are
+ *  reported for the UI (visible shortage policy) and recorded on the
+ *  movement trail. */
+async function deductBillProducts(client, { salon, billId, lines, userId }) {
+  const productLines = (lines || []).filter((line) => line.type === 'product');
+  if (!productLines.length) return [];
+
+  const alerts = [];
+  for (const line of productLines) {
+    const result = await deductUnits(client, {
+      salon,
+      productId: line.id,
+      quantity: line.quantity,
+      reference: `SALE:${billId}`,
+      reason: 'Retail sale',
+      userId,
+    });
+    if (result.missing > 0) {
+      alerts.push({
+        productId: result.productId,
+        productName: line.name,
+        requested: result.requested,
+        deducted: result.deducted,
+        missing: result.missing,
+      });
+    }
+  }
+  return alerts;
+}
+
 /** T18 — find a bill already stored under this salon's idempotency key. */
 async function findByKey(salon, key) {
   const { rows } = await query(
@@ -340,6 +392,7 @@ async function create(req, res) {
 
   const client = await pool.connect();
   let billId;
+  let stockAlerts = [];
   try {
     await client.query('BEGIN');
     billId = await insertBill(client, salon, input, priced, 'final');
@@ -348,6 +401,9 @@ async function create(req, res) {
     if (receiptNumber) {
       await client.query('UPDATE bills SET receipt_number = $1 WHERE id = $2', [receiptNumber, billId]);
     }
+    // T25: retail lines deduct stock exactly once, in the same transaction
+    // that issues the sale (reference SALE:{billId} guards retries).
+    stockAlerts = await deductBillProducts(client, { salon, billId, lines: priced.lines, userId: req.user.id });
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -363,7 +419,7 @@ async function create(req, res) {
   }
 
   const { rows } = await query(`${BILL_SELECT} WHERE b.id = $1`, [billId]);
-  res.status(201).json({ bill: await serializeBill(rows[0]) });
+  res.status(201).json({ bill: await serializeBill(rows[0]), stockAlerts });
 }
 
 /** POST /api/v1/bills/holds — hold the current form as a draft bill. */
@@ -494,16 +550,43 @@ async function finalizeHold(req, res) {
     if (receiptNumber) {
       await client.query('UPDATE bills SET receipt_number = $1 WHERE id = $2', [receiptNumber, billId]);
     }
+    // T25: retail lines deduct stock when the held bill becomes final — the
+    // guarded flip above already guarantees this runs exactly once.
+    const { rows: productLines } = await client.query(
+      `SELECT item_id, name, quantity FROM bill_items
+        WHERE bill_id = $1 AND item_type = 'product' ORDER BY id`,
+      [billId],
+    );
+    const stockAlerts = [];
+    for (const line of productLines) {
+      const result = await deductUnits(client, {
+        salon,
+        productId: line.item_id,
+        quantity: line.quantity,
+        reference: `SALE:${billId}`,
+        reason: 'Retail sale',
+        userId: req.user.id,
+      });
+      if (result.missing > 0) {
+        stockAlerts.push({
+          productId: String(line.item_id),
+          productName: line.name,
+          requested: result.requested,
+          deducted: result.deducted,
+          missing: result.missing,
+        });
+      }
+    }
     await client.query('COMMIT');
+
+    const { rows } = await query(`${BILL_SELECT} WHERE b.id = $1`, [billId]);
+    return res.json({ bill: await serializeBill(rows[0]), stockAlerts });
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();
   }
-
-  const { rows } = await query(`${BILL_SELECT} WHERE b.id = $1`, [billId]);
-  res.json({ bill: await serializeBill(rows[0]) });
 }
 
 /** POST /api/v1/bills/:id/payments — record a payment for a bill.
