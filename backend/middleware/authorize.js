@@ -47,6 +47,8 @@ const PERMISSIONS = {
   // Packages & offers — package sales/redemptions are front-desk tasks.
   packages: ['owner', 'admin', 'super_admin', 'receptionist'],
   offers: ['owner', 'admin', 'super_admin'],
+  // T30: reminders & promotions — front-desk task.
+  messages: ['owner', 'admin', 'super_admin', 'receptionist'],
   // Expenses
   expenses: ['owner', 'admin', 'super_admin'],
   // Reports & dashboard

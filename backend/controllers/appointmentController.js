@@ -5,6 +5,7 @@ const {
   validateAppointment,
 } = require('../utils/appointmentValidation');
 const { consumeRecipe } = require('../utils/stockConsumption');
+const { cancelRemindersForAppointment } = require('../controllers/messageController');
 
 function salonId(req) {
   return req.user.salon_id;
@@ -469,7 +470,7 @@ async function update(req, res) {
   }
   const id = salonId(req);
   const { rows: existing } = await query(
-    'SELECT id, staff_id FROM appointments WHERE id = $1 AND salon_id = $2',
+    'SELECT id, staff_id, appointment_date, start_time FROM appointments WHERE id = $1 AND salon_id = $2',
     [appointmentId, id],
   );
   if (!existing[0]) throw new ApiError(404, 'Appointment not found.', { code: 'APPOINTMENT_NOT_FOUND' });
@@ -532,6 +533,18 @@ async function update(req, res) {
       input.date, input.startTime, input.durationMinutes, input.customerType,
       input.status, input.notes, totalPrice],
   );
+
+  // T30: changing a booking suppresses its old reminders (a reschedule
+  // creates a fresh reminder instead). Cancelling an appointment also
+  // cancels its pending reminders.
+  const bookingChanged =
+    (input.date && input.date !== existing[0].appointment_date.toISOString().slice(0, 10)) ||
+    (input.startTime && input.startTime !== existing[0].start_time) ||
+    (input.staffId && Number(input.staffId) !== Number(existing[0].staff_id)) ||
+    (input.status === 'cancelled' || input.status === 'no-show');
+  if (bookingChanged) {
+    await cancelRemindersForAppointment(pool, id, appointmentId);
+  }
 
   if (input.services.length) {
     await query('DELETE FROM appointment_services WHERE appointment_id = $1', [appointmentId]);

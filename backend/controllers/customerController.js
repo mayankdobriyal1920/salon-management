@@ -102,6 +102,42 @@ async function detail(req, res) {
   });
 }
 
+/** PATCH /api/v1/customers/:id — correct phone/email/name (wrong numbers
+ *  are correctable). */
+async function update(req, res) {
+  const customerId = Number(req.params.id);
+  if (!Number.isInteger(customerId) || customerId <= 0) {
+    throw new ApiError(400, 'Invalid customer id.', { code: 'INVALID_CUSTOMER_ID' });
+  }
+  const salon = salonId(req);
+  const { name, phone, email } = req.body || {};
+  const updates = [];
+  const values = [salon, customerId];
+  let i = 3;
+  if (typeof name === 'string' && name.trim()) {
+    updates.push(`name = $${i++}`);
+    values.push(name.trim());
+  }
+  if (typeof phone === 'string' && phone.trim()) {
+    updates.push(`phone = $${i++}`);
+    values.push(phone.trim());
+  }
+  if (typeof email === 'string' && email.trim()) {
+    updates.push(`email = $${i++}`);
+    values.push(email.trim());
+  }
+  if (!updates.length) {
+    throw new ApiError(400, 'Nothing to update.', { code: 'NOTHING_TO_UPDATE' });
+  }
+  const { rows } = await query(
+    `UPDATE app_users SET ${updates.join(', ')}, updated_at = now()
+     WHERE id = $2 AND salon_id = $1 RETURNING id, name, phone, email`,
+    values,
+  );
+  if (!rows[0]) throw new ApiError(404, 'Customer not found.', { code: 'CUSTOMER_NOT_FOUND' });
+  res.json({ customer: rows[0] });
+}
+
 /** DELETE /api/v1/customers/:id — appointment history stays, customer cleared. */
 async function remove(req, res) {
   const customerId = Number(req.params.id);
@@ -118,4 +154,4 @@ async function remove(req, res) {
   res.json({ message: 'Customer deleted.' });
 }
 
-module.exports = { list, detail, remove };
+module.exports = { list, detail, update, remove };
