@@ -23,6 +23,7 @@ const packageRoute = require('./packages');
 const offerRoute = require('./offers');
 const inventoryRoute = require('./inventory');
 const expenseRoute = require('./expenses');
+const dayCloseRoute = require('./dayClose');
 const settingsRoute = require('./settings');
 const reportRoute = require('./reports');
 const dashboardRoute = require('./dashboard');
@@ -123,6 +124,13 @@ router.use(
   requireAuth,
   authorize('expenses'),
   expenseRoute
+);
+// T23: day closing is owner-level work (reports group = owner/admin).
+router.use(
+  '/api/v1/day-close',
+  requireAuth,
+  authorize('reports'),
+  dayCloseRoute
 );
 router.use(
   '/api/v1/settings',
