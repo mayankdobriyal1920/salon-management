@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 22
+- Successfully verified: 23
 - In progress: 0
-- Pending: 37
+- Pending: 36
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T24
-- Last verified task: T23
-- Next eligible task: T24 (set up retail and salon-use stock — E03's product-line gap closes here, unblocking the T21 resellable-goods question and T26)
-- Completion percentage: 36.7% (22/60)
-- Last updated: 2026-12-28 11:15 IST
+- Current task: T25
+- Last verified task: T24
+- Next eligible task: T25 (deduct stock at the right moment — consumes T24's usage_type; bills gain product lines, closing E03's adaptation and enabling T21's resellable-goods question)
+- Completion percentage: 38.3% (23/60)
+- Last updated: 2026-12-28 11:31 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -42,6 +42,11 @@
 - T23 completed and verified: day closing with a frozen reconciliation snapshot, E03 reproduced exactly (expected drawer ₹950 vs counted ₹940 → ₹10 shortage), change netting, midnight-safe business days, authorised reopen/re-close trail, owner-only access.
 - 10 integration tests (109/109 total). Two test-side bugs found and fixed during implementation: a `timezone` column location (salons, not salon_settings) and a JS `Date` round-trip that shifted IST dates back a day (pg returns DATE as local-midnight Date; fixed with SQL `to_char`).
 - Day-close UI deferred (backend-first pattern); T32 surfaces consume the API.
+
+### Session note (2026-12-28, sixth session — T24)
+
+- T24 completed and verified: usage types (sell/service/both), pack conversion, dual-unit content counts with a pair constraint (incompatible units can't be half-specified), and quick stock counts recording before/after/reason/worker. All movement write paths now carry `stock_before` + acting worker.
+- 8 integration tests (117/117 total). E03's product-line gap closes with T25 (bills gaining product lines), which also unblocks T21's resellable-goods question.
 
 ### Session note (2026-12-28)
 
@@ -740,13 +745,32 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
 ## Pilot gate 4 · Track stock without making staff do paperwork
 
-- [ ] **T24 · Set up retail and salon-use stock**
+- [x] **T24 · Set up retail and salon-use stock**
 
   A bottle sold to a customer differs from shampoo used by the stylist.
 
   **AI prompt** — Provide Sell, Use in service or Both. Capture opening quantity, unit, pack conversion and reorder level. Make barcode, supplier, batch and expiry optional where appropriate. Include quick stock count with a reason for corrections.
 
   **Check when** — Two 500 ml bottles equal 1,000 ml. Bottle and millilitre counts agree. A count correction records before, after, reason and worker. Incompatible units cannot be mixed.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 11:31 IST
+  - Build / Commit: `feat/google-login` @ `5c2d2a6`
+  - Audit first: the inventory base already existed (migration 025: products with barcode/expiry/batch/supplier/reorder levels, movement trail, opening-stock movement on create, atomic adjust). T24 gaps: usage type, pack conversion + dual-unit count, worker attribution, count corrections.
+  - Implementation:
+    - Migration `044_inventory_usage_types.sql`: `usage_type` (`sell` | `service` | `both`); `content_quantity` + `content_unit` with a **pair constraint** — content size is either fully specified or absent, so incompatible/half-specified units cannot exist; `pack_size` (base units per purchase pack); `inventory_movements` gains `stock_before` + `created_by` (existing movements backfilled with the derivable before-value).
+    - **Dual-unit count derived from one row**: a 500 ml bottle stocked as 2 units reads `contentTotal: 1000` ml — bottle and millilitre counts always agree because both come from the same stored row; `packs`/`looseUnits` derived for pack conversion (26 @ pack 12 → 2 + 2). A 1 l product keeps its own unit — no shared millilitre aggregation exists across differently-sized products.
+    - `POST /inventory/products/:id/count` — quick stock count with a required reason: the correction movement records **before, after, reason and the counting worker**; a count equal to current stock is a 200 no-op (no movement).
+    - Every movement write path (opening stock, product edit, adjust, count) now records `stock_before` + the acting worker; the movements list exposes both (worker name joined).
+  - Files modified: `backend/db/migrations/044_inventory_usage_types.sql` (new), `backend/controllers/inventoryProductController.js`, `backend/utils/inventoryValidation.js`, `backend/routes/inventory.js`, `backend/test/integration/inventory-usage.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (inventory-usage.test.js + full suite)
+  - Test results: unit 28/28 pass · integration **117/117** pass (109 baseline + 8 new)
+  - Acceptance criteria: Sell / Use in service / Both ✅ (validated + serialized) · opening quantity ✅ (movement with before/after/worker) · unit + pack conversion ✅ (`pack_size`, derived packs/looseUnits; receipt-side consumption is T26) · reorder level ✅ (pre-existing) · barcode/supplier/batch/expiry optional ✅ (pre-existing schema) · quick stock count with reason ✅ · **two 500 ml bottles = 1,000 ml** ✅ (tested: `contentTotal` 1000) · bottle and millilitre counts agree ✅ (single-row derivation, tested) · count correction records before/after/reason/worker ✅ (tested with worker name) · incompatible units cannot be mixed ✅ (pair constraint + per-product units; half-specified content rejected 400, tested)
+  - Regression result: Passed — full suite green (117/117); no frontend changes this task (build/lint untouched since T22).
+  - Evidence: `backend/test/integration/inventory-usage.test.js` (8 tests); commit `5c2d2a6`.
+  - Remaining risks: product-form UI fields (usage type, content size, pack size) and the count screen are not built yet (backend-first pattern); `pack_size` consumption by purchase receipts lands with T26; stock consumption **at service completion** (the "Use in service" side) lands with T25 — this task provides the classification, T25 the deduction.
 
 - [ ] **T25 · Deduct stock at the right moment**
 
