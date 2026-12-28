@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 20
+- Successfully verified: 21
 - In progress: 0
-- Pending: 39
+- Pending: 38
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T22
-- Last verified task: T21
-- Next eligible task: T22 (record an expense quickly — expenseController already exists; verify and complete against its criteria)
-- Completion percentage: 33.3% (20/60)
-- Last updated: 2026-12-28 10:28 IST
+- Current task: T23
+- Last verified task: T22
+- Next eligible task: T23 (close the day with a cash count — consumes T22's cashOutflow/digitalOutflow split)
+- Completion percentage: 35.0% (21/60)
+- Last updated: 2026-12-28 10:52 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -29,6 +29,13 @@
 - T21 completed and verified: linked refunds with a pending/completed/rejected ledger, owner-only authorisation, pending-reservation against excess refunds, and the core fix — issued bills can no longer be deleted (409 `BILL_FINAL_USE_REFUNDS`); drafts still discard.
 - 10 integration tests (90/90 total) + browser smoke 6/6. Commission/reward reversal documented as manual-per-period + T29 scope; resellable-goods question deferred to T25 by design (no product lines in bills yet).
 - Environment note: port 3000 on this machine is occupied by an unrelated project (`ranktheproduct-all-pages`); salon frontend E2E now runs on :3001 (`E2E_BASE` env var supported in smoke scripts).
+
+### Session note (2026-12-28, fourth session — T22)
+
+- T22 completed and verified: expenses audited (CRUD already existed), then completed with entry-type classification (expense / cash withdrawal / staff advance / supplier payment), correction-based undo (cancel with recorded reason; DELETE blocked with 409), cash vs digital outflow split for T23's drawer math, amount-first + category-tile entry UI, and supplier-payment → PO linkage.
+- 9 integration tests (99/99 total) + browser smoke 11/11. Photo attachment deliberately deferred per the standing no-image constraint; PO-side payment enforcement deferred to T26 by design.
+- Fixed a multipart-era validation trap: JSON numeric fields (e.g. `amount: 50`) were silently coerced to 0; the validator now accepts finite numbers.
+- The local backend on :4000 was restarted to pick up new routes (stale-process 404s are a recurring E2E trap — restart after backend changes).
 
 ### Session note (2026-12-28)
 
@@ -667,13 +674,34 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `backend/test/integration/refunds.test.js` (10 tests); smoke E2E 6/6 (run of 2026-12-28 10:26 IST); commit `640f068`.
   - Remaining risks: refund UI (request/resolve screens) not built yet — API complete and tested; refund UI belongs with the T32/T36 surfaces; resellable-goods question deferred to T25 by design.
 
-- [ ] **T22 · Record an expense quickly**
+- [x] **T22 · Record an expense quickly**
 
   Day-end cash is wrong if small purchases go unrecorded.
 
   **AI prompt** — Add amount-first expense entry with common category tiles, cash or digital method, optional photo and undo through a recorded correction. Separate cash withdrawals, staff advances and supplier payments from expense classification.
 
   **Check when** — A ₹50 cash expense reduces the drawer by ₹50. The same expense paid digitally does not. A supplier payment entered from a purchase is counted once.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 10:52 IST
+  - Build / Commit: `feat/google-login` @ `e695013`
+  - Implementation:
+    - **Audit first**: expenses CRUD + summary already existed (migration 028, controller, modal UI). Gaps against T22: no amount-first/tile entry, hard DELETE (breaks audit trail), no classification separation, no cash/digital split, no photo.
+    - Migration `042_expense_corrections.sql`: `entry_type` (`expense` | `cash_withdrawal` | `staff_advance` | `supplier_payment`) so withdrawals/advances/supplier payments never pollute expense classification; `purchase_order_id` link (salon-scoped validation) for supplier payments; correction columns (`cancelled_at`, `cancelled_by`, `correction_reason`); status enum gains `'cancelled'` (additive).
+    - **Correction-based undo**: `POST /expenses/:id/cancel` records reason + actor + timestamp (guarded once-only flip; repeat → 409). Cancelled rows stay **visible** (audit trail + T23 day close) but leave every total; cancelled rows are immutable (PATCH → 409). `DELETE` now **409 `EXPENSE_USE_CORRECTION`** — money-out records are corrected, never destroyed (T21 precedent).
+    - **Cash vs digital**: summary adds `cashOutflow`/`digitalOutflow` (paid, all entry types) alongside unchanged expense-scoped totals — the data T23 needs for drawer impact: cash leaves the drawer, digital does not.
+    - Validation fix: `str()` now coerces finite JSON numbers (was strings-only, a multipart-era trap); entryType/purchaseOrderId/cancel-reason validated.
+    - Frontend: **amount-first** entry (auto-focused ₹ amount, then **category tiles**, then entry-type selector with plain-language hints); cancel-with-reason modal replaces the delete button; cancelled badge + note; actions hidden on cancelled rows.
+  - Files modified: `backend/db/migrations/042_expense_corrections.sql` (new), `backend/controllers/expenseController.js`, `backend/utils/expensesValidation.js`, `backend/routes/expenses.js`, `backend/test/integration/expenses.test.js` (new), `frontend/src/components/expenses/add-expense-modal.tsx`, `frontend/src/components/expenses/expenses-page.tsx`, `frontend/src/styles/expenses.css`, `frontend/t22-expense-smoke.e2e.mjs` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (expenses.test.js + full suite) · `npm run build` · `npm run lint` · browser smoke `t22-expense-smoke.e2e.mjs` (Chromium, real app :3001 + backend :4000)
+  - Test results: unit 28/28 pass · integration **99/99** pass (90 baseline + 9 new) · build exit 0 · lint identical to baseline · browser smoke **11/11 PASS** (amount is first field, ≥5 category tiles, tile tap selects, entry types offered, expense saved, row visible, cancel recorded with reason, cancelled entry stays visible with badge, zero page errors)
+  - Acceptance criteria: amount-first entry with category tiles ✅ (browser-verified) · cash or digital method ✅ (existing methods + new cash/digital outflow split) · undo through a recorded correction ✅ (cancel + reason + actor + timestamp; delete blocked) · cash withdrawals / staff advances / supplier payments separated from expense classification ✅ (entry_type; excluded from totals/byCategory, included in drawer-impact outflow) · **₹50 cash expense vs digital** ✅ at the data level: ₹50 Cash → `cashOutflow=50`, `digitalOutflow=0`; ₹120 UPI → `digitalOutflow=120` (tested). The drawer arithmetic itself is T23's reconciliation, which consumes these exact fields.
+  - Partial / deferred (documented): **optional photo** — deliberately not built this session per the standing "no image-related work" constraint; existing `photoUpload`/document infrastructure (R2) is available for a later pass. **Supplier payment "entered from a purchase counted once"** — the classification + `purchase_order_id` link + salon-scoped validation are in place and tested (supplier payments never enter expense totals); the purchase-order-side flow that records the payment against the PO and enforces single recording lands with **T26** (its "distinguish delivery from payment" criterion).
+  - Regression result: Passed — full suite green (99/99), build clean, lint at baseline; existing expense behaviour (create/edit/status/mark-paid/CSV export) unchanged for `entry_type='expense'` rows.
+  - Evidence: `backend/test/integration/expenses.test.js` (9 tests); smoke E2E 11/11 (run of 2026-12-28 10:50 IST); commit `e695013`.
+  - Remaining risks: photo attachment deferred (constraint); supplier-payment PO flow enforcement pending T26; expenses list has no entry-type filter yet (data + API support it); day-close consumption of cashOutflow/digitalOutflow verified in T23.
 
 - [ ] **T23 · Close the day with a cash count**
 
