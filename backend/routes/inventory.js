@@ -31,6 +31,12 @@ router.post(
   requireAuth,
   asyncHandler(inventoryProductController.adjust)
 );
+// T24: quick stock count — correction records before/after/reason/worker.
+router.post(
+  '/products/:id/count',
+  requireAuth,
+  asyncHandler(inventoryProductController.count)
+);
 router.delete(
   '/products/:id',
   requireAuth,

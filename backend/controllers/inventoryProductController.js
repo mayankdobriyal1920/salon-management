@@ -4,6 +4,7 @@ const {
   validateCreateProduct,
   validateUpdateProduct,
   validateAdjustment,
+  validateCount,
 } = require('../utils/inventoryValidation');
 const { deleteImageByUrl, uploadImage } = require('../utils/storage');
 
@@ -23,9 +24,13 @@ const PRODUCT_COLUMNS = `
   to_char(p.expiry_date, 'YYYY-MM-DD') AS expiry_date,
   p.supplier, p.description, p.track_inventory, p.expiry_applicable,
   p.shelf_life_days, p.batch_tracking, p.notes, p.image_url, p.is_draft,
+  p.usage_type, p.content_quantity, p.content_unit, p.pack_size,
   p.created_at, p.updated_at`;
 
 function serializeProduct(row) {
+  const quantity = Number(row.quantity);
+  const contentQuantity = row.content_quantity == null ? null : Number(row.content_quantity);
+  const packSize = Number(row.pack_size ?? 1);
   return {
     id: String(row.id),
     name: row.name,
@@ -34,7 +39,7 @@ function serializeProduct(row) {
     category: row.category,
     subCategory: row.sub_category ?? '',
     brand: row.brand,
-    quantity: row.quantity,
+    quantity,
     unit: row.unit,
     reorderLevel: row.reorder_level,
     reorderQuantity: row.reorder_quantity,
@@ -49,6 +54,16 @@ function serializeProduct(row) {
     shelfLifeDays: row.shelf_life_days,
     batchTracking: row.batch_tracking,
     notes: row.notes ?? '',
+    // T24: usage type, pack conversion and the dual-unit count. Two 500 ml
+    // bottles (quantity 2 × content 500 ml) read as 1,000 ml — the bottle
+    // and millilitre counts always agree because both derive from one row.
+    usageType: row.usage_type || 'sell',
+    contentQuantity,
+    contentUnit: row.content_unit ?? null,
+    contentTotal: contentQuantity == null ? null : Math.round(quantity * contentQuantity * 100) / 100,
+    packSize,
+    packs: Math.floor(quantity / packSize),
+    looseUnits: quantity % packSize,
     // The existing frontend Product interface calls the photo `photo`.
     photo: row.image_url,
     draft: row.is_draft,
@@ -64,7 +79,10 @@ function serializeMovement(row) {
     sku: row.sku,
     reason: row.reason,
     change: row.change_amount,
+    // T24: corrections record before, after, reason and the worker.
+    stockBefore: row.stock_before == null ? null : Number(row.stock_before),
     stockAfter: row.stock_after,
+    worker: row.worker_name ?? null,
     date: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at ?? ''),
     type: row.type,
     referenceNo: row.reference_no,
@@ -95,6 +113,10 @@ const COLUMN_BY_FIELD = {
   batchTracking: 'batch_tracking',
   notes: 'notes',
   isDraft: 'is_draft',
+  usageType: 'usage_type',
+  contentQuantity: 'content_quantity',
+  contentUnit: 'content_unit',
+  packSize: 'pack_size',
 };
 
 /** Fetch one product after a write. */
@@ -107,22 +129,24 @@ async function fetchProduct(salon, productId) {
   return rows[0] ? serializeProduct(rows[0]) : null;
 }
 
-/** Record a stock movement (stock_after comes from the live product row). */
-async function recordMovement({ salon, productId, change, reason, type = 'Adjustment', referenceNo = null }) {
+/** Record a stock movement (stock_before/after come from the live product
+ *  row; the acting worker is recorded for the audit trail — T24). */
+async function recordMovement({ salon, productId, change, reason, type = 'Adjustment', referenceNo = null, userId = null, stockBefore = null }) {
   if (!change) return null;
   const { rows } = await query(
     `WITH inserted AS (
        INSERT INTO inventory_movements
-         (salon_id, product_id, change_amount, stock_after, reason, type, reference_no)
-       SELECT $1, $2, $3, p.quantity, $4, $5, $6
+         (salon_id, product_id, change_amount, stock_before, stock_after, reason, type, reference_no, created_by)
+       SELECT $1, $2, $3, $7, p.quantity, $4, $5, $6, $8
          FROM inventory_products p
         WHERE p.id = $2 AND p.salon_id = $1
-       RETURNING id, product_id, change_amount, stock_after, reason, type, reference_no, created_at
+       RETURNING id, product_id, change_amount, stock_before, stock_after, reason, type, reference_no, created_by, created_at
      )
-     SELECT i.*, p.name AS product_name, p.sku
+     SELECT i.*, p.name AS product_name, p.sku, u.full_name AS worker_name
        FROM inserted i
-       JOIN inventory_products p ON p.id = i.product_id`,
-    [salon, productId, change, reason, type, referenceNo],
+       JOIN inventory_products p ON p.id = i.product_id
+       LEFT JOIN users u ON u.id = i.created_by`,
+    [salon, productId, change, reason, type, referenceNo, stockBefore, userId],
   );
   return rows[0] ? serializeMovement(rows[0]) : null;
 }
@@ -150,9 +174,11 @@ async function list(req, res) {
 async function movements(req, res) {
   const { rows } = await query(
     `SELECT m.id, m.product_id, p.name AS product_name, p.sku,
-            m.change_amount, m.stock_after, m.reason, m.type, m.reference_no, m.created_at
+            m.change_amount, m.stock_before, m.stock_after, m.reason, m.type,
+            m.reference_no, m.created_at, u.full_name AS worker_name
        FROM inventory_movements m
        JOIN inventory_products p ON p.id = m.product_id
+       LEFT JOIN users u ON u.id = m.created_by
       WHERE m.salon_id = $1
       ORDER BY m.created_at DESC, m.id DESC
       LIMIT 200`,
@@ -218,6 +244,8 @@ async function create(req, res) {
         change: input.quantity,
         reason: 'Opening stock',
         type: 'Stock In',
+        userId: req.user.id,
+        stockBefore: 0,
       })
     : null;
 
@@ -302,6 +330,8 @@ async function update(req, res) {
         change: delta,
         reason: 'Product edit',
         type: delta > 0 ? 'Stock In' : 'Stock Out',
+        userId: req.user.id,
+        stockBefore: existing.quantity,
       })
     : null;
 
@@ -340,15 +370,17 @@ async function adjust(req, res) {
     );
     const moved = await client.query(
       `INSERT INTO inventory_movements
-         (salon_id, product_id, change_amount, stock_after, reason, type)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, product_id, change_amount, stock_after, reason, type, reference_no, created_at`,
-      [salon, productId, input.change, nextQuantity, input.reason, input.type],
+         (salon_id, product_id, change_amount, stock_before, stock_after, reason, type, created_by)
+       VALUES ($1, $2, $3, $7, $4, $5, $6, $8)
+       RETURNING id, product_id, change_amount, stock_before, stock_after, reason, type, reference_no, created_by, created_at`,
+      [salon, productId, input.change, nextQuantity, input.reason, input.type,
+        product.quantity, req.user.id],
     );
     movement = serializeMovement({
       ...moved.rows[0],
       product_name: product.name,
       sku: product.sku,
+      worker_name: req.user.full_name ?? null,
     });
     await client.query('COMMIT');
   } catch (err) {
@@ -359,6 +391,64 @@ async function adjust(req, res) {
   }
 
   res.json({ product: await fetchProduct(salon, productId), movement });
+}
+
+// POST /api/v1/inventory/products/:id/count — T24 quick stock count.
+// Body: { counted: integer ≥ 0, reason: string }. The correction records
+// before, after, reason and the counting worker on the movement trail; a
+// count equal to the current stock changes nothing (still 200).
+async function count(req, res) {
+  const productId = parseProductId(req.params.id);
+  const salon = salonId(req);
+  const input = validateCount(req.body);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT id, name, sku, quantity FROM inventory_products WHERE id = $1 AND salon_id = $2 FOR UPDATE',
+      [productId, salon],
+    );
+    const product = rows[0];
+    if (!product) {
+      throw new ApiError(404, 'Product not found.', { code: 'PRODUCT_NOT_FOUND' });
+    }
+
+    if (product.quantity === input.counted) {
+      await client.query('COMMIT');
+      return res.json({
+        product: await fetchProduct(salon, productId),
+        movement: null,
+        message: 'Count matches the current stock — nothing to correct.',
+      });
+    }
+
+    await client.query(
+      'UPDATE inventory_products SET quantity = $1, is_draft = false, updated_at = now() WHERE id = $2 AND salon_id = $3',
+      [input.counted, productId, salon],
+    );
+    const moved = await client.query(
+      `INSERT INTO inventory_movements
+         (salon_id, product_id, change_amount, stock_before, stock_after, reason, type, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, 'Adjustment', $7)
+       RETURNING id, product_id, change_amount, stock_before, stock_after, reason, type, reference_no, created_by, created_at`,
+      [salon, productId, input.counted - product.quantity, product.quantity,
+        input.counted, input.reason, req.user.id],
+    );
+    const movement = serializeMovement({
+      ...moved.rows[0],
+      product_name: product.name,
+      sku: product.sku,
+      worker_name: req.user.full_name ?? null,
+    });
+    await client.query('COMMIT');
+    res.json({ product: await fetchProduct(salon, productId), movement });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 /** DELETE /api/v1/inventory/products/:id */
@@ -377,4 +467,4 @@ async function remove(req, res) {
   res.json({ message: 'Product deleted.' });
 }
 
-module.exports = { list, movements, create, update, adjust, remove };
+module.exports = { list, movements, create, update, adjust, count, remove };

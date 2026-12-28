@@ -4,6 +4,9 @@ const { fail } = require('./servicesValidation');
 
 const CATEGORIES = ['Hair Care', 'Skin Care', 'Salon Essentials', 'Waxing'];
 const UNITS = ['Bottle', 'Jar', 'Box', 'Pack', 'Tin', 'Piece', 'Tube'];
+// T24: retail vs salon-use, and content measures for the dual-unit count.
+const USAGE_TYPES = ['sell', 'service', 'both'];
+const CONTENT_UNITS = ['ml', 'l', 'g', 'kg'];
 const TAX_RATES = ['0% GST', '5% GST', '12% GST', '18% GST', '28% GST'];
 const MOVEMENT_TYPES = ['Stock In', 'Stock Out', 'Adjustment', 'Transfer'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -121,6 +124,53 @@ function checkFields(fieldErrors, body, patch, { requireAll }) {
   if (requireAll || has(body, 'shelfLifeDays')) {
     patch.shelfLifeDays = nonNegative(fieldErrors, 'shelfLifeDays', str(body, 'shelfLifeDays'), 'shelf life', 0, { integer: true });
   }
+  // T24: usage type — sell to customers, use in service, or both.
+  if (requireAll || has(body, 'usageType')) {
+    patch.usageType = str(body, 'usageType') || 'sell';
+    if (!USAGE_TYPES.includes(patch.usageType)) {
+      fieldErrors.usageType = 'Choose how this product is used.';
+    }
+  }
+  // T24: content size (dual-unit count) — the pair must be complete or
+  // absent; incompatible/half-specified units cannot be mixed.
+  if (requireAll || has(body, 'contentQuantity') || has(body, 'contentUnit')) {
+    const quantityRaw = has(body, 'contentQuantity') ? str(body, 'contentQuantity') : undefined;
+    const unitRaw = has(body, 'contentUnit') ? str(body, 'contentUnit') : undefined;
+    const quantity = quantityRaw === undefined ? patch.contentQuantity
+      : quantityRaw === '' ? null : Number(quantityRaw);
+    const unit = unitRaw === undefined ? patch.contentUnit
+      : unitRaw === '' ? null : unitRaw;
+    if (quantity !== null && quantity !== undefined) {
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        fieldErrors.contentQuantity = 'Enter a valid content size (greater than zero).';
+      }
+    }
+    if (unit !== null && unit !== undefined && !CONTENT_UNITS.includes(unit)) {
+      fieldErrors.contentUnit = 'Choose ml, l, g or kg.';
+    }
+    const quantityMissing = quantity === null || quantity === undefined;
+    const unitMissing = unit === null || unit === undefined;
+    if (quantityMissing !== unitMissing) {
+      fieldErrors.contentQuantity = 'Content size needs both a number and a unit (or neither).';
+      fieldErrors.contentUnit = 'Content size needs both a number and a unit (or neither).';
+    }
+    patch.contentQuantity = quantity === undefined ? undefined : quantity;
+    patch.contentUnit = unit === undefined ? undefined : unit;
+  }
+  // T24: pack conversion — base units per purchase pack.
+  if (requireAll || has(body, 'packSize')) {
+    const packRaw = str(body, 'packSize');
+    if (packRaw === '') {
+      patch.packSize = 1;
+    } else {
+      const pack = Number(packRaw);
+      if (!Number.isInteger(pack) || pack < 1) {
+        fieldErrors.packSize = 'Pack size must be a whole number of 1 or more.';
+      } else {
+        patch.packSize = pack;
+      }
+    }
+  }
   if (requireAll || has(body, 'isDraft')) {
     patch.isDraft = bool(body, 'isDraft', false);
   }
@@ -164,12 +214,30 @@ function validateAdjustment(body = {}) {
   return { change, reason, type };
 }
 
+/** POST /api/v1/inventory/products/:id/count — { counted, reason } (T24). */
+function validateCount(body = {}) {
+  const fieldErrors = {};
+  const counted = Number(body.counted);
+  if (!Number.isInteger(counted) || counted < 0) {
+    fieldErrors.counted = 'Enter the counted stock as a whole number (0 or more).';
+  }
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (!reason || reason.length > 300) {
+    fieldErrors.reason = 'Enter a reason for the correction (1–300 characters).';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { counted, reason };
+}
+
 module.exports = {
   validateCreateProduct,
   validateUpdateProduct,
   validateAdjustment,
+  validateCount,
   CATEGORIES,
   UNITS,
+  USAGE_TYPES,
+  CONTENT_UNITS,
   TAX_RATES,
   MOVEMENT_TYPES,
 };
