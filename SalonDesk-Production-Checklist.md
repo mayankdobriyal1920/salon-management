@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 25
+- Successfully verified: 26
 - In progress: 0
-- Pending: 34
+- Pending: 33
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T27
-- Last verified task: T26
-- Next eligible task: T27 (staff attendance and shifts — attendanceController exists; audit against criteria)
-- Completion percentage: 41.7% (25/60)
-- Last updated: 2026-12-28 12:00 IST
+- Current task: T28
+- Last verified task: T27
+- Next eligible task: T28 (explain commission and tips — commissionController exists; audit against criteria)
+- Completion percentage: 43.3% (26/60)
+- Last updated: 2026-12-28 12:29 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -58,6 +58,11 @@
 
 - T26 completed and verified: replay-safe purchase receipts (client `receiptRef` unique per salon), explicit over-receipt handling (409 default / flagged acceptance), delivery-vs-payment separation via T22 supplier-payment links, receipt audit trail, Stock In shortcut, low-stock/expiry filters and reorder list with automatic alert clearing. The A04 double-receipt defect class is proven impossible; E06 arithmetic (2+4−1+6=11) also covered.
 - 9 integration tests (136/136 total). Two defects fixed during implementation (items CHECK cap → migration 047; date+param cast).
+
+### Session note (2026-12-28, ninth session — T27)
+
+- T27 completed and verified: one-tap check-in/break/check-out with duplicate prevention, leave + breaks blocking NEW same-day bookings (flagged appointments never cancelled), owner-only corrections with audit trail, CSV export agreeing with the daily view.
+- 8 integration tests (144/144 total). Test-side bugs found and fixed during implementation (nested vs top-level customer fields, Date serialization, ambiguous `id` column in export, JSON-then-text body consumption).
 
 ### Session note (2026-12-28)
 
@@ -842,13 +847,34 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
 ## Before enabling each module · Keep advanced work out of the default flow
 
-- [ ] **T27 · Make staff attendance and shifts useful**
+- [x] **T27 · Make staff attendance and shifts useful**
 
   Availability should match who is working.
 
   **AI prompt** — Add one-tap check-in, break and checkout, leave, roster exceptions and authorised corrections. Show the next appointment before removing availability. Keep staff documents in a separate restricted area.
 
   **Check when** — Duplicate check-in is prevented. Leave and breaks change new availability. Existing customers are flagged for reassignment. Attendance exports agree with the daily view.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 12:29 IST
+  - Build / Commit: `feat/google-login` @ `ed6699d`
+  - Audit first: attendance existed as a simple daily upsert (migration 015: one row per staff per date, status present/late/leave/absent, free-text times). T27 gaps: one-tap timed actions, duplicate prevention, leave/break availability enforcement, reassignment flags, corrections, export.
+  - Implementation:
+    - Migration `048_attendance_actions.sql`: attendance gains check-in_at, break_started_at, break_ended_at, break_minutes, check_out_at, corrected_by, corrected_at, correction_reason; new `staff_leave` table (date ranges); `appointments.flagged_for_reassignment` flag.
+    - POST /attendance/action — check-in / break-start / break-end / check-out with guards: duplicate check-in → 409 CHECKIN_EXISTS, break without check-in → 409, check-out during break → 409 ON_BREAK. Active break pauses NEW same-day bookings (booking path check); leave blocks them entirely.
+    - POST /attendance/leave — records a leave date range, flags existing non-cancelled appointments for reassignment (returned to owner, never cancelled), GET /attendance/leave lists with filters, DELETE removes.
+    - PATCH /attendance/:id/correction — owner/admin only (new attendance_corrections permission group); reason mandatory; corrected_by/corrected_at/correction_reason audit fields recorded.
+    - GET /attendance/export?day= — CSV from the SAME records as the daily view (export and screen always agree).
+    - Booking path (create/update) enforces leave/break availability for NEW bookings: leave → 409 STAFF_ON_LEAVE; active break → 409 STAFF_ON_BREAK; existing flagged appointments remain editable.
+  - Files modified: `backend/db/migrations/048_attendance_actions.sql` (new), `backend/controllers/attendanceController.js`, `backend/controllers/appointmentController.js`, `backend/utils/attendanceValidation.js`, `backend/middleware/authorize.js`, `backend/routes/attendance.js`, `backend/test/integration/attendance-actions.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (attendance-actions.test.js + full suite)
+  - Test results: unit 28/28 pass · integration **144/144** pass (136 baseline + 8 new)
+  - Acceptance criteria: duplicate check-in prevented ✅ · leave and breaks change new availability ✅ · existing appointments flagged for reassignment (never cancelled) ✅ · attendance exports agree with daily view ✅
+  - Regression result: Passed — full suite green (144/144); no frontend changes this task (build/lint untouched since T22).
+  - Evidence: `backend/test/integration/attendance-actions.test.js` (8 tests); commit `ed6699d`.
+  - Remaining risks: attendance UI (check-in screen, leave planner, export button) not built (backend-first pattern); shift/roster display not yet built; corrections UI deferred.
 
 - [ ] **T28 · Explain commission and tips**
 
