@@ -29,6 +29,7 @@ const dayCloseRoute = require('./dayClose');
 const settingsRoute = require('./settings');
 const reportRoute = require('./reports');
 const dashboardRoute = require('./dashboard');
+const dataRoute = require('./data');
 
 const router = Router();
 
@@ -164,6 +165,13 @@ router.use(
   authorize('dashboard'),
   dashboardRoute
 );
+router.use(
+  '/api/v1/data',
+  requireAuth,
+  authorize('reports'),
+  dataRoute
+);
+
 // Kept for older integrations that call /auth directly.
 router.use('/auth', authRoute);
 

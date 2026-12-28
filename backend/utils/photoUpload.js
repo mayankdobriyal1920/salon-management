@@ -101,4 +101,43 @@ function fieldsOnly() {
   };
 }
 
-module.exports = { imageUpload, documentUpload, fieldsOnly };
+/** Multipart CSV upload middleware (single named field, up to 5 MB). */
+function csvUpload(field) {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+    fileFilter: (_req, file, cb) => {
+      const isCsv =
+        file.mimetype === 'text/csv' ||
+        file.mimetype === 'application/csv' ||
+        file.mimetype === 'application/vnd.ms-excel' ||
+        file.originalname.toLowerCase().endsWith('.csv');
+      if (isCsv) return cb(null, true);
+      cb(
+        new ApiError(400, 'Invalid file type. Upload a CSV file.', {
+          code: 'INVALID_FILE_TYPE',
+        })
+      );
+    },
+  });
+
+  return (req, res, next) => {
+    upload.single(field)(req, res, (err) => {
+      if (err) {
+        const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+        return next(
+          new ApiError(
+            400,
+            tooLarge
+              ? `File must be ${5 * 1024 * 1024 / (1024 * 1024)} MB or smaller.`
+              : 'File upload failed.',
+            { code: tooLarge ? 'FILE_TOO_LARGE' : 'INVALID_FILE' }
+          )
+        );
+      }
+      next();
+    });
+  };
+}
+
+module.exports = { imageUpload, documentUpload, fieldsOnly, csvUpload };
