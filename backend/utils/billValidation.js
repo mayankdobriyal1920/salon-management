@@ -89,6 +89,19 @@ function validateBill(body = {}) {
     fieldErrors.idempotency_key = 'Idempotency key must be 255 characters or fewer.';
   }
 
+  // T17: change due for exact-cash collection ("received ₹700 for a ₹650
+  // bill shows ₹50 change"). Optional; only written when provided so held
+  // -bill updates never reset it.
+  let changeDue;
+  if (body.changeDue !== undefined && body.changeDue !== null && body.changeDue !== '') {
+    const changeDueRaw = Number(body.changeDue);
+    if (!Number.isFinite(changeDueRaw) || changeDueRaw < 0) {
+      fieldErrors.changeDue = 'Change due must be zero or more.';
+    } else {
+      changeDue = Math.round(changeDueRaw * 100) / 100;
+    }
+  }
+
   // Optional link to an identified customer for dues/credit tracking (T19).
   // Guest bills simply omit it.
   let customerId = null;
@@ -113,6 +126,7 @@ function validateBill(body = {}) {
     customerPhone: customerPhone || null,
     notes: notes || null,
     queueNumber,
+    changeDue,
     customerId,
     idempotency_key: idempotencyKey || null,
   };

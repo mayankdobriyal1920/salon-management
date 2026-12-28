@@ -141,6 +141,14 @@ async function priceLines(salon, input) {
     discountableSubtotal += lineSubtotal;
     lines.push({ type: 'addon', id: entry.id, name, price: unit, quantity: entry.quantity, lineSubtotal });
   }
+  // T16: an excessive discount is rejected, never silently clamped into a
+  // 100%-off bill.
+  if (input.discount > discountableSubtotal) {
+    throw new ApiError(400, 'Validation failed', {
+      code: 'VALIDATION_ERROR',
+      fieldErrors: { discount: 'Discount cannot be more than the bill amount.' },
+    });
+  }
   const discount = Math.min(input.discount, discountableSubtotal);
   const taxableBase = subtotal - discount;
 
@@ -543,14 +551,17 @@ async function recordPayment(req, res) {
     }
     const bill = rows[0];
 
-    // Insert payment record.
+    // Insert payment record. T17: cash and card are collected at the
+    // counter, so recording them confirms immediately. UPI stays pending
+    // until manually confirmed (a QR display is never a payment).
+    const paymentState = method === 'upi' ? 'pending' : 'confirmed';
     let paymentId;
     try {
       const { rows: paymentRows } = await client.query(
-        `INSERT INTO bill_payments (bill_id, method, amount, status, idempotency_key)
-         VALUES ($1, $2, $3, 'pending', $4)
+        `INSERT INTO bill_payments (bill_id, method, amount, status, paid_at, idempotency_key)
+         VALUES ($1, $2, $3, $4, CASE WHEN $4 = 'pending' THEN NULL ELSE now() END, $5)
          RETURNING id`,
-        [billId, method, amountNum, idempotencyKey]
+        [billId, method, amountNum, paymentState, idempotencyKey]
       );
       paymentId = paymentRows[0].id;
     } catch (err) {
@@ -581,21 +592,18 @@ async function recordPayment(req, res) {
       throw err;
     }
 
-    // Calculate total paid so far for this bill (confirmed only).
+    // T17 fix: settlement is based on ALL confirmed payments for the bill
+    // (previously only the current payment counted, so split tenders like
+    // ₹200 cash + ₹450 UPI never settled a ₹650 bill).
     const { rows: paidRows } = await client.query(
       `SELECT COALESCE(SUM(amount), 0) as total_paid FROM bill_payments
        WHERE bill_id = $1 AND status = 'confirmed'`,
       [billId]
     );
-    const totalPaid = Number(paidRows[0].total_paid) + amountNum;
+    const totalPaid = Number(paidRows[0].total_paid);
 
     // Determine new bill payment status.
-    let billPaymentStatus = 'pending';
-    if (totalPaid >= bill.total) {
-      billPaymentStatus = 'confirmed';
-    } else if (totalPaid > 0) {
-      billPaymentStatus = 'pending';
-    }
+    const billPaymentStatus = totalPaid >= Number(bill.total) ? 'confirmed' : 'pending';
 
     // Update bill payment status.
     await client.query(
@@ -606,12 +614,12 @@ async function recordPayment(req, res) {
     await client.query('COMMIT');
     res.status(201).json({
       payment: {
-        id: paymentId,
+        id: String(paymentId),
         salon_id: id,
         bill_id: billId,
         method,
         amount: amountNum,
-        status: 'pending',
+        status: paymentState,
       },
       bill: {
         id: billId,
@@ -641,6 +649,93 @@ async function remove(req, res) {
   res.json({ message: 'Bill deleted.' });
 }
 
+/** Shared T17 payment-state transition (confirm / fail).
+ *
+ * Only a pending payment moves; the transition is idempotent (repeating it
+ * returns the current state) and the bill's payment_status is recomputed
+ * from ALL confirmed payments, so a failed or pending UPI leaves the
+ * outstanding balance visible.
+ */
+async function transitionPayment(req, res, targetStatus) {
+  const billId = Number(req.params.id);
+  const paymentId = Number(req.params.paymentId);
+  if (!Number.isInteger(billId) || billId <= 0
+    || !Number.isInteger(paymentId) || paymentId <= 0) {
+    throw new ApiError(400, 'Invalid id.', { code: 'INVALID_ID' });
+  }
+  const id = salonId(req);
+
+  const { rows: billRows } = await query(
+    'SELECT id, total FROM bills WHERE id = $1 AND salon_id = $2',
+    [billId, id],
+  );
+  if (!billRows[0]) {
+    throw new ApiError(404, 'Bill not found.', { code: 'BILL_NOT_FOUND' });
+  }
+  const { rows: paymentRows } = await query(
+    `SELECT id, bill_id, method, amount, status FROM bill_payments
+      WHERE id = $1 AND bill_id = $2`,
+    [paymentId, billId],
+  );
+  if (!paymentRows[0]) {
+    throw new ApiError(404, 'Payment not found.', { code: 'PAYMENT_NOT_FOUND' });
+  }
+
+  // Idempotent flip: only a pending payment moves to the target status.
+  await query(
+    `UPDATE bill_payments
+        SET status = $2,
+            paid_at = CASE WHEN $2 = 'confirmed' THEN now() ELSE paid_at END
+      WHERE id = $1 AND status = 'pending'`,
+    [paymentId, targetStatus],
+  );
+
+  const { rows: confirmedRows } = await query(
+    `SELECT COALESCE(SUM(amount), 0) AS total_confirmed
+       FROM bill_payments
+      WHERE bill_id = $1 AND status = 'confirmed'`,
+    [billId],
+  );
+  const totalConfirmed = Number(confirmedRows[0].total_confirmed);
+  const paymentStatus = totalConfirmed >= Number(billRows[0].total) ? 'confirmed' : 'pending';
+  await query('UPDATE bills SET payment_status = $1 WHERE id = $2', [paymentStatus, billId]);
+
+  const { rows: payment } = await query(
+    `SELECT id, bill_id, method, amount, status, paid_at FROM bill_payments WHERE id = $1`,
+    [paymentId],
+  );
+  res.json({
+    payment: {
+      id: String(payment[0].id),
+      bill_id: String(payment[0].bill_id),
+      method: payment[0].method,
+      amount: Number(payment[0].amount),
+      status: payment[0].status,
+      paidAt: payment[0].paid_at,
+    },
+    bill: { id: billId, paymentStatus },
+  });
+}
+
+/** POST /api/v1/bills/:id/payments/:paymentId/confirm — T17.
+ *
+ * Manually confirms a recorded payment (e.g. a UPI transfer the staff
+ * verified in their payment app). Until confirmed, a payment leaves the
+ * bill visibly pending; only the remaining amount should be retried.
+ */
+async function confirmPayment(req, res) {
+  return transitionPayment(req, res, 'confirmed');
+}
+
+/** POST /api/v1/bills/:id/payments/:paymentId/fail — T17.
+ *
+ * Marks a pending payment as failed (e.g. UPI declined at the customer's
+ * end). The bill keeps its visible outstanding balance for retry.
+ */
+async function failPayment(req, res) {
+  return transitionPayment(req, res, 'failed');
+}
+
 module.exports = {
   list,
   listHolds,
@@ -650,5 +745,7 @@ module.exports = {
   updateHold,
   finalizeHold,
   recordPayment,
+  confirmPayment,
+  failPayment,
   remove,
 };
