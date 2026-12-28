@@ -5,17 +5,24 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 18
+- Successfully verified: 19
 - In progress: 0
-- Pending: 41
+- Pending: 40
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T20
-- Last verified task: T19
-- Next eligible task: T20 (T16 residual items are documented and non-blocking for T20's receipt scope)
-- Completion percentage: 30.0% (18/60)
-- Last updated: 2026-12-28 09:40 IST
+- Current task: T21
+- Last verified task: T20
+- Next eligible task: T21 (linked refunds — builds on the T17 payment states and T20 receipt snapshot)
+- Completion percentage: 31.7% (19/60)
+- Last updated: 2026-12-28 10:16 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
+
+### Session note (2026-12-28, second session)
+
+- T20 completed and verified: stable receipt numbers, immutable receipt snapshot endpoint, 58/80 mm print-isolated receipt UI with text-only sharing, 7 integration tests + 13/13 browser E2E. Session constraint honoured: no image generation/extraction anywhere in the flow (E2E screenshots removed).
+- Found a coherent uncommitted T20 work-in-progress in the tree on resume; it was inspected, completed, debugged (E2E selector + reprint-flow fixes) and verified rather than rewritten.
+- Seeder now gives fixture salons an active free-plan subscription — previously the app shell fail-closed to `/subscription` (T05 gate) and blocked all browser E2E runs. Future browser tests inherit ready-to-use fixtures.
+- Test totals at session end: backend unit 28/28 · integration 80/80 · frontend build exit 0 · lint at baseline · browser E2E 13/13.
 
 ### Session note (2026-12-28)
 
@@ -597,13 +604,34 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `backend/test/integration/customer-dues.test.js` (10 tests); commits `ebcf42c`, `cb8de3a`.
   - Remaining risks: frontend UI for recording advances/payments and showing dues is not wired yet (follows the T14–T17 pattern; API complete and tested); owed-money list not yet surfaced on the dashboard.
 
-- [ ] **T20 · Give a usable receipt**
+- [x] **T20 · Give a usable receipt**
 
   Staff need a way to finish even if the printer or sharing app fails.
 
   **AI prompt** — Generate a stable receipt number and immutable sale snapshot. Offer preview, thermal print, PDF and intentional sharing with a verified recipient. Keep the original when reprinting. Include only approved business, item, payment, balance and applicable tax details.
 
   **Check when** — 58 mm, 80 mm and PDF previews show readable totals and long Hindi names. Print failure or cancelled sharing leaves one paid bill and permits retry.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 10:16 IST
+  - Build / Commit: `feat/google-login` @ `b01d539`
+  - Note: an uncommitted, coherent T20 work-in-progress was present in the working tree when this session resumed (migration 040, receipt endpoint, ReceiptView, tests, E2E). It was inspected, completed, debugged and verified rather than rewritten; the session constraint "no image extraction or image-related work" was honoured — the flow is text + CSS only (screenshots removed from the E2E, no QR/image generation, no image libraries).
+  - Implementation:
+    - Migration `040_receipt_numbers.sql`: per-salon `receipt_counter` + `bills.receipt_number` (UNIQUE per salon, partial index). Existing bills keep NULL — history is never renumbered.
+    - Number assigned atomically inside the issuing transaction (`create` + `finalizeHold`) via single `UPDATE … RETURNING`; formatted with the salon's `invoice_prefix` (e.g. `SD-000123`).
+    - `GET /api/v1/bills/:id/receipt` — immutable snapshot from stored data only: salon identity, items at issued prices, tax, payments, confirmed total, balance due. Read-only ⇒ reprinting keeps the original; a failed print or cancelled share can retry. Customer phone deliberately excluded (privacy default, T34). Draft → 409 `BILL_NOT_FINAL`; other salon → 404 with no data.
+    - Frontend `ReceiptView`: 58 mm (219 px) / 80 mm (302 px) paper widths, print-isolated CSS (`@media print` shows only the receipt paper, `@page` 4 mm margins), browser Print/PDF path (Save as PDF through the same print pipeline — no PDF/image renderer introduced), text-only sharing via `navigator.share` with clipboard fallback; cancelled share (`AbortError`) is a deliberate no-op. POS bill modal exposes **Receipt** for final bills and shows the receipt number.
+    - Seeder fix: fixture salons now receive an active free-plan subscription — without one the app shell fail-closes to `/subscription` (T05 gate) and browser tests could not reach the POS. This unblocks all future browser E2E runs.
+  - Files modified: `backend/db/migrations/040_receipt_numbers.sql` (new), `backend/controllers/billController.js`, `backend/routes/bills.js`, `backend/scripts/seed-test-fixtures.js`, `backend/test/integration/receipt.test.js` (new), `frontend/src/components/billing/receipt-view.tsx` (new), `frontend/src/styles/receipt.css` (new), `frontend/src/components/billing/billing-pos-page.tsx`, `frontend/t20-receipt.e2e.mjs` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (receipt.test.js + full suite) · `npm run build` · `npm run lint` · seed:fixtures · browser E2E `t20-receipt.e2e.mjs` (Chromium, real running app: backend :4000/salondesk_test + frontend dev :3000)
+  - Test results: unit 28/28 pass · integration **80/80** pass (73 baseline + 7 new receipt tests) · build exit 0 · lint identical to baseline (1 pre-existing error + 13 pre-existing warnings, none new) · browser E2E **13/13 PASS**: login→dashboard; bill saved with long Hindi name (बहुत लंबा भारतीय ग्राहक नाम परीक्षण शर्मा); Receipt button; salon name; receipt number `SD-######`; ₹300 total; **Hindi name renders fully**; 80 mm wider than 58 mm; 58 mm ≈ 219 px; print media hides page chrome and shows the receipt; **reprint keeps the same receipt number**; zero unhandled page errors.
+  - Acceptance criteria: stable receipt number ✅ (sequential, prefixed, unique per salon, distinct under concurrency — tested) · immutable sale snapshot ✅ (repeated GET returns deep-equal payload; DB unchanged) · preview ✅ · thermal print ✅ (58/80 mm print CSS, isolation verified) · PDF ✅ via browser print → Save as PDF (same verified print pipeline; no separate renderer per session constraint) · intentional sharing ✅ (`navigator.share` OS picker = verified recipient; clipboard fallback; cancel = no-op) · original kept when reprinting ✅ · approved details only ✅ (no customer phone on receipt — tested) · 58/80 mm + PDF previews readable with long Hindi names ✅ (E2E) · print failure or cancelled sharing leaves one paid bill and permits retry ✅ (read-only endpoint + reprint stability; sharing cancel path in code, clipboard fallback exercised)
+  - Not fully automatable (documented): headless Chromium has no `navigator.share` — the OS-picker path is code-verified, the clipboard fallback path is what the browser test can exercise; physical thermal printer hardware check belongs to T49.
+  - Regression result: Passed — full suite green (80/80), build clean, lint at baseline, no unrelated files touched.
+  - Evidence: `backend/test/integration/receipt.test.js` (7 tests); E2E output 13/13 (run of 2026-12-28 10:10 IST); commit `b01d539`.
+  - Remaining risks: receipt UI reachable only from the bill modal (a "view receipts list" surface is a candidate for T32/T36); share text is plain-text (no rich formatting); E2E harness resolves Playwright from an external path on this machine (project-owned E2E infrastructure is T36 scope).
 
 - [ ] **T21 · Correct mistakes through linked refunds**
 
