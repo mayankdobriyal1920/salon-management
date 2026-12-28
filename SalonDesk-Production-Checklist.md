@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 23
+- Successfully verified: 24
 - In progress: 0
-- Pending: 36
+- Pending: 35
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T25
-- Last verified task: T24
-- Next eligible task: T25 (deduct stock at the right moment — consumes T24's usage_type; bills gain product lines, closing E03's adaptation and enabling T21's resellable-goods question)
-- Completion percentage: 38.3% (23/60)
-- Last updated: 2026-12-28 11:31 IST
+- Current task: T26
+- Last verified task: T25
+- Next eligible task: T26 (receive partial purchases and reorder — PO receipts consume T24's pack_size and T25's movement types; supplier payments link via T22's purchase_order_id)
+- Completion percentage: 40.0% (24/60)
+- Last updated: 2026-12-28 11:48 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -47,6 +47,12 @@
 
 - T24 completed and verified: usage types (sell/service/both), pack conversion, dual-unit content counts with a pair constraint (incompatible units can't be half-specified), and quick stock counts recording before/after/reason/worker. All movement write paths now carry `stock_before` + acting worker.
 - 8 integration tests (117/117 total). E03's product-line gap closes with T25 (bills gaining product lines), which also unblocks T21's resellable-goods question.
+
+### Session note (2026-12-28, seventh session — T25)
+
+- T25 completed and verified: bills gain product lines (stock deducts at finalize, never on holds); service recipes consume on appointment completion with exactly-once movement-reference guards; editable actual amounts; visible shortage policy (clamp + stockAlerts, never blocking); Wastage/Damage/Return movement types; derived `contentRemaining`. The full checklist scenario (1,000 − 20 − 500 = 480 ml; retry 480; return 980; cancel zero) is proven by tests.
+- 10 integration tests (127/127 total). One implementation bug (consumeRecipe client param) caught by tests and fixed pre-commit.
+- E03's product-line adaptation is now obsolete — future reconciliation runs (T46) can use real product lines.
 
 ### Session note (2026-12-28)
 
@@ -772,13 +778,33 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `backend/test/integration/inventory-usage.test.js` (8 tests); commit `5c2d2a6`.
   - Remaining risks: product-form UI fields (usage type, content size, pack size) and the count screen are not built yet (backend-first pattern); `pack_size` consumption by purchase receipts lands with T26; stock consumption **at service completion** (the "Use in service" side) lands with T25 — this task provides the classification, T25 the deduction.
 
-- [ ] **T25 · Deduct stock at the right moment**
+- [x] **T25 · Deduct stock at the right moment**
 
   A sale and an internal service should not consume the same item twice.
 
   **AI prompt** — Link retail lines to completed sales and optional service recipes to service completion. Make actual quantity editable. Record wastage, damaged stock and returns separately. Define a visible shortage policy and safe correction path.
 
   **Check when** — From 1,000 ml, consume 20 ml and sell one 500 ml bottle to leave 480 ml. A retry leaves 480. Returning the unopened bottle restores 980. Cancelling an unstarted service consumes zero.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 11:48 IST
+  - Build / Commit: `feat/google-login` @ `8925364`
+  - Implementation:
+    - Migration `045_stock_deduction.sql`: `bill_items` gains **'product'** lines; `inventory_movements` gains `content_change` (partial content usage, NULL on whole-unit moves) plus **'Wastage'/'Damage'/'Return'** types (additive CHECK extension); `service_recipes` table (service → product + amount, unique per pair).
+    - **`utils/stockConsumption.js`** — the shared engine: exactly-once consumption via stable movement references (`SALE:{billId}`, `APPT:{appointmentId}:{productId}`) with a pre-check guard inside the caller's transaction, so retries, re-finalize and re-completion are no-ops. **Visible shortage policy**: billing/completion are never blocked by missing stock — consumption clamps to what is available, records the movement (including zero-change rows when nothing was available, so the trail shows the attempt), and reports `stockAlerts` for the UI. The safe correction path afterwards is the T24 stock count / adjustment (reason-recorded).
+    - **Bills**: product lines priced at catalogue selling price (not discountable; draft products unselectable). Stock deducts when the bill becomes **final** (inside the create/finalizeHold transactions) — holds never deduct. This closes E03's product-line gap.
+    - **Appointments**: completing consumes each booked service's recipes exactly once; staff can record the **actual amount used** (`consumption` overrides on the completion request); cancelled/no-show consume zero; shortages reported as `stockAlerts`.
+    - **Recipes CRUD** under `/api/v1/inventory/recipes` (owner/admin): whole-unit products require whole-unit amounts (fractional rejected 400); duplicate pair → 409.
+    - **Derived remaining**: `contentRemaining = quantity × content − partial consumption` computed from movements (never stored, cannot drift): 2×500−20=980 → after selling one bottle 1×500−20=**480** → return restores 2×500−20=**980**.
+  - Files modified: `backend/db/migrations/045_stock_deduction.sql` (new), `backend/utils/stockConsumption.js` (new), `backend/utils/billValidation.js`, `backend/utils/inventoryValidation.js`, `backend/controllers/billController.js`, `backend/controllers/appointmentController.js`, `backend/controllers/inventoryProductController.js`, `backend/routes/inventory.js`, `backend/test/integration/stock-deduction.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (stock-deduction.test.js + full suite)
+  - Test results: unit 28/28 pass · integration **127/127** pass (117 baseline + 10 new). All four checklist scenarios proven: **1,000 − 20 − 500 = 480** ✅ · retry leaves 480 (re-finalize 409 + double-completion guard) ✅ · **return restores 980** ✅ · **cancel consumes zero** ✅. Also: editable actuals (override 35 ml) ✅ · holds never deduct ✅ · shortage clamp + `stockAlerts` (requested 3 / deducted 1 / missing 2, quantity clamped at 0, sale still posts) ✅ · Wastage/Damage/Return separate types ✅ · recipe CRUD + duplicate 409 + whole-unit rule ✅ · draft products unselectable ✅ · salon isolation ✅.
+  - Acceptance criteria: retail lines linked to completed sales ✅ · optional service recipes linked to completion ✅ · actual quantity editable ✅ · wastage/damage/returns recorded separately ✅ · visible shortage policy + safe correction path ✅ · no double consumption across the two channels ✅ (one reference guard per event; the same item consumed by both a sale and a service deducts each exactly once — proven by the 480 ml scenario)
+  - Regression result: Passed — full suite green (127/127); no frontend changes this task (build/lint untouched since T22).
+  - Evidence: `backend/test/integration/stock-deduction.test.js` (10 tests); commit `8925364`. One implementation bug (consumeRecipe reading `opts.client` instead of the passed `client`) was caught by the tests and fixed before commit.
+  - Remaining risks: POS product-line picker, recipe management screen and `stockAlerts` surfacing are not built yet (backend-first pattern); refund flow's resellable-goods question (T21) can now use 'Return' movements when its UI lands; T46's independent ledger must cover both consumption channels.
 
 - [ ] **T26 · Receive partial purchases and reorder**
 
