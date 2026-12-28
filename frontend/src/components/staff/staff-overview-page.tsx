@@ -470,7 +470,7 @@ function StaffOverviewPage() {
         <section className="st-card">
           <header className="st-card-head">
             <h2><BarChart3 aria-hidden="true" /> Staff Performance <small>({perfPeriod ? periodLabel(perfPeriod) : "This Month"})</small></h2>
-            <button type="button" className="st-link" onClick={() => router.push("/staff/performancea")}>
+            <button type="button" className="st-link" onClick={() => router.push("/staff/performance")}>
               View Report <ArrowRight aria-hidden="true" />
             </button>
           </header>
