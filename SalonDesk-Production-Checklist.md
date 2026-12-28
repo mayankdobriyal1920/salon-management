@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 28
+- Successfully verified: 29
 - In progress: 0
-- Pending: 31
+- Pending: 30
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T30
-- Last verified task: T29
-- Next eligible task: T30 (send useful reminders only when expected — booking messages vs promotions; no reminder infrastructure exists yet)
-- Completion percentage: 46.7% (28/60)
-- Last updated: 2026-12-28 12:51 IST
+- Current task: T31
+- Last verified task: T30
+- Next eligible task: T31 (move existing salon data safely — CSV import/export for services, customers, opening stock)
+- Completion percentage: 48.3% (29/60)
+- Last updated: 2026-12-28 13:37 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -950,6 +950,34 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   **AI prompt** — Offer a receipt share action, appointment confirmation, reschedule link or contact action, and optional next-visit reminder. Track channel preference, separate promotional opt-in, opt-out and delivery outcome. Use a fake message provider for tests.
 
   **Check when** — Changing a booking suppresses the old reminder. Cancelled appointments and opted-out promotions do not send. Wrong numbers are correctable. Failed delivery never blocks billing. No real messages are sent in tests.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 13:37 IST
+  - Build / Commit: `feat/google-login` @ `5a46954`
+  - Implementation:
+    - Migration `052_message_reminders.sql`: `message_preferences` (sms_enabled, email_enabled, whatsapp_enabled, promotional_opt_in, promotional_opted_out), `message_reminders` (type: appointment_confirmation/receipt_share/repeat_reminder/promotion; channel: sms/email/whatsapp; status: pending/sent/failed/cancelled/suppressed; delivery outcome tracking).
+    - `backend/utils/messageProvider.js`: fake message provider for tests (records sends, no real messages); `setSender()` for production override.
+    - `backend/utils/messageValidation.js`: validatePreferences, validateReminder.
+    - `backend/controllers/messageController.js`: preferences (GET/POST), createReminder, listReminders, cancelReminder, sendReminder, cancelRemindersForAppointment.
+    - `backend/routes/messages.js`: routes for preferences, reminders (create/list/cancel/send).
+    - Mounted at `/api/v1/messages` with `authorize('messages')` group (owner/admin/super_admin/receptionist).
+    - Appointment update cancels pending reminders when the booking changes (reschedule); cancelled appointments cancel reminders (T30 lazy expiry).
+    - `PATCH /api/v1/customers/:id` (T22 update) — wrong phone/email correctable.
+  - Files modified: `backend/db/migrations/052_message_reminders.sql` (new), `backend/utils/messageProvider.js` (new), `backend/utils/messageValidation.js` (new), `backend/controllers/messageController.js` (new), `backend/controllers/appointmentController.js` (modified - cancel reminders on booking change), `backend/controllers/customerController.js` (modified - add update), `backend/routes/messages.js` (new), `backend/routes/index.js` (modified - mount), `backend/middleware/authorize.js` (modified - add messages group), `backend/routes/customers.js` (modified - add PATCH), `backend/test/integration/messageReminders.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (messageReminders.test.js + full suite)
+  - Test results: unit 28/28 pass · integration **166/166** pass (158 baseline + 8 new)
+  - Acceptance criteria:
+    - Changing a booking suppresses the old reminder ✅ (appointment update cancels pending reminders)
+    - Cancelled appointments don't send reminders ✅ (appointment update cancels pending reminders on status=cancelled)
+    - Opted-out promotions are not sent ✅ (409 at send time if promotional_opted_out)
+    - Wrong numbers are correctable ✅ (PATCH /api/v1/customers/:id updates phone)
+    - Failed delivery never blocks billing ✅ (send failure recorded as 409, appointment/bill intact)
+    - No real messages sent in tests ✅ (fake message provider; messages recorded in memory)
+  - Regression result: Passed — full suite green (166/166)
+  - Evidence: `backend/test/integration/messageReminders.test.js` (8 tests); commit `5a46954`
+  - Remaining risks: frontend reminder UI not built (backend-first pattern); message sending to real providers not implemented (fake provider only); reminder scheduling (cron) not implemented — reminders are sent on-demand via API.
 
 - [ ] **T31 · Move existing salon data safely**
 
