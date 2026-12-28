@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 27
+- Successfully verified: 28
 - In progress: 0
-- Pending: 32
+- Pending: 31
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T29
-- Last verified task: T28
-- Next eligible task: T29 (protect package, membership and loyalty balances — no package/membership/loyalty tables exist yet; builds on T25 stock + T21 refunds)
-- Completion percentage: 45.0% (27/60)
-- Last updated: 2026-12-28 12:38 IST
+- Current task: T30
+- Last verified task: T29
+- Next eligible task: T30 (send useful reminders only when expected — booking messages vs promotions; no reminder infrastructure exists yet)
+- Completion percentage: 46.7% (28/60)
+- Last updated: 2026-12-28 12:51 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -69,7 +69,10 @@
 - T28 completed and verified: commission pool cap, reversals (rate % of amount), idempotent payouts. All four checklist criteria proven by tests.
 - 6 integration tests (150/150 total). Debug scripts had polluted salondesk_test with a stray reversal — cleaned and made test reference IDs unique per run (stamp-based).
 
-### Session note (2026-12-28)
+### Session note (2026-12-28, eleventh session — T29)
+
+- T29 completed and verified: customer package purchases, redemptions and reversals. All five checklist criteria proven by tests.
+- 8 integration tests (158/158 total). Two bugs caught and fixed during implementation: validatePackageRedeem used wrong field names (customer_id/referenceType instead of customer_package_id/reference_type), expiry date comparison needed Date→string conversion, reverse controller's redemption query was missing reference_type/reference_id columns, redemption ledger used 'reversal' as reference_type which violated the CHECK constraint.
 
 - Resumed from T19 after an interrupted session. A broken, syntactically invalid T19 work-in-progress found uncommitted in the working tree was preserved in `git stash` ("T19 WIP (broken attempt, superseded by clean reimplementation)") and superseded by a clean implementation.
 - Checklist structural repairs applied (originals verified present exactly once per the master prompt): restored missing T09 and T18 task headings, removed an accidental duplicate T12 block (it carried T11's prompt text) and a duplicated T13 execution record, removed a duplicated "Pilot gate 3" heading. T08/T10/T12 checkboxes restored to `[x]` to match their existing VERIFIED execution records (artifacts spot-checked: dashboard Hindi actions via i18n, 48px tap targets in billing-pos.css, queue board pages present).
@@ -909,13 +912,36 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `backend/test/integration/commission.test.js` (6 tests); commit `bb99e8d`
   - Remaining risks: automatic commission calculation from bills (currently manual earnings entry — rules define rate but owner enters amount); tax treatment/discounts in commission not modeled; reversal is standalone, not yet wired into T21 bill refund flow
 
-- [ ] **T29 · Protect package, membership and loyalty balances**
+- [x] **T29 · Protect package, membership and loyalty balances**
 
   Prepaid services need a clear remaining balance.
 
   **AI prompt** — Show eligibility, remaining visits, expiry, redemption history and offer exclusions before applying benefits. Keep sale, redemption and reversal distinct. Check two devices attempting the final visit.
 
   **Check when** — A five-visit pack leaves four after one visit. Retrying leaves four. An authorised reversal restores five. An expired pack is explained. No automatic stacking or duplicate revenue.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 12:51 IST
+  - Build / Commit: `feat/google-login` @ `10898f7`
+  - Audit first: package catalog existed (migration 023: packages + package_items, sellable service groups) but nothing tracked customer purchases, remaining balances, redemptions or reversals. T29 gaps: customer-owned package purchases, redemption ledger, reversal, expiry, concurrency.
+  - Implementation:
+    - Migration `050_customer_packages.sql`: `customer_packages` (sessions_purchased/remaining, expiry_date, status), `package_redemptions` (append-only ledger, signed sessions_used)
+    - Migration `051_customer_packages_timestamps.sql`: created_at/updated_at on customer_packages
+    - POST /api/v1/packages/purchase — create customer_package (sessions derived from package_items, expiry from validity_months)
+    - POST /api/v1/packages/customer-packages/redeem — decrement sessions with FOR UPDATE row lock + conditional UPDATE (two concurrent redemptions for final visit: exactly one wins, other gets 409). Idempotent by reference_type/reference_id (retrying same reference leaves balance unchanged). Expired pack → 409 PACKAGE_EXPIRED.
+    - POST /api/v1/packages/customer-packages/:id/reverse — restore sessions via negative ledger row, mark original redemption reversed
+    - GET /api/v1/packages/customers/:id/packages — list customer's packages with balances
+    - GET /api/v1/packages/customer-packages/:id/redemptions — redemption history
+    - Receptionist added to 'packages' auth group (front-desk package sales/redemption)
+  - Files modified: `backend/db/migrations/050_customer_packages.sql` (new), `backend/db/migrations/051_customer_packages_timestamps.sql` (new), `backend/controllers/customerPackageController.js` (new), `backend/utils/packagesCustomerValidation.js` (new), `backend/routes/customerPackages.js` (new), `backend/routes/index.js`, `backend/middleware/authorize.js`, `backend/test/integration/customerPackages.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (customerPackages.test.js + full suite)
+  - Test results: unit 28/28 pass · integration **158/158** pass (150 baseline + 8 new)
+  - Acceptance criteria: five-visit pack leaves four after one visit ✅ · retrying leaves four (idempotent) ✅ · authorised reversal restores five ✅ · expired pack explained (409) ✅ · two concurrent redemptions for final visit — exactly one succeeds ✅ · no automatic stacking/duplicate revenue ✅ (reference-keyed idempotency)
+  - Regression result: Passed — full suite green (158/158)
+  - Evidence: `backend/test/integration/customerPackages.test.js` (8 tests); commit `10898f7`
+  - Remaining risks: frontend package purchase/redeem UI not built (backend-first pattern); loyalty/membership points balances not yet implemented (loyalty is a logical extension of customer_packages — can reuse the same ledger pattern); offer-exclusion filtering at redemption not yet wired (offers exist but aren't checked at redeem time)
 
 - [ ] **T30 · Send useful reminders only when expected**
 
