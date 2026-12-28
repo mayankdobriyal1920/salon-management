@@ -302,6 +302,60 @@ async function checkSlotConflict(
 }
 
 /** POST /api/v1/appointments — create (upserts the customer by phone). */
+/** T27 — staff availability for NEW bookings.
+ *
+ *  Leave (a `staff_leave` range or an attendance 'leave' mark) blocks new
+ *  bookings on the affected days; an active break pauses new same-day
+ *  bookings until it ends. Existing appointments are never touched here —
+ *  they are flagged for reassignment when availability is removed. */
+async function checkStaffAvailability(executor, salon, staffId, date) {
+  if (!staffId) return;
+
+  const { rows: leaveRows } = await executor.query(
+    `SELECT 1 FROM staff_leave
+      WHERE salon_id = $1 AND staff_id = $2
+        AND start_date <= $3::date AND end_date >= $3::date
+      LIMIT 1`,
+    [salon, staffId, date],
+  );
+  if (leaveRows[0]) {
+    throw new ApiError(409, 'This staff member is on leave — choose another staff member or date.', {
+      code: 'STAFF_ON_LEAVE',
+      fieldErrors: { staffId: 'Staff member is on leave.' },
+    });
+  }
+
+  const { rows: markRows } = await executor.query(
+    `SELECT 1 FROM attendance
+      WHERE salon_id = $1 AND staff_id = $2 AND day = $3::date AND status = 'leave'
+      LIMIT 1`,
+    [salon, staffId, date],
+  );
+  if (markRows[0]) {
+    throw new ApiError(409, 'This staff member is on leave — choose another staff member or date.', {
+      code: 'STAFF_ON_LEAVE',
+      fieldErrors: { staffId: 'Staff member is on leave.' },
+    });
+  }
+
+  // An active break pauses NEW same-day bookings (future days unaffected).
+  const { rows: breakRows } = await executor.query(
+    `SELECT 1 FROM attendance
+      WHERE salon_id = $1 AND staff_id = $2
+        AND day = CURRENT_DATE
+        AND CURRENT_DATE = $3::date
+        AND break_started_at IS NOT NULL AND break_ended_at IS NULL
+      LIMIT 1`,
+    [salon, staffId, date],
+  );
+  if (breakRows[0]) {
+    throw new ApiError(409, 'This staff member is on break — new same-day bookings are paused until the break ends.', {
+      code: 'STAFF_ON_BREAK',
+      fieldErrors: { staffId: 'Staff member is on break.' },
+    });
+  }
+}
+
 async function create(req, res) {
   const input = validateAppointment(req.body);
   const id = salonId(req);
@@ -311,6 +365,9 @@ async function create(req, res) {
     const { rows } = await query('SELECT 1 FROM staff WHERE id = $1 AND salon_id = $2', [input.staffId, id]);
     if (!rows[0]) throw new ApiError(400, 'Invalid staff member.', { code: 'VALIDATION_ERROR', fieldErrors: { staffId: 'Invalid staff member.' } });
   }
+
+  // T27: leave/break availability for the new booking.
+  await checkStaffAvailability(pool, id, input.staffId, input.date);
   if (input.resourceId) {
     const { rows } = await query('SELECT 1 FROM resources WHERE id = $1 AND salon_id = $2', [input.resourceId, id]);
     if (!rows[0]) throw new ApiError(400, 'Invalid resource.', { code: 'VALIDATION_ERROR', fieldErrors: { resourceId: 'Invalid resource.' } });
@@ -412,12 +469,21 @@ async function update(req, res) {
   }
   const id = salonId(req);
   const { rows: existing } = await query(
-    'SELECT id FROM appointments WHERE id = $1 AND salon_id = $2',
+    'SELECT id, staff_id FROM appointments WHERE id = $1 AND salon_id = $2',
     [appointmentId, id],
   );
   if (!existing[0]) throw new ApiError(404, 'Appointment not found.', { code: 'APPOINTMENT_NOT_FOUND' });
 
   const input = validateAppointment(req.body);
+
+  // T27: availability is enforced when the staff assignment CHANGES (a new
+  // assignment must respect leave/break). Editing an existing flagged
+  // appointment stays allowed — the owner needs to reassign or cancel it.
+  const staffChanged = input.staffId
+    && Number(existing[0].staff_id) !== Number(input.staffId);
+  if (staffChanged) {
+    await checkStaffAvailability(pool, id, input.staffId, input.date);
+  }
   let totalPrice = null;
   if (input.services.length) {
     totalPrice = 0;

@@ -40,6 +40,8 @@ const PERMISSIONS = {
   // Staff management
   staff: ['owner', 'admin', 'super_admin'],
   attendance: ['owner', 'admin', 'super_admin', 'receptionist', 'staff'],
+  // T27: correcting attendance history is owner-level (reason recorded)
+  attendance_corrections: ['owner', 'admin', 'super_admin'],
   // Payroll / commission
   commission: ['owner', 'admin', 'super_admin'],
   // Packages & offers
