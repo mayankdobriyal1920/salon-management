@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 21
+- Successfully verified: 22
 - In progress: 0
-- Pending: 38
+- Pending: 37
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T23
-- Last verified task: T22
-- Next eligible task: T23 (close the day with a cash count — consumes T22's cashOutflow/digitalOutflow split)
-- Completion percentage: 35.0% (21/60)
-- Last updated: 2026-12-28 10:52 IST
+- Current task: T24
+- Last verified task: T23
+- Next eligible task: T24 (set up retail and salon-use stock — E03's product-line gap closes here, unblocking the T21 resellable-goods question and T26)
+- Completion percentage: 36.7% (22/60)
+- Last updated: 2026-12-28 11:15 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -36,6 +36,12 @@
 - 9 integration tests (99/99 total) + browser smoke 11/11. Photo attachment deliberately deferred per the standing no-image constraint; PO-side payment enforcement deferred to T26 by design.
 - Fixed a multipart-era validation trap: JSON numeric fields (e.g. `amount: 50`) were silently coerced to 0; the validator now accepts finite numbers.
 - The local backend on :4000 was restarted to pick up new routes (stale-process 404s are a recurring E2E trap — restart after backend changes).
+
+### Session note (2026-12-28, fifth session — T23)
+
+- T23 completed and verified: day closing with a frozen reconciliation snapshot, E03 reproduced exactly (expected drawer ₹950 vs counted ₹940 → ₹10 shortage), change netting, midnight-safe business days, authorised reopen/re-close trail, owner-only access.
+- 10 integration tests (109/109 total). Two test-side bugs found and fixed during implementation: a `timezone` column location (salons, not salon_settings) and a JS `Date` round-trip that shifted IST dates back a day (pg returns DATE as local-midnight Date; fixed with SQL `to_char`).
+- Day-close UI deferred (backend-first pattern); T32 surfaces consume the API.
 
 ### Session note (2026-12-28)
 
@@ -703,13 +709,34 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `backend/test/integration/expenses.test.js` (9 tests); smoke E2E 11/11 (run of 2026-12-28 10:50 IST); commit `e695013`.
   - Remaining risks: photo attachment deferred (constraint); supplier-payment PO flow enforcement pending T26; expenses list has no entry-type filter yet (data + API support it); day-close consumption of cashOutflow/digitalOutflow verified in T23.
 
-- [ ] **T23 · Close the day with a cash count**
+- [x] **T23 · Close the day with a cash count**
 
   The owner needs one trustworthy figure before locking up.
 
   **AI prompt** — Show opening cash, net cash receipts after change, cash refunds, expenses, other movements, expected cash, counted cash and difference. Separate UPI, card, pending payments, dues and sales. Record discrepancy reason and authorised reopening.
 
   **Check when** — Run the reconciliation example below. A repeated close produces no duplicate. Reports use salon-local dates across midnight. Prior closed days remain traceable after corrections.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 11:15 IST
+  - Build / Commit: `feat/google-login` @ `6beb20f`
+  - Implementation:
+    - Migration `043_day_closings.sql`: **one row per salon per business day** (UNIQUE salon+date — a repeated close can never duplicate a day). Frozen snapshot: opening/collections/refunds/outflows/expected/counted/difference/reason, a `components` JSONB reference breakdown, `closed`/`reopened` status with `close_count` + `first_closed_at` revision trail.
+    - `GET /api/v1/day-close/preview?date&openingCash` — live reconciliation derived entirely from existing records: **expected = opening + cash collections − cash refunds − cash outflows**, where collections = confirmed cash payments **minus change given** (change netted only on bills with a confirmed cash payment), refunds = completed cash-method refunds dated in the salon's timezone, outflows = T22 paid Cash entries **by entry type** (expenses, withdrawals, advances, supplier payments — the "other movements"). Sales-side facts (billed total, UPI/card, pending balance, T19 dues) are reported separately and frozen into `components`; they never feed the drawer maths.
+    - `POST /api/v1/day-close/close` — a **non-zero difference requires a recorded reason**; closing a closed day → 409 `DAY_ALREADY_CLOSED`; re-closing a reopened day refreshes the snapshot and bumps `close_count`.
+    - `POST /api/v1/day-close/:id/reopen` — authorised + recorded (reason, actor, timestamp); reopening an already-reopened day → 409. `GET /api/v1/day-close/history?from&to`.
+    - Business day = `bills.bill_date` / `expenses.expense_date` (already the salon-local trading day) + salon-timezone dating for refund timestamps — midnight-safe by construction.
+    - Mount gated to the `reports` group (owner/admin); receptionists get 403.
+  - Files modified: `backend/db/migrations/043_day_closings.sql` (new), `backend/controllers/dayCloseController.js` (new), `backend/utils/dayCloseValidation.js` (new), `backend/routes/dayClose.js` (new), `backend/routes/index.js`, `backend/test/integration/day-close.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (day-close.test.js + full suite)
+  - Test results: unit 28/28 pass · integration **109/109** pass (99 baseline + 10 new). **E03 implemented** (adapted: bills carry services only — retail product lines are T24/T25, so the ₹200 "product" is a service and the product return is a cash refund): opening ₹1,000 · ₹500 cut −10% + ₹200 service = ₹650 billed, tax disabled · ₹200 cash + ₹450 confirmed UPI · ₹50 cash expense · ₹200 cash refund → **expected drawer ₹950, counted ₹940 → ₹10 shortage** with recorded reason. Also tested: change netting (₹700 received − ₹50 change = ₹650), midnight boundary (each sale on exactly one local day), pending balance + T19 dues separation, repeated-close 409, reopen/re-close trail (`close_count`), owner-only 403, salon isolation, input validation.
+  - Acceptance criteria: opening cash ✅ · net cash receipts after change ✅ · cash refunds ✅ · expenses ✅ · other movements ✅ (withdrawals/advances/supplier payments via T22 entry types) · expected/counted/difference ✅ · UPI/card/pending/dues/sales separated ✅ · discrepancy reason recorded ✅ (mandatory when difference ≠ 0) · authorised reopening ✅ · repeated close produces no duplicate ✅ (UNIQUE + 409, tested) · salon-local dates across midnight ✅ (tested) · prior closed days traceable after corrections ✅ (snapshots frozen; later corrections are dated on their own day and never rewrite a closed day; revision trail via close_count/first_closed_at)
+  - Deviation (documented): E03's product line + product return adapted to a service + cash refund because bills have no product lines until T24/T25; all E03 monetary checkpoints (₹700 gross, ₹650 billed, ₹950 expected drawer, ₹10 shortage) reproduce exactly.
+  - Regression result: Passed — full suite green (109/109), no frontend changes this task (build/lint untouched since T22).
+  - Evidence: `backend/test/integration/day-close.test.js` (10 tests); commit `6beb20f`.
+  - Remaining risks: day-close UI (owner screen) not built yet — backend-first pattern; the T32 dashboard/report surfaces consume this API. Physical cash-count UX (large keypad etc.) belongs with that UI work.
 
 ## Pilot gate 4 · Track stock without making staff do paperwork
 
