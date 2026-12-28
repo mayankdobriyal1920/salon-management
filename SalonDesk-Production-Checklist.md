@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 24
+- Successfully verified: 25
 - In progress: 0
-- Pending: 35
+- Pending: 34
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T26
-- Last verified task: T25
-- Next eligible task: T26 (receive partial purchases and reorder — PO receipts consume T24's pack_size and T25's movement types; supplier payments link via T22's purchase_order_id)
-- Completion percentage: 40.0% (24/60)
-- Last updated: 2026-12-28 11:48 IST
+- Current task: T27
+- Last verified task: T26
+- Next eligible task: T27 (staff attendance and shifts — attendanceController exists; audit against criteria)
+- Completion percentage: 41.7% (25/60)
+- Last updated: 2026-12-28 12:00 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -53,6 +53,11 @@
 - T25 completed and verified: bills gain product lines (stock deducts at finalize, never on holds); service recipes consume on appointment completion with exactly-once movement-reference guards; editable actual amounts; visible shortage policy (clamp + stockAlerts, never blocking); Wastage/Damage/Return movement types; derived `contentRemaining`. The full checklist scenario (1,000 − 20 − 500 = 480 ml; retry 480; return 980; cancel zero) is proven by tests.
 - 10 integration tests (127/127 total). One implementation bug (consumeRecipe client param) caught by tests and fixed pre-commit.
 - E03's product-line adaptation is now obsolete — future reconciliation runs (T46) can use real product lines.
+
+### Session note (2026-12-28, eighth session — T26)
+
+- T26 completed and verified: replay-safe purchase receipts (client `receiptRef` unique per salon), explicit over-receipt handling (409 default / flagged acceptance), delivery-vs-payment separation via T22 supplier-payment links, receipt audit trail, Stock In shortcut, low-stock/expiry filters and reorder list with automatic alert clearing. The A04 double-receipt defect class is proven impossible; E06 arithmetic (2+4−1+6=11) also covered.
+- 9 integration tests (136/136 total). Two defects fixed during implementation (items CHECK cap → migration 047; date+param cast).
 
 ### Session note (2026-12-28)
 
@@ -806,13 +811,34 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `backend/test/integration/stock-deduction.test.js` (10 tests); commit `8925364`. One implementation bug (consumeRecipe reading `opts.client` instead of the passed `client`) was caught by the tests and fixed before commit.
   - Remaining risks: POS product-line picker, recipe management screen and `stockAlerts` surfacing are not built yet (backend-first pattern); refund flow's resellable-goods question (T21) can now use 'Return' movements when its UI lands; T46's independent ledger must cover both consumption channels.
 
-- [ ] **T26 · Receive partial purchases and reorder**
+- [x] **T26 · Receive partial purchases and reorder**
 
   Inventory should reflect what was delivered.
 
   **AI prompt** — Add a simple Stock in shortcut and optional supplier purchase order. Receive quantities per line, track outstanding units and distinguish delivery from payment. Offer low-stock and expiry filters plus a reorder list. Extend the full-receipt example in A04.
 
   **Check when** — Order ten, receive four, replay that receipt, then receive six. The increase is ten. Status moves from partial to complete. Over-receipt is handled explicitly. Low-stock alerts clear after replenishment.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 12:00 IST
+  - Build / Commit: `feat/google-login` @ `b517404`
+  - Audit first: the PO base existed (orders/items with `received_quantity`, pending→partially_received→completed status, receive endpoint writing Stock In movements). T26 gaps: replay safety (the old movement reference was just the PO number — replays double-added, the A04 defect class), silent over-receipt clamping, no receipt event history, no delivery/payment distinction, no filters or reorder list.
+  - Implementation:
+    - Migration `046_purchase_receipts.sql`: `purchase_receipts` — delivery events with an optional client `receipt_ref` (**unique per salon: the replay guard**), note, `over_receipt` flag, `received_by`. Per-line Stock In movements carry `PO_RCPT:{receiptId}:{itemId}` references.
+    - Migration `047_over_receipt_cap.sql`: relaxes `received_quantity <= quantity` so **explicit** over-receipts can be recorded — rejected 409 `OVER_RECEIPT` by default; accepted + receipt-flagged with `allowOverReceipt: true`.
+    - **Replay**: a repeated `receiptRef` returns the existing receipt (`replay: true`) and touches no stock — the A04 example (start 2, "receive" the same 10-unit order twice) now yields 12, never 22.
+    - **Delivery ≠ payment**: orders expose `paidTotal` / `outstanding` / `paymentStatus` derived from T22 supplier-payment expenses linked by `purchase_order_id`; receiving never marks an order paid, and supplier payments never pollute expense totals (both tested).
+    - `GET /purchase-orders/:id/receipts` — delivery audit trail (who/when/lines/over-receipt). `POST /products/:id/stock-in` — simple Stock In shortcut (no PO).
+    - Products: `?lowStock=true` + `?expiringWithinDays=N` filters; `GET /reorder-list` with `lowBy` + `suggestedOrder` — alerts clear automatically after restock (derived, tested).
+  - Files modified: `backend/db/migrations/046_purchase_receipts.sql` (new), `backend/db/migrations/047_over_receipt_cap.sql` (new), `backend/controllers/purchaseOrderController.js`, `backend/controllers/inventoryProductController.js`, `backend/utils/purchaseOrdersValidation.js`, `backend/routes/purchaseOrders.js`, `backend/routes/inventory.js`, `backend/test/integration/purchase-receipts.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (purchase-receipts.test.js + full suite)
+  - Test results: unit 28/28 pass · integration **136/136** pass (127 baseline + 9 new)
+  - Acceptance criteria: **order 10, receive 4, replay, receive 6 → increase is ten** ✅ · status partial → complete ✅ · **over-receipt handled explicitly** ✅ (409 default; flagged acceptance) · **low-stock alerts clear after replenishment** ✅ · A04 full-receipt example extended ✅ (duplicate receipt adds zero; E06 arithmetic 2+4−1+6=11 also proven) · Stock In shortcut ✅ · per-line receive + outstanding tracking ✅ · delivery vs payment distinguished ✅
+  - Regression result: Passed — full suite green (136/136); no frontend changes this task (build/lint untouched since T22).
+  - Evidence: `backend/test/integration/purchase-receipts.test.js` (9 tests); commit `b517404`. Two defects found and fixed during implementation: the items CHECK cap blocked explicit over-receipts (→ migration 047), and `CURRENT_DATE + $param` needed an explicit integer cast.
+  - Remaining risks: PO/receipt UI screens not built (backend-first pattern); replay safety relies on clients sending `receiptRef` for retryable submissions (without a ref, each receive is a deliberate new delivery — documented behaviour); T46's ledger should cover receipt replay + over-receipt paths.
 
 ## Before enabling each module · Keep advanced work out of the default flow
 
