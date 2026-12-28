@@ -19,9 +19,6 @@
 // All fixture accounts share the synthetic password printed at the end.
 // These credentials are test-only and must never be used against real data.
 
-const url = new URL(process.env.TEST_DATABASE_URL || '');
-const dbName = url.pathname.replace(/^\//, '');
-
 if (!process.env.TEST_DATABASE_URL) {
   console.error(
     'Set TEST_DATABASE_URL to a disposable migrated database, e.g.\n' +
@@ -29,6 +26,10 @@ if (!process.env.TEST_DATABASE_URL) {
   );
   process.exit(1);
 }
+
+const url = new URL(process.env.TEST_DATABASE_URL);
+const dbName = url.pathname.replace(/^\//, '');
+
 if (!/_test$/.test(dbName)) {
   console.error(
     `Refusing to run: database "${dbName}" does not end in "_test".\n` +
@@ -137,6 +138,16 @@ async function createSalonA(client, passwordHash) {
   await client.query(
     `INSERT INTO app_users (salon_id, name, phone, gender)
      VALUES ($1, 'Ramesh Kumar', '9876543210', 'Male')`,
+    [salonId]
+  );
+
+  // Active free-plan subscription: the app shell fails closed to
+  // /subscription without one, so fixtures must be ready to use.
+  await client.query(
+    `INSERT INTO subscriptions (salon_id, plan_id, expires_at, amount_paid)
+     SELECT $1, p.id, now() + make_interval(months => p.duration_months), p.price
+       FROM plans p
+      WHERE lower(p.code) = 'free' AND p.is_active`,
     [salonId]
   );
 

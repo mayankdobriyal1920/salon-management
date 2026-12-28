@@ -6,6 +6,7 @@ import {
   CreditCard,
   Eye,
   Package,
+  Printer,
   Receipt,
   Scissors,
   Smartphone,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch, ApiRequestError } from "@/lib/auth-client";
+import ReceiptView from "./receipt-view";
 import { useServicesStore } from "@/store/servicesStore";
 import { useAddonsStore } from "@/store/addonsStore";
 import { useConfirmStore } from "@/store/confirmStore";
@@ -43,6 +45,7 @@ interface ApiBill {
   total: number;
   notes: string | null;
   queueNumber: number | null;
+  receiptNumber: string | null;
   status: "draft" | "final";
   createdAt: string;
   items: BillItem[];
@@ -120,6 +123,7 @@ function BillingPosPage() {
   const [editingHoldId, setEditingHoldId] = useState<string | null>(null);
 
   const [viewing, setViewing] = useState<ApiBill | null>(null);
+  const [receiptBillId, setReceiptBillId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -723,11 +727,21 @@ function BillingPosPage() {
         <div className="bp-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setViewing(null); }}>
           <div className="bp-modal" role="dialog" aria-modal="true" aria-labelledby="bp-modal-title">
             <header className="bp-modal-head">
-              <h2 id="bp-modal-title">Bill #{viewing.id}</h2>
-              <button type="button" aria-label="Close" onClick={() => setViewing(null)}><X aria-hidden="true" /></button>
+              <h2 id="bp-modal-title">Bill #{viewing.receiptNumber || viewing.id}</h2>
+              <div className="receipt-toolbar">
+                {viewing.status === "final" && (
+                  <button type="button" onClick={() => setReceiptBillId(viewing.id)}>
+                    <Printer width={16} height={16} aria-hidden="true" /> Receipt
+                  </button>
+                )}
+                <button type="button" aria-label="Close" onClick={() => setViewing(null)}><X aria-hidden="true" /></button>
+              </div>
             </header>
             <div className="bp-modal-body">
               <div className="bp-modal-meta">
+                {viewing.receiptNumber && (
+                  <div><span>Receipt</span><strong>{viewing.receiptNumber}</strong></div>
+                )}
                 <div><span>Date</span><strong>{shortDate(viewing.date)}</strong></div>
                 <div><span>Customer</span><strong>{viewing.customerName || "Walk-in"}{viewing.customerPhone ? ` · ${viewing.customerPhone}` : ""}</strong></div>
                 <div><span>Type</span><strong className="bp-capitalize">{viewing.customerType}</strong></div>
@@ -769,6 +783,10 @@ function BillingPosPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {receiptBillId && (
+        <ReceiptView billId={receiptBillId} onClose={() => setReceiptBillId(null)} />
       )}
 
       {toast && <div className="bp-toast" role="status">{toast}</div>}

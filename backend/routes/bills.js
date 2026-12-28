@@ -9,6 +9,7 @@ const router = Router();
 router.get('/', requireAuth, asyncHandler(billController.list));
 router.get('/holds', requireAuth, asyncHandler(billController.listHolds));
 router.get('/:id', requireAuth, asyncHandler(billController.getById));
+router.get('/:id/receipt', requireAuth, asyncHandler(billController.receipt));
 
 router.post('/', requireAuth, asyncHandler(billController.create));
 router.post('/holds', requireAuth, asyncHandler(billController.hold));

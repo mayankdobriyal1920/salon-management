@@ -25,8 +25,28 @@ const BILL_SELECT = `
   SELECT b.id, b.customer_name, b.customer_phone, b.bill_date, b.customer_type,
          b.payment_method, b.subtotal, b.discount, b.total, b.notes,
          b.queue_number, b.status, b.created_at,
-         b.payment_status, b.change_due, b.customer_id
+         b.payment_status, b.change_due, b.customer_id, b.receipt_number
     FROM bills b`;
+
+/** T20 — assign the next per-salon receipt number inside the caller's
+ *  transaction. Atomic via a single counter UPDATE; formatted with the
+ *  salon's invoice_prefix (default SD), zero-padded to 6 digits.
+ *  Returns the number, or null when no counter row exists (defensive). */
+async function assignReceiptNumber(executor, salon) {
+  const { rows: prefixRows } = await executor.query(
+    'SELECT invoice_prefix FROM salon_settings WHERE salon_id = $1',
+    [salon],
+  );
+  const prefix = (prefixRows[0]?.invoice_prefix || 'SD').trim().toUpperCase() || 'SD';
+  const { rows } = await executor.query(
+    `UPDATE salons SET receipt_counter = receipt_counter + 1
+      WHERE id = $1
+      RETURNING receipt_counter`,
+    [salon],
+  );
+  if (!rows[0]) return null;
+  return `${prefix}-${String(rows[0].receipt_counter).padStart(6, '0')}`;
+}
 
 async function itemsFor(billId) {
   const { rows } = await query(
@@ -61,6 +81,7 @@ async function serializeBill(row) {
     changeDue: num(row.change_due),
     notes: row.notes,
     queueNumber: row.queue_number == null ? null : Number(row.queue_number),
+    receiptNumber: row.receipt_number || null,
     status: row.status,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
     items: await itemsFor(row.id),
@@ -322,6 +343,11 @@ async function create(req, res) {
   try {
     await client.query('BEGIN');
     billId = await insertBill(client, salon, input, priced, 'final');
+    // T20: issued sale gets its stable receipt number in the same transaction.
+    const receiptNumber = await assignReceiptNumber(client, salon);
+    if (receiptNumber) {
+      await client.query('UPDATE bills SET receipt_number = $1 WHERE id = $2', [receiptNumber, billId]);
+    }
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -462,6 +488,11 @@ async function finalizeHold(req, res) {
       throw new ApiError(409, 'This bill was already saved.', {
         code: 'BILL_ALREADY_FINAL',
       });
+    }
+    // T20: the receipt number is assigned exactly when the sale is issued.
+    const receiptNumber = await assignReceiptNumber(client, salon);
+    if (receiptNumber) {
+      await client.query('UPDATE bills SET receipt_number = $1 WHERE id = $2', [receiptNumber, billId]);
     }
     await client.query('COMMIT');
   } catch (err) {
@@ -736,6 +767,102 @@ async function failPayment(req, res) {
   return transitionPayment(req, res, 'failed');
 }
 
+/** GET /api/v1/bills/:id/receipt — T20.
+ *
+ * The immutable receipt snapshot: every rendering path (preview, thermal
+ * print, PDF, share) uses this one payload, built only from stored data.
+ * Reading it never changes anything, so reprinting keeps the original and
+ * a failed print or cancelled share can simply be retried.
+ *
+ * Only approved details are included: salon business identity, bill lines
+ * with issued-time prices, tax, payments and the balance. The customer's
+ * phone number is deliberately NOT part of the receipt (privacy default;
+ * see T34).
+ */
+async function receipt(req, res) {
+  const billId = Number(req.params.id);
+  if (!Number.isInteger(billId) || billId <= 0) {
+    throw new ApiError(400, 'Invalid bill id.', { code: 'INVALID_BILL_ID' });
+  }
+  const id = salonId(req);
+
+  // Scoped lookup first — a bill from another salon is a 404, never data.
+  const { rows: billRows } = await query(
+    `${BILL_SELECT} WHERE b.id = $1 AND b.salon_id = $2`,
+    [billId, id],
+  );
+  const bill = billRows[0];
+  if (!bill) {
+    throw new ApiError(404, 'Bill not found.', { code: 'BILL_NOT_FOUND' });
+  }
+  if (bill.status !== 'final') {
+    throw new ApiError(409, 'This bill is not an issued sale yet.', {
+      code: 'BILL_NOT_FINAL',
+    });
+  }
+
+  const [itemsResult, paymentsResult, salonResult, settingsResult] = await Promise.all([
+    query(
+      `SELECT item_type, name, price, quantity, tax_amount
+         FROM bill_items WHERE bill_id = $1 ORDER BY id`,
+      [billId],
+    ),
+    query(
+      `SELECT method, amount, status, paid_at
+         FROM bill_payments WHERE bill_id = $1 ORDER BY id`,
+      [billId],
+    ),
+    query('SELECT name, phone, address, city, state, pincode FROM salons WHERE id = $1', [id]),
+    query('SELECT invoice_prefix FROM salon_settings WHERE salon_id = $1', [id]),
+  ]);
+
+  const payments = paymentsResult.rows.map((row) => ({
+    method: row.method,
+    amount: num(row.amount),
+    status: row.status,
+    paidAt: row.paid_at,
+  }));
+  const confirmedTotal = payments
+    .filter((p) => p.status === 'confirmed')
+    .reduce((sum, p) => sum + p.amount, 0);
+  const total = num(bill.total);
+  const salon = salonResult.rows[0] || {};
+
+  res.json({
+    receipt: {
+      receiptNumber: bill.receipt_number || null,
+      issuedAt: bill.created_at instanceof Date ? bill.created_at.toISOString() : String(bill.created_at),
+      billDate: isoDay(bill.bill_date),
+      salon: {
+        name: salon.name || null,
+        phone: salon.phone || null,
+        address: salon.address || null,
+        city: salon.city || null,
+        state: salon.state || null,
+        pincode: salon.pincode || null,
+        invoicePrefix: (settingsResult.rows[0]?.invoice_prefix || 'SD').trim(),
+      },
+      customerName: bill.customer_name || null,
+      items: itemsResult.rows.map((row) => ({
+        name: row.name,
+        price: num(row.price),
+        quantity: Number(row.quantity),
+        tax: num(row.tax_amount),
+      })),
+      subtotal: num(bill.subtotal),
+      discount: num(bill.discount),
+      tax: num(bill.tax_amount),
+      total,
+      changeDue: num(bill.change_due),
+      payments,
+      confirmedTotal: Math.round(confirmedTotal * 100) / 100,
+      // What the customer still owes on this bill (0 once settled).
+      balanceDue: Math.max(0, Math.round((total - confirmedTotal) * 100) / 100),
+      paymentStatus: bill.payment_status,
+    },
+  });
+}
+
 module.exports = {
   list,
   listHolds,
@@ -747,5 +874,6 @@ module.exports = {
   recordPayment,
   confirmPayment,
   failPayment,
+  receipt,
   remove,
 };
