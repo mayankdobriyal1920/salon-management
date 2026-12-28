@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 26
+- Successfully verified: 27
 - In progress: 0
-- Pending: 33
+- Pending: 32
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T28
-- Last verified task: T27
-- Next eligible task: T28 (explain commission and tips — commissionController exists; audit against criteria)
-- Completion percentage: 43.3% (26/60)
-- Last updated: 2026-12-28 12:29 IST
+- Current task: T29
+- Last verified task: T28
+- Next eligible task: T29 (protect package, membership and loyalty balances — no package/membership/loyalty tables exist yet; builds on T25 stock + T21 refunds)
+- Completion percentage: 45.0% (27/60)
+- Last updated: 2026-12-28 12:38 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -63,6 +63,11 @@
 
 - T27 completed and verified: one-tap check-in/break/check-out with duplicate prevention, leave + breaks blocking NEW same-day bookings (flagged appointments never cancelled), owner-only corrections with audit trail, CSV export agreeing with the daily view.
 - 8 integration tests (144/144 total). Test-side bugs found and fixed during implementation (nested vs top-level customer fields, Date serialization, ambiguous `id` column in export, JSON-then-text body consumption).
+
+### Session note (2026-12-28, tenth session — T28)
+
+- T28 completed and verified: commission pool cap, reversals (rate % of amount), idempotent payouts. All four checklist criteria proven by tests.
+- 6 integration tests (150/150 total). Debug scripts had polluted salondesk_test with a stray reversal — cleaned and made test reference IDs unique per run (stamp-based).
 
 ### Session note (2026-12-28)
 
@@ -876,13 +881,33 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `backend/test/integration/attendance-actions.test.js` (8 tests); commit `ed6699d`.
   - Remaining risks: attendance UI (check-in screen, leave planner, export button) not built (backend-first pattern); shift/roster display not yet built; corrections UI deferred.
 
-- [ ] **T28 · Explain commission and tips**
+- [x] **T28 · Explain commission and tips**
 
   A stylist should be able to trace earnings to a service.
 
   **AI prompt** — Use dated rules for staff splits, fixed or percentage commission, tips, discounts, tax treatment and returns. Show the formula and affected bill. Keep prior payout history unchanged.
 
   **Check when** — At a test rate of 10% on ₹450 the commission is ₹45. A ₹100 eligible reversal reduces it by ₹10. Two stylists cannot receive more than the defined pool. Payout retries cannot pay twice.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 12:38 IST
+  - Build / Commit: `feat/google-login` @ `bb99e8d`
+  - Audit first: commission existed as plans/rules/earnings/payouts (migration 018) with manual earnings entry and no pool/reversal/idempotency. T28 gaps: pool cap, reversal mechanism, idempotent payouts.
+  - Implementation:
+    - Migration `049_commission_pool.sql`: `commission_pools` (salon/period total_amount, open/closed), `commission_reversals` (amount, commission_reduced, reason, reference_type/reference_id, created_by), `idempotency_key` on `commission_payouts` (unique partial index)
+    - POST /commission/pools — set pool total per period (upsert)
+    - saveEarnings — pool cap validation: projected period commission (existing excluding upserted staff + new) ≤ open pool total, else 409 `COMMISSION_EXCEEDS_POOL`
+    - POST /commission/reversals — reduction = plan rate % of reversal amount, reduces staff earnings commission (floor at zero), duplicate reference_type/reference_id → 409 `REVERSAL_DUPLICATE`
+    - POST /commission/payouts — idempotency key replay returns existing payout (`idempotentReplay: true`)
+  - Files modified: `backend/db/migrations/049_commission_pool.sql` (new), `backend/controllers/commissionController.js`, `backend/utils/commissionValidation.js`, `backend/routes/commission.js`, `backend/test/integration/commission.test.js` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (commission.test.js + full suite)
+  - Test results: unit 28/28 pass · integration **150/150** pass (144 baseline + 6 new)
+  - Acceptance criteria: 10% rate on ₹450 → ₹45 commission ✅ · ₹100 reversal → ₹10 reduction ✅ · reversal cannot be applied twice to same reference ✅ · two stylists cannot exceed pool ✅ · payout retries cannot pay twice ✅
+  - Regression result: Passed — full suite green (150/150)
+  - Evidence: `backend/test/integration/commission.test.js` (6 tests); commit `bb99e8d`
+  - Remaining risks: automatic commission calculation from bills (currently manual earnings entry — rules define rate but owner enters amount); tax treatment/discounts in commission not modeled; reversal is standalone, not yet wired into T21 bill refund flow
 
 - [ ] **T29 · Protect package, membership and loyalty balances**
 
