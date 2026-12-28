@@ -5,16 +5,16 @@
 ## IMPLEMENTATION PROGRESS
 
 - Total tasks: 60
-- Successfully verified: 19
+- Successfully verified: 20
 - In progress: 0
-- Pending: 40
+- Pending: 39
 - Blocked: 1 (T16 — remaining criteria need tax-mode decision + accountant fixtures)
 - Failed verification: 0
-- Current task: T21
-- Last verified task: T20
-- Next eligible task: T21 (linked refunds — builds on the T17 payment states and T20 receipt snapshot)
-- Completion percentage: 31.7% (19/60)
-- Last updated: 2026-12-28 10:16 IST
+- Current task: T22
+- Last verified task: T21
+- Next eligible task: T22 (record an expense quickly — expenseController already exists; verify and complete against its criteria)
+- Completion percentage: 33.3% (20/60)
+- Last updated: 2026-12-28 10:28 IST
 - Current release status: IMPLEMENTATION IN PROGRESS
 
 ### Session note (2026-12-28, second session)
@@ -23,6 +23,12 @@
 - Found a coherent uncommitted T20 work-in-progress in the tree on resume; it was inspected, completed, debugged (E2E selector + reprint-flow fixes) and verified rather than rewritten.
 - Seeder now gives fixture salons an active free-plan subscription — previously the app shell fail-closed to `/subscription` (T05 gate) and blocked all browser E2E runs. Future browser tests inherit ready-to-use fixtures.
 - Test totals at session end: backend unit 28/28 · integration 80/80 · frontend build exit 0 · lint at baseline · browser E2E 13/13.
+
+### Session note (2026-12-28, third session — T21)
+
+- T21 completed and verified: linked refunds with a pending/completed/rejected ledger, owner-only authorisation, pending-reservation against excess refunds, and the core fix — issued bills can no longer be deleted (409 `BILL_FINAL_USE_REFUNDS`); drafts still discard.
+- 10 integration tests (90/90 total) + browser smoke 6/6. Commission/reward reversal documented as manual-per-period + T29 scope; resellable-goods question deferred to T25 by design (no product lines in bills yet).
+- Environment note: port 3000 on this machine is occupied by an unrelated project (`ranktheproduct-all-pages`); salon frontend E2E now runs on :3001 (`E2E_BASE` env var supported in smoke scripts).
 
 ### Session note (2026-12-28)
 
@@ -633,13 +639,33 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Evidence: `backend/test/integration/receipt.test.js` (7 tests); E2E output 13/13 (run of 2026-12-28 10:10 IST); commit `b01d539`.
   - Remaining risks: receipt UI reachable only from the bill modal (a "view receipts list" surface is a candidate for T32/T36); share text is plain-text (no rich formatting); E2E harness resolves Playwright from an external path on this machine (project-owned E2E infrastructure is T36 scope).
 
-- [ ] **T21 · Correct mistakes through linked refunds**
+- [x] **T21 · Correct mistakes through linked refunds**
 
-  Deleting a paid invoice breaks the owner’s records.
+  Deleting a paid invoice breaks the owner's records.
 
   **AI prompt** — Separate draft cancellation from issued-sale reversal. Support authorised partial and full refunds with reason, original reference, method and outcome. Ask if returned goods are resellable. Reverse affected rewards and commission under the recorded policy.
 
   **Check when** — Refund ₹200 against ₹650 and confirm ₹450 net. Reject excess and repeated refunds. No stock is added for a refunded haircut. Pending refunds remain visible until resolved.
+
+  **Execution Record**
+
+  - Status: VERIFIED
+  - Completed on: 2026-12-28 10:28 IST
+  - Build / Commit: `feat/google-login` @ `640f068`
+  - Implementation:
+    - **Core defect fixed**: `DELETE /bills/:id` previously deleted ANY bill including issued ones — exactly the "deleting a paid invoice breaks the owner's records" failure. Final bills now get **409 `BILL_FINAL_USE_REFUNDS`**; drafts still discard (cancellation ≠ reversal). The POS list's Delete action for final bills was removed to match.
+    - Migration `041_bill_refunds.sql`: `bill_refunds` ledger — amount (paise-precise), **reason required**, optional method, status `pending|completed|rejected`, requester/resolver/resolution note/timestamps. Refunded totals are **derived from completed rows**, never stored on the bill.
+    - `POST /bills/:id/refunds` — owner/admin only via a new `refunds` permission group (money out; receptionists get 403 but can read status). Pending refunds **reserve** against the refundable amount inside a `FOR UPDATE` transaction, so overlapping requests and excess refunds are rejected (`REFUND_EXCEEDS_REMAINING`).
+    - `POST /bills/:id/refunds/:refundId/resolve` — guarded once-only flip (repeats → 409 `REFUND_ALREADY_RESOLVED`, never a double payout). Completing a full refund flips the bill to `payment_status='refunded'` (enum pre-exists from 037); partial refunds leave the sale on the books, net of the refund. Rejections stay visible and release their reservation.
+    - `GET /bills/:id/refunds` — ledger + derived summary (`refundedTotal`, `pendingTotal`, `netTotal`); pending refunds remain visible until resolved.
+  - Files modified: `backend/db/migrations/041_bill_refunds.sql` (new), `backend/controllers/billRefundController.js` (new), `backend/utils/refundValidation.js` (new), `backend/controllers/billController.js`, `backend/routes/bills.js`, `backend/middleware/authorize.js`, `backend/test/integration/refunds.test.js` (new), `frontend/src/components/billing/billing-pos-page.tsx`, `frontend/t21-refund-smoke.e2e.mjs` (new)
+  - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` (refunds.test.js + full suite) · `npm run build` · `npm run lint` · browser smoke `t21-refund-smoke.e2e.mjs` (Chromium, real app on :3001 — note: :3000 is occupied by an unrelated project on this machine)
+  - Test results: unit 28/28 pass · integration **90/90** pass (80 baseline + 10 new) · build exit 0 · lint identical to baseline · browser smoke **6/6 PASS** (login, bill saved, final-bill row has View, **no Delete action**, held-bill discard untouched, zero page errors)
+  - Acceptance criteria: draft cancellation separated from issued-sale reversal ✅ · authorised partial/full refunds with reason, original reference (bill link), method and outcome ✅ · **₹200 refund on ₹650 → ₹450 net** ✅ (tested end-to-end incl. pending visibility) · excess refunds rejected ✅ (including against pending reservations) · repeated refunds rejected ✅ (re-resolution 409; over-ask 409) · pending refunds visible until resolved ✅ · no stock added for a refunded haircut ✅ **by architecture** — bills never touch inventory (verified: zero inventory references in the bill flow; service refunds have nothing to reverse). Flagged for T25: when bill→stock consumption lands, the refund policy must explicitly not add stock back for services.
+  - Not applicable (documented): "Ask if returned goods are resellable" — bills carry only services/add-ons; retail product lines do not exist until T24/T25. The refund flow must add this question when product lines land (recorded as a T25 dependency). "Reverse affected rewards and commission" — commission earnings are recorded **manually per period** (not bill-derived) and loyalty/packages do not exist yet (T29); there is no automatic linkage to reverse. The refund ledger + `netTotal` are the authoritative data for the owner's manual commission reconciliation; T28/T29 must consume it when they build automatic linkage.
+  - Regression result: Passed — full suite green (90/90), build clean, lint at baseline, existing draft-discard tests unaffected (they only ever deleted drafts).
+  - Evidence: `backend/test/integration/refunds.test.js` (10 tests); smoke E2E 6/6 (run of 2026-12-28 10:26 IST); commit `640f068`.
+  - Remaining risks: refund UI (request/resolve screens) not built yet — API complete and tested; refund UI belongs with the T32/T36 surfaces; resellable-goods question deferred to T25 by design.
 
 - [ ] **T22 · Record an expense quickly**
 
