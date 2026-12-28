@@ -4,6 +4,7 @@ const {
   validateCreateOrder,
   validateUpdateOrder,
   validateReceive,
+  validateStockIn,
 } = require('../utils/purchaseOrdersValidation');
 
 // Multi-item purchase orders. Totals are computed server-side from the live
@@ -52,8 +53,9 @@ function serializeItem(row) {
   };
 }
 
-function serializeOrder(row, itemRows = []) {
+function serializeOrder(row, itemRows = [], paidTotal = 0) {
   const items = itemRows.map(serializeItem);
+  const amount = num(row.total_amount);
   return {
     id: String(row.id),
     poNumber: row.po_number,
@@ -68,10 +70,14 @@ function serializeOrder(row, itemRows = []) {
     notes: row.notes ?? '',
     subTotal: num(row.sub_total),
     taxAmount: num(row.tax_amount),
-    amount: num(row.total_amount),
+    amount,
     quantity: items.reduce((sum, item) => sum + item.quantity, 0),
     received: items.reduce((sum, item) => sum + item.receivedQuantity, 0),
     itemCount: items.length,
+    // T26: delivery status (above) and payment status stay separate.
+    paidTotal,
+    outstanding: Math.max(0, Math.round((amount - paidTotal) * 100) / 100),
+    paymentStatus: paidTotal <= 0 ? 'unpaid' : paidTotal >= amount ? 'paid' : 'partial',
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at ?? ''),
     items,
   };
@@ -136,7 +142,7 @@ async function insertItems(client, orderId, resolved) {
 
 /** Fetch one order with its line items after a write. */
 async function fetchOrder(salon, orderId) {
-  const [orderResult, itemResult] = await Promise.all([
+  const [orderResult, itemResult, paidResult] = await Promise.all([
     query(`SELECT ${ORDER_COLUMNS} FROM purchase_orders o WHERE o.salon_id = $1 AND o.id = $2`, [salon, orderId]),
     query(
       `SELECT ${ITEM_COLUMNS}
@@ -146,8 +152,51 @@ async function fetchOrder(salon, orderId) {
         ORDER BY i.id`,
       [salon, orderId],
     ),
+    paidTotals(salon, [orderId]),
   ]);
-  return orderResult.rows[0] ? serializeOrder(orderResult.rows[0], itemResult.rows) : null;
+  return orderResult.rows[0]
+    ? serializeOrder(orderResult.rows[0], itemResult.rows, paidResult.get(String(orderId)) ?? 0)
+    : null;
+}
+
+/** T26: delivery is separate from payment. Supplier payments are T22
+ *  expenses linked by purchase_order_id (entry_type 'supplier_payment');
+ *  receiving stock never marks an order paid. */
+async function paidTotals(salon, orderIds) {
+  const map = new Map();
+  if (!orderIds.length) return map;
+  const { rows } = await query(
+    `SELECT purchase_order_id, COALESCE(SUM(amount), 0) AS paid
+       FROM expenses
+      WHERE salon_id = $1 AND entry_type = 'supplier_payment'
+        AND status <> 'cancelled' AND purchase_order_id = ANY($2::bigint[])
+      GROUP BY purchase_order_id`,
+    [salon, orderIds],
+  );
+  for (const row of rows) map.set(String(row.purchase_order_id), num(row.paid));
+  return map;
+}
+
+/** Fetch one receipt (for replay responses). */
+async function fetchReceipt(client, salon, receiptId) {
+  const { rows } = await client.query(
+    `SELECT r.id, r.receipt_ref, r.note, r.over_receipt, r.received_at,
+            u.full_name AS received_by_name
+       FROM purchase_receipts r
+       LEFT JOIN users u ON u.id = r.received_by
+      WHERE r.id = $1 AND r.salon_id = $2`,
+    [receiptId, salon],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    receiptRef: row.receipt_ref ?? null,
+    note: row.note ?? '',
+    overReceipt: row.over_receipt,
+    receivedBy: row.received_by_name ?? null,
+    receivedAt: row.received_at instanceof Date ? row.received_at.toISOString() : String(row.received_at),
+  };
 }
 
 /** GET /api/v1/inventory/purchase-orders */
@@ -168,6 +217,7 @@ async function list(req, res) {
       [salon],
     ),
   ]);
+  const paid = await paidTotals(salon, orderResult.rows.map((row) => row.id));
   const byOrder = new Map();
   for (const item of itemResult.rows) {
     const key = String(item.purchase_order_id);
@@ -176,7 +226,7 @@ async function list(req, res) {
   }
   res.json({
     orders: orderResult.rows.map((row) =>
-      serializeOrder(row, byOrder.get(String(row.id)) ?? []),
+      serializeOrder(row, byOrder.get(String(row.id)) ?? [], paid.get(String(row.id)) ?? 0),
     ),
   });
 }
@@ -308,14 +358,43 @@ async function update(req, res) {
 // POST /api/v1/inventory/purchase-orders/:id/receive
 // Body {} receives all remaining quantities; { items: [{ productId, quantity }] }
 // receives specific amounts. Atomically increments product stock + logs movements.
+/** POST /api/v1/inventory/purchase-orders/:id/receive — T26.
+ *
+ *  Records a DELIVERY event (purchase_receipts + per-line Stock In
+ *  movements). Deliveries never touch payment: supplier payments are T22
+ *  expenses linked by purchase_order_id.
+ *
+ *  Replay safety: a client-supplied `receiptRef` is unique per salon —
+ *  replaying a receipt returns the existing one and changes no stock (the
+ *  A04 double-receipt defect class). Over-receipt is explicit: rejected
+ *  with OVER_RECEIPT unless `allowOverReceipt: true`, which records the
+ *  excess and flags the receipt.
+ */
 async function receive(req, res) {
   const orderId = parseOrderId(req.params.id);
   const salon = salonId(req);
-  const { items: requested } = validateReceive(req.body);
+  const { items: requested, receiptRef, allowOverReceipt, note } = validateReceive(req.body);
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // Replay guard: an existing receipt with this reference is returned
+    // as-is — stock is never touched twice.
+    if (receiptRef) {
+      const { rows: existing } = await client.query(
+        `SELECT id FROM purchase_receipts
+          WHERE salon_id = $1 AND receipt_ref = $2`,
+        [salon, receiptRef],
+      );
+      if (existing[0]) {
+        await client.query('COMMIT');
+        const order = await fetchOrder(salon, orderId);
+        const receipt = await fetchReceipt(client, salon, existing[0].id);
+        return res.json({ order, receipt, replay: true });
+      }
+    }
+
     const { rows: orderRows } = await client.query(
       `SELECT id, po_number, status FROM purchase_orders
         WHERE id = $1 AND salon_id = $2 FOR UPDATE`,
@@ -338,14 +417,41 @@ async function receive(req, res) {
       [orderId],
     );
 
+    // Explicit over-receipt check before anything is written.
+    if (requested && !allowOverReceipt) {
+      for (const entry of requested) {
+        const item = itemRows.find((row) => String(row.product_id) === String(entry.productId));
+        if (!item) continue;
+        const remaining = item.quantity - item.received_quantity;
+        if (entry.quantity > remaining) {
+          throw new ApiError(409, `Over-receipt: only ${remaining} more expected on that line. Receive the excess explicitly.`, {
+            code: 'OVER_RECEIPT',
+            fieldErrors: { quantity: `Only ${remaining} more expected.` },
+          });
+        }
+      }
+    }
+
+    const receiptInsert = await client.query(
+      `INSERT INTO purchase_receipts (salon_id, purchase_order_id, receipt_ref, note, received_by)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [salon, orderId, receiptRef, note, req.user.id],
+    );
+    const receiptId = receiptInsert.rows[0].id;
+    let overReceipt = false;
+    const receivedLines = [];
+
     for (const item of itemRows) {
       const remaining = item.quantity - item.received_quantity;
-      if (remaining <= 0) continue;
       const asked = requested
         ? (requested.find((entry) => String(entry.productId) === String(item.product_id))?.quantity ?? 0)
-        : remaining;
-      const receiveQty = Math.min(remaining, asked);
+        : Math.max(remaining, 0);
+      if (asked <= 0) continue;
+
+      const receiveQty = allowOverReceipt ? asked : Math.min(remaining, asked);
       if (receiveQty <= 0) continue;
+      if (allowOverReceipt && asked > remaining) overReceipt = true;
 
       await client.query(
         'UPDATE purchase_order_items SET received_quantity = received_quantity + $1 WHERE id = $2',
@@ -357,11 +463,27 @@ async function receive(req, res) {
       );
       await client.query(
         `INSERT INTO inventory_movements
-           (salon_id, product_id, change_amount, stock_after, reason, type, reference_no)
+           (salon_id, product_id, change_amount, stock_before, stock_after, reason, type, reference_no, created_by)
          VALUES ($1, $2, $3,
+                 (SELECT quantity FROM inventory_products WHERE id = $2 AND salon_id = $1) - $3,
                  (SELECT quantity FROM inventory_products WHERE id = $2 AND salon_id = $1),
-                 'Purchase receipt', 'Stock In', $4)`,
-        [salon, item.product_id, receiveQty, order.po_number],
+                 $4, 'Stock In', $5, $6)`,
+        [salon, item.product_id, receiveQty, `Purchase receipt ${order.po_number}`,
+          `PO_RCPT:${receiptId}:${item.id}`, req.user.id],
+      );
+      receivedLines.push({
+        poItemId: String(item.id),
+        productId: String(item.product_id),
+        productName: item.product_name,
+        quantity: receiveQty,
+        overBy: allowOverReceipt ? Math.max(0, asked - remaining) : 0,
+      });
+    }
+
+    if (overReceipt) {
+      await client.query(
+        'UPDATE purchase_receipts SET over_receipt = true WHERE id = $1',
+        [receiptId],
       );
     }
 
@@ -379,14 +501,123 @@ async function receive(req, res) {
       );
     }
     await client.query('COMMIT');
+
+    const receipt = await fetchReceipt(client, salon, receiptId);
+    res.json({
+      order: await fetchOrder(salon, orderId),
+      receipt: { ...receipt, lines: receivedLines },
+      replay: false,
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();
   }
+}
 
-  res.json({ order: await fetchOrder(salon, orderId) });
+/** Receipt history for one order — delivery audit trail (T26). */
+async function receipts(req, res) {
+  const orderId = parseOrderId(req.params.id);
+  const salon = salonId(req);
+
+  const { rows: orderRows } = await query(
+    'SELECT id FROM purchase_orders WHERE id = $1 AND salon_id = $2',
+    [orderId, salon],
+  );
+  if (!orderRows[0]) {
+    throw new ApiError(404, 'Purchase order not found.', { code: 'ORDER_NOT_FOUND' });
+  }
+
+  const { rows } = await query(
+    `SELECT r.id, r.receipt_ref, r.note, r.over_receipt, r.received_at,
+            u.full_name AS received_by_name
+       FROM purchase_receipts r
+       LEFT JOIN users u ON u.id = r.received_by
+      WHERE r.salon_id = $1 AND r.purchase_order_id = $2
+      ORDER BY r.received_at DESC, r.id DESC`,
+    [salon, orderId],
+  );
+
+  // Line detail straight from the movement trail.
+  const { rows: movementRows } = await query(
+    `SELECT m.reference_no, p.name AS product_name, m.change_amount, m.stock_after
+       FROM inventory_movements m
+       JOIN inventory_products p ON p.id = m.product_id
+      WHERE m.salon_id = $1 AND m.reference_no LIKE $2
+      ORDER BY m.id`,
+    [salon, 'PO_RCPT:%'],
+  );
+  const byReceipt = new Map();
+  for (const row of movementRows) {
+    const parts = String(row.reference_no).split(':');
+    const receiptId = parts[1];
+    if (!byReceipt.has(receiptId)) byReceipt.set(receiptId, []);
+    byReceipt.get(receiptId).push({
+      productName: row.product_name,
+      quantity: Number(row.change_amount),
+      stockAfter: Number(row.stock_after),
+    });
+  }
+
+  res.json({
+    receipts: rows.map((row) => ({
+      id: String(row.id),
+      receiptRef: row.receipt_ref ?? null,
+      note: row.note ?? '',
+      overReceipt: row.over_receipt,
+      receivedBy: row.received_by_name ?? null,
+      receivedAt: row.received_at instanceof Date ? row.received_at.toISOString() : String(row.received_at),
+      lines: byReceipt.get(String(row.id)) ?? [],
+    })),
+  });
+}
+
+/** POST /api/v1/inventory/products/:id/stock-in — T26 simple shortcut.
+ *  Body: { quantity: integer ≥ 1, reason?: string (default 'Stock In') }.
+ *  No purchase order required; writes a Stock In movement. */
+async function stockIn(req, res) {
+  const productId = Number(req.params.id);
+  if (!Number.isInteger(productId) || productId <= 0) {
+    throw new ApiError(400, 'Invalid product id.', { code: 'INVALID_PRODUCT_ID' });
+  }
+  const input = validateStockIn(req.body);
+  const salon = salonId(req);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT id, name, sku, quantity FROM inventory_products WHERE id = $1 AND salon_id = $2 FOR UPDATE',
+      [productId, salon],
+    );
+    const product = rows[0];
+    if (!product) {
+      throw new ApiError(404, 'Product not found.', { code: 'PRODUCT_NOT_FOUND' });
+    }
+    await client.query(
+      'UPDATE inventory_products SET quantity = quantity + $1, is_draft = false, updated_at = now() WHERE id = $2',
+      [input.quantity, productId],
+    );
+    await client.query(
+      `INSERT INTO inventory_movements
+         (salon_id, product_id, change_amount, stock_before, stock_after, reason, type, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, 'Stock In', $7)`,
+      [salon, productId, input.quantity, product.quantity,
+        product.quantity + input.quantity, input.reason, req.user.id],
+    );
+    await client.query('COMMIT');
+    res.json({
+      product: { id: String(product.id), quantity: product.quantity + input.quantity },
+      received: input.quantity,
+      reason: input.reason,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 /** DELETE /api/v1/inventory/purchase-orders/:id */
@@ -403,4 +634,4 @@ async function remove(req, res) {
   res.json({ message: 'Purchase order deleted.' });
 }
 
-module.exports = { list, create, update, receive, remove };
+module.exports = { list, create, update, receive, receipts, stockIn, remove };

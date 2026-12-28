@@ -169,15 +169,56 @@ function parseProductId(raw) {
   return productId;
 }
 
-/** GET /api/v1/inventory/products */
+/** GET /api/v1/inventory/products
+ *  T26 filters: ?lowStock=true (at/below reorder level) and
+ *  ?expiringWithinDays=N (expiry-applicable products expiring within N days). */
 async function list(req, res) {
+  const conditions = ['p.salon_id = $1'];
+  const params = [salonId(req)];
+
+  if (req.query.lowStock === 'true') {
+    conditions.push('p.reorder_level > 0 AND p.quantity <= p.reorder_level');
+  }
+  const expiring = Number(req.query.expiringWithinDays);
+  if (Number.isInteger(expiring) && expiring >= 0) {
+    params.push(expiring);
+    conditions.push(
+      `p.expiry_applicable AND p.expiry_date IS NOT NULL
+       AND p.expiry_date <= CURRENT_DATE + ($${params.length})::integer`,
+    );
+  }
+
   const { rows } = await query(
     `SELECT ${PRODUCT_COLUMNS} FROM inventory_products p
-      WHERE p.salon_id = $1
+      WHERE ${conditions.join(' AND ')}
       ORDER BY p.is_draft, p.created_at DESC, p.id DESC`,
-    [salonId(req)],
+    params,
   );
   res.json({ products: rows.map(serializeProduct) });
+}
+
+/** GET /api/v1/inventory/reorder-list — T26: what needs ordering now.
+ *  Products at/below their reorder level, worst shortfalls first, with a
+ *  suggested order quantity. Low-stock alerts clear automatically once a
+ *  receipt/restock lifts quantity back above the level (derived, not stored). */
+async function reorderList(req, res) {
+  const { rows } = await query(
+    `SELECT ${PRODUCT_COLUMNS} FROM inventory_products p
+      WHERE p.salon_id = $1 AND p.reorder_level > 0 AND p.quantity <= p.reorder_level
+      ORDER BY (p.reorder_level - p.quantity) DESC, p.name`,
+    [salonId(req)],
+  );
+  res.json({
+    products: rows.map((row) => {
+      const product = serializeProduct(row);
+      const lowBy = row.reorder_level - row.quantity;
+      return {
+        ...product,
+        lowBy,
+        suggestedOrder: row.reorder_quantity > 0 ? row.reorder_quantity : Math.max(1, lowBy),
+      };
+    }),
+  });
 }
 
 /** GET /api/v1/inventory/movements — recent stock activity for details/report. */
@@ -584,6 +625,6 @@ async function remove(req, res) {
 }
 
 module.exports = {
-  list, movements, create, update, adjust, count, remove,
+  list, movements, create, update, adjust, count, remove, reorderList,
   listRecipes, createRecipe, removeRecipe,
 };

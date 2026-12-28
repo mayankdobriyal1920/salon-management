@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const asyncHandler = require('../utils/asyncHandler');
 const inventoryProductController = require('../controllers/inventoryProductController');
+const purchaseOrderController = require('../controllers/purchaseOrderController');
 const purchaseOrderRoute = require('./purchaseOrders');
 const supplierRoute = require('./suppliers');
 const { requireAuth } = require('../middleware/auth');
@@ -10,6 +11,15 @@ const router = Router();
 
 router.use('/purchase-orders', purchaseOrderRoute);
 router.use('/suppliers', supplierRoute);
+
+// T26: simple Stock In shortcut (no purchase order required).
+router.post(
+  '/products/:id/stock-in',
+  requireAuth,
+  asyncHandler(purchaseOrderController.stockIn),
+);
+// T26: reorder list — products at/below their reorder level.
+router.get('/reorder-list', requireAuth, asyncHandler(inventoryProductController.reorderList));
 
 // Every inventory route is tenant-scoped by the JWT's salon claim.
 router.get('/products', requireAuth, asyncHandler(inventoryProductController.list));

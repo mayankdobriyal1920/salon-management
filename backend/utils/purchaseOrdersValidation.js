@@ -149,7 +149,26 @@ function validateUpdateOrder(body = {}) {
 function validateReceive(body = {}) {
   const fieldErrors = {};
   const items = body && Array.isArray(body.items) ? body.items : null;
-  if (!items) return { items: null };
+
+  // T26: replay-safe receipt reference + explicit over-receipt handling.
+  const receiptRef = typeof body?.receiptRef === 'string' && body.receiptRef.trim()
+    ? body.receiptRef.trim()
+    : null;
+  if (receiptRef && receiptRef.length > 60) {
+    fieldErrors.receiptRef = 'Receipt reference must be 60 characters or fewer.';
+  }
+  const allowOverReceipt = body?.allowOverReceipt === true;
+  const note = typeof body?.note === 'string' && body.note.trim()
+    ? body.note.trim()
+    : null;
+  if (note && note.length > 300) {
+    fieldErrors.note = 'Note must be 300 characters or fewer.';
+  }
+
+  if (!items) {
+    if (Object.keys(fieldErrors).length) fail(fieldErrors);
+    return { items: null, receiptRef, allowOverReceipt, note };
+  }
   const parsed = [];
   for (const entry of items) {
     const productId = Number(entry?.productId);
@@ -161,13 +180,30 @@ function validateReceive(body = {}) {
     parsed.push({ productId, quantity });
   }
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
-  return { items: parsed };
+  return { items: parsed, receiptRef, allowOverReceipt, note };
+}
+
+/** POST /api/v1/inventory/products/:id/stock-in — T26 simple shortcut. */
+function validateStockIn(body = {}) {
+  const fieldErrors = {};
+  const quantity = Number(body?.quantity);
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    fieldErrors.quantity = 'Enter the received quantity (whole number, 1 or more).';
+  }
+  let reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+  if (reason.length > 100) {
+    fieldErrors.reason = 'Reason must be 100 characters or fewer.';
+  }
+  if (!reason) reason = 'Stock In';
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { quantity, reason };
 }
 
 module.exports = {
   validateCreateOrder,
   validateUpdateOrder,
   validateReceive,
+  validateStockIn,
   STATUSES,
   PAYMENT_TERMS,
   DELIVERY_METHODS,
