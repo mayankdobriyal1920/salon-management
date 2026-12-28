@@ -180,14 +180,14 @@ async function insertBill(executor, salon, input, priced, status) {
     `INSERT INTO bills
        (salon_id, customer_name, customer_phone, bill_date, customer_type,
         payment_method, subtotal, discount, total, notes, queue_number, status, tax_amount,
-         payment_status, change_due, customer_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         payment_status, change_due, customer_id, idempotency_key)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
      RETURNING id`,
     [salon, input.customerName, input.customerPhone, input.billDate,
       input.customerType, input.paymentMethod, priced.subtotal, priced.discount,
       priced.total, input.notes, input.queueNumber, status, priced.tax,
       input.paymentStatus || 'pending', input.changeDue || 0,
-      input.customerId ?? null],
+      input.customerId ?? null, input.idempotency_key || null],
   );
   const billId = inserted.rows[0].id;
   for (const line of priced.lines) {
@@ -276,10 +276,37 @@ async function assertCustomerInSalon(salon, customerId) {
   }
 }
 
+/** T18 — find a bill already stored under this salon's idempotency key. */
+async function findByKey(salon, key) {
+  const { rows } = await query(
+    `${BILL_SELECT} WHERE b.salon_id = $1 AND b.idempotency_key = $2`,
+    [salon, key],
+  );
+  return rows[0] || null;
+}
+
+/** T18 — replay response for a repeated (double-tap/retry) submission. */
+async function replayKeyedBill(res, salon, key) {
+  const winner = await findByKey(salon, key);
+  if (winner) {
+    res.json({ bill: await serializeBill(winner), idempotentReplay: true });
+    return true;
+  }
+  return false;
+}
+
 async function create(req, res) {
   const input = validateBill(req.body);
   const salon = salonId(req);
   await assertCustomerInSalon(salon, input.customerId);
+
+  // T18: a retried or double-tapped submission with the same idempotency
+  // key replays the original bill instead of creating a second sale.
+  if (input.idempotency_key
+    && await replayKeyedBill(res, salon, input.idempotency_key)) {
+    return;
+  }
+
   const priced = await priceLines(salon, input);
 
   const client = await pool.connect();
@@ -290,6 +317,12 @@ async function create(req, res) {
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
+    // Lost a race with a concurrent same-key submission: the UNIQUE
+    // constraint on idempotency_key guarantees exactly one winner.
+    if (err.code === '23505' && input.idempotency_key
+      && await replayKeyedBill(res, salon, input.idempotency_key)) {
+      return;
+    }
     throw err;
   } finally {
     client.release();
@@ -304,6 +337,13 @@ async function hold(req, res) {
   const input = validateBill(req.body);
   const salon = salonId(req);
   await assertCustomerInSalon(salon, input.customerId);
+
+  // T18: same replay guarantee as create — one hold per idempotency key.
+  if (input.idempotency_key
+    && await replayKeyedBill(res, salon, input.idempotency_key)) {
+    return;
+  }
+
   const priced = await priceLines(salon, input);
 
   const client = await pool.connect();
@@ -314,6 +354,10 @@ async function hold(req, res) {
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
+    if (err.code === '23505' && input.idempotency_key
+      && await replayKeyedBill(res, salon, input.idempotency_key)) {
+      return;
+    }
     throw err;
   } finally {
     client.release();
@@ -444,12 +488,54 @@ async function recordPayment(req, res) {
     throw new ApiError(400, 'Invalid amount.', { code: 'INVALID_AMOUNT' });
   }
 
+  // T18: optional idempotency key so a retried payment attempt replays the
+  // original payment instead of recording it twice.
+  const idempotencyKeyRaw = req.body?.idempotency_key;
+  const idempotencyKey = typeof idempotencyKeyRaw === 'string' && idempotencyKeyRaw.trim()
+    ? idempotencyKeyRaw.trim()
+    : null;
+  if (idempotencyKey && idempotencyKey.length > 255) {
+    throw new ApiError(400, 'Idempotency key must be 255 characters or fewer.', {
+      code: 'INVALID_IDEMPOTENCY_KEY',
+    });
+  }
+  if (idempotencyKey) {
+    const { rows: existingPayments } = await query(
+      `SELECT id, bill_id, method, amount, status FROM bill_payments
+        WHERE idempotency_key = $1`,
+      [idempotencyKey],
+    );
+    if (existingPayments[0]) {
+      const existing = existingPayments[0];
+      const { rows: billRows } = await query(
+        'SELECT payment_status FROM bills WHERE id = $1 AND salon_id = $2',
+        [existing.bill_id, id],
+      );
+      res.json({
+        payment: {
+          id: String(existing.id),
+          salon_id: id,
+          bill_id: String(existing.bill_id),
+          method: existing.method,
+          amount: Number(existing.amount),
+          status: existing.status,
+        },
+        bill: {
+          id: Number(existing.bill_id),
+          paymentStatus: billRows[0] ? billRows[0].payment_status : null,
+        },
+        idempotentReplay: true,
+      });
+      return;
+    }
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     // Verify bill exists and belongs to this salon.
     const { rows } = await client.query(
-      'SELECT id, status, total FROM bills WHERE id = $1 AND salon_id = $2 FOR UPDATE',
+      'SELECT id, status, total, payment_status FROM bills WHERE id = $1 AND salon_id = $2 FOR UPDATE',
       [billId, id]
     );
     if (!rows[0]) {
@@ -458,13 +544,42 @@ async function recordPayment(req, res) {
     const bill = rows[0];
 
     // Insert payment record.
-    const { rows: paymentRows } = await client.query(
-      `INSERT INTO bill_payments (bill_id, method, amount, status)
-       VALUES ($1, $2, $3, 'pending')
-       RETURNING id`,
-      [billId, method, amountNum]
-    );
-    const paymentId = paymentRows[0].id;
+    let paymentId;
+    try {
+      const { rows: paymentRows } = await client.query(
+        `INSERT INTO bill_payments (bill_id, method, amount, status, idempotency_key)
+         VALUES ($1, $2, $3, 'pending', $4)
+         RETURNING id`,
+        [billId, method, amountNum, idempotencyKey]
+      );
+      paymentId = paymentRows[0].id;
+    } catch (err) {
+      // T18: lost a same-key race — the UNIQUE constraint guarantees one winner.
+      if (err.code === '23505' && idempotencyKey) {
+        await client.query('ROLLBACK');
+        const { rows: winner } = await query(
+          `SELECT id, bill_id, method, amount, status FROM bill_payments
+            WHERE idempotency_key = $1`,
+          [idempotencyKey],
+        );
+        if (winner[0]) {
+          res.json({
+            payment: {
+              id: String(winner[0].id),
+              salon_id: id,
+              bill_id: String(winner[0].bill_id),
+              method: winner[0].method,
+              amount: Number(winner[0].amount),
+              status: winner[0].status,
+            },
+            bill: { id: billId, paymentStatus: bill.payment_status },
+            idempotentReplay: true,
+          });
+          return;
+        }
+      }
+      throw err;
+    }
 
     // Calculate total paid so far for this bill (confirmed only).
     const { rows: paidRows } = await client.query(
