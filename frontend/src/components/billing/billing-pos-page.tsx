@@ -396,23 +396,8 @@ function BillingPosPage() {
     }
   }
 
-  async function handleDelete(bill: ApiBill) {
-    const confirmed = await confirmDialog({
-      title: "Delete bill?",
-      message: `Bill #${bill.id}${bill.customerName ? ` (${bill.customerName})` : ""} will be permanently removed.`,
-      confirmLabel: "Delete",
-      tone: "danger",
-    });
-    if (!confirmed) return;
-    try {
-      await apiFetch(`/api/v1/bills/${bill.id}`, { method: "DELETE" });
-      if (viewing?.id === bill.id) setViewing(null);
-      await reload();
-      showToast("Bill deleted.");
-    } catch {
-      showToast("Could not delete the bill.");
-    }
-  }
+  // T21: final bills are no longer deletable from the UI — the backend
+  // rejects it (BILL_FINAL_USE_REFUNDS) and refunds are the correction path.
 
   return (
     <div className="billing-page">
@@ -709,7 +694,8 @@ function BillingPosPage() {
                   </td>
                   <td className="bp-actions" onClick={(e) => e.stopPropagation()}>
                     <button type="button" aria-label={`View bill #${bill.id}`} onClick={() => setViewing(bill)}><Eye aria-hidden="true" /></button>
-                    <button type="button" className="danger" aria-label={`Delete bill #${bill.id}`} onClick={() => handleDelete(bill)}><Trash2 aria-hidden="true" /></button>
+                    {/* T21: issued sales are never deleted — corrections go
+                        through refunds (bill modal → refund flow, follow-up). */}
                   </td>
                 </tr>
               ))}

@@ -31,6 +31,8 @@ const PERMISSIONS = {
   bundles: ['owner', 'admin', 'super_admin'],
   // Billing records
   bills: ['owner', 'admin', 'super_admin', 'receptionist'],
+  // Refunds of issued sales (T21) — money out, owner-level authorisation only
+  refunds: ['owner', 'admin', 'super_admin'],
   // Inventory
   inventory: ['owner', 'admin', 'super_admin'],
   purchase_orders: ['owner', 'admin', 'super_admin'],

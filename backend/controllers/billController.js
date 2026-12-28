@@ -672,10 +672,24 @@ async function remove(req, res) {
   if (!Number.isInteger(billId) || billId <= 0) {
     throw new ApiError(400, 'Invalid bill id.', { code: 'INVALID_BILL_ID' });
   }
-  const { rowCount } = await query(
-    'DELETE FROM bills WHERE id = $1 AND salon_id = $2',
-    [billId, salonId(req)],
+  const salon = salonId(req);
+
+  // T21: issued (final) bills are the owner's records — deleting one would
+  // break history, payments, receipts and reconciliation. They are corrected
+  // through refunds (POST /bills/:id/refunds) instead. Drafts are still
+  // discarded here, which is a cancellation, not a reversal.
+  const { rows } = await query(
+    'SELECT status FROM bills WHERE id = $1 AND salon_id = $2',
+    [billId, salon],
   );
+  if (!rows[0]) throw new ApiError(404, 'Bill not found.', { code: 'BILL_NOT_FOUND' });
+  if (rows[0].status === 'final') {
+    throw new ApiError(409, 'Issued sales cannot be deleted — record a refund instead.', {
+      code: 'BILL_FINAL_USE_REFUNDS',
+    });
+  }
+
+  const { rowCount } = await query('DELETE FROM bills WHERE id = $1 AND salon_id = $2', [billId, salon]);
   if (!rowCount) throw new ApiError(404, 'Bill not found.', { code: 'BILL_NOT_FOUND' });
   res.json({ message: 'Bill deleted.' });
 }

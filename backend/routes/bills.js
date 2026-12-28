@@ -1,7 +1,9 @@
 const { Router } = require('express');
 const asyncHandler = require('../utils/asyncHandler');
 const billController = require('../controllers/billController');
+const billRefundController = require('../controllers/billRefundController');
 const { requireAuth } = require('../middleware/auth');
+const { authorizeRoute } = require('../middleware/authorize');
 
 const router = Router();
 
@@ -10,6 +12,23 @@ router.get('/', requireAuth, asyncHandler(billController.list));
 router.get('/holds', requireAuth, asyncHandler(billController.listHolds));
 router.get('/:id', requireAuth, asyncHandler(billController.getById));
 router.get('/:id/receipt', requireAuth, asyncHandler(billController.receipt));
+
+// T21 refunds — reading belongs to the bills group (receptionists can see
+// refund status); requesting/resolving refunds moves money and is
+// owner/admin-only (refunds permission group).
+router.get('/:id/refunds', requireAuth, asyncHandler(billRefundController.listRefunds));
+router.post(
+  '/:id/refunds',
+  requireAuth,
+  authorizeRoute('refunds'),
+  asyncHandler(billRefundController.createRefund),
+);
+router.post(
+  '/:id/refunds/:refundId/resolve',
+  requireAuth,
+  authorizeRoute('refunds'),
+  asyncHandler(billRefundController.resolveRefund),
+);
 
 router.post('/', requireAuth, asyncHandler(billController.create));
 router.post('/holds', requireAuth, asyncHandler(billController.hold));
