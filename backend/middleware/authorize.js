@@ -44,8 +44,8 @@ const PERMISSIONS = {
   attendance_corrections: ['owner', 'admin', 'super_admin'],
   // Payroll / commission
   commission: ['owner', 'admin', 'super_admin'],
-  // Packages & offers
-  packages: ['owner', 'admin', 'super_admin'],
+  // Packages & offers — package sales/redemptions are front-desk tasks.
+  packages: ['owner', 'admin', 'super_admin', 'receptionist'],
   offers: ['owner', 'admin', 'super_admin'],
   // Expenses
   expenses: ['owner', 'admin', 'super_admin'],

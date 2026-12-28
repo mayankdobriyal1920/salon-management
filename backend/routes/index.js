@@ -20,6 +20,7 @@ const appointmentRoute = require('./appointments');
 const customerRoute = require('./customers');
 const billRoute = require('./bills');
 const packageRoute = require('./packages');
+const customerPackageRoute = require('./customerPackages');
 const offerRoute = require('./offers');
 const inventoryRoute = require('./inventory');
 const expenseRoute = require('./expenses');
@@ -111,6 +112,12 @@ router.use(
   requireAuth,
   authorize('packages'),
   packageRoute
+);
+router.use(
+  '/api/v1/packages',
+  requireAuth,
+  authorize('packages'),
+  customerPackageRoute
 );
 router.use('/api/v1/offers', requireAuth, authorize('offers'), offerRoute);
 router.use(
