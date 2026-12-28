@@ -5,6 +5,8 @@ const {
   validateRules,
   validateEarnings,
   validateTargets,
+  validatePool,
+  validateReversal,
 } = require('../utils/commissionValidation');
 const { fail } = require('../utils/servicesValidation');
 
@@ -161,6 +163,29 @@ async function deletePlan(req, res) {
   res.json({ state: await serializeState(id) });
 }
 
+/** POST /api/v1/commission/pools — set the commission pool for a period.
+ *
+ * The pool caps the total commission payable in a period, so stylists
+ * together can never receive more than the pool. */
+async function createPool(req, res) {
+  const input = validatePool(req.body);
+  const id = salonId(req);
+
+  const { rows } = await query(
+    `INSERT INTO commission_pools (salon_id, period, total_amount)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (salon_id, period) DO UPDATE SET
+       total_amount = EXCLUDED.total_amount,
+       status = CASE WHEN commission_pools.status = 'closed'
+                     THEN commission_pools.status ELSE 'open' END,
+       updated_at = now()
+     RETURNING id`,
+    [id, input.period, input.total_amount],
+  );
+  await logActivity(id, `Commission pool set to ${input.total_amount} for ${input.period}.`);
+  res.status(201).json({ poolId: String(rows[0].id), state: await serializeState(id) });
+}
+
 /** PATCH /api/v1/commission/rules/:planId — partial rule update. */
 async function updateRules(req, res) {
   const planId = Number(req.params.planId);
@@ -229,6 +254,38 @@ async function saveEarnings(req, res) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // Pool cap: total commission payable in a period cannot exceed the pool.
+    const { rows: poolRows } = await client.query(
+      'SELECT total_amount FROM commission_pools WHERE salon_id = $1 AND period = $2 AND status = $3',
+      [id, input.period, 'open'],
+    );
+    const poolTotal = poolRows[0] ? Number(poolRows[0].total_amount) : null;
+
+    // Existing commission for this period, excluding staff being upserted.
+    const existingStaffIds = staffIds.map((s) => Number(s));
+    let existingTotal = 0;
+    if (existingStaffIds.length) {
+      const { rows: existing } = await client.query(
+        `SELECT SUM(commission) AS total FROM commission_earnings
+          WHERE salon_id = $1 AND period = $2
+          AND staff_id <> ALL($3::bigint[])`,
+        [id, input.period, existingStaffIds],
+      );
+      existingTotal = Number(existing[0].total || 0);
+    }
+
+    const newTotal = input.earnings.reduce((sum, entry) => sum + Number(entry.commission || 0), 0);
+    const projectedTotal = existingTotal + newTotal;
+    if (poolTotal !== null && projectedTotal > poolTotal) {
+      throw new ApiError(409, 'Commission exceeds the pool total for this period.', {
+        code: 'COMMISSION_EXCEEDS_POOL',
+        fieldErrors: {
+          earnings: `Total commission ${projectedTotal} exceeds pool ${poolTotal}.`,
+        },
+      });
+    }
+
     for (const entry of input.earnings) {
       await client.query(
         `INSERT INTO commission_earnings
@@ -253,22 +310,128 @@ async function saveEarnings(req, res) {
   res.json({ saved: input.earnings.length, state: await serializeState(id) });
 }
 
-/** POST /api/v1/commission/payouts — record a payout. */
+/** POST /api/v1/commission/reversals — reduce commission for a refund/return.
+ *
+ * A reversal of amount X at the plan rate reduces commission by rate% of X,
+ * applied to the staff member's earnings for the period. Reversals are
+ * keyed by reference so the same bill is never reversed twice.
+ */
+async function createReversal(req, res) {
+  const input = validateReversal(req.body);
+  const id = salonId(req);
+
+  // Validate the staff member belongs to this salon.
+  const { rows: staffRows } = await query(
+    'SELECT id FROM staff WHERE id = $1 AND salon_id = $2',
+    [input.staffId, id],
+  );
+  if (!staffRows[0]) {
+    throw new ApiError(404, 'Staff member not found.', { code: 'STAFF_NOT_FOUND' });
+  }
+
+  // Same reference cannot be reversed twice.
+  const { rows: existing } = await query(
+    'SELECT 1 FROM commission_reversals WHERE reference_type = $1 AND reference_id = $2',
+    [input.referenceType, input.referenceId],
+  );
+  if (existing[0]) {
+    throw new ApiError(409, 'This reference has already been reversed.', {
+      code: 'REVERSAL_DUPLICATE',
+    });
+  }
+
+  // Commission reduction = plan rate % of reversal amount.
+  const { rows: ruleRows } = await query(
+    `SELECT r.rate, r.type FROM commission_rules r
+      JOIN commission_plans p ON p.id = r.plan_id
+      WHERE p.salon_id = $1 AND r.is_active AND p.is_active
+      ORDER BY r.id LIMIT 1`,
+    [id],
+  );
+  const rate = ruleRows[0] ? Number(ruleRows[0].rate) : 0;
+  const commissionReduced = Number((input.amount * rate / 100).toFixed(2));
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO commission_reversals
+         (salon_id, staff_id, period, amount, commission_reduced, reason,
+          reference_type, reference_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [id, input.staffId, input.period, input.amount, commissionReduced,
+        input.reason, input.referenceType, input.referenceId, req.user.id],
+    );
+    // Reduce the staff's earnings commission for the period (floor at zero).
+    await client.query(
+      `INSERT INTO commission_earnings
+         (salon_id, staff_id, period, services, products, packages, commission, incentive)
+       VALUES ($1, $2, $3, 0, 0, 0, 0, 0)
+       ON CONFLICT (salon_id, staff_id, period) DO UPDATE SET
+         commission = GREATEST(commission_earnings.commission - $4, 0),
+         updated_at = now()`,
+      [id, input.staffId, input.period, commissionReduced],
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+  await logActivity(id, `Commission reversal ${input.amount} for ${input.period}.`);
+  res.status(201).json({
+    reversal: {
+      amount: input.amount,
+      commissionReduced,
+      staffId: String(input.staffId),
+      period: input.period,
+    },
+    state: await serializeState(id),
+  });
+}
+
+/** PATCH /api/v1/commission/rules/:planId — partial rule update. */
+
+/** POST /api/v1/commission/payouts — record a payout.
+ *
+ * An optional idempotency key makes retries safe: the same key pays out
+ * once and subsequent requests return the existing payout. */
 async function createPayout(req, res) {
   const fieldErrors = {};
   const day = typeof req.body.day === 'string' ? req.body.day.trim() : '';
   const label = typeof req.body.label === 'string' ? req.body.label.trim() : '';
   const amount = Number(req.body.amount);
+  const idempotencyKeyRaw = typeof req.body.idempotency_key === 'string'
+    ? req.body.idempotency_key.trim() : null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) fieldErrors.day = 'Choose a valid date.';
   if (!label || label.length > 120) fieldErrors.label = 'Enter a payout label.';
   if (!Number.isFinite(amount) || amount < 0) fieldErrors.amount = 'Enter a valid amount.';
+  if (idempotencyKeyRaw && idempotencyKeyRaw.length > 60) {
+    fieldErrors.idempotency_key = 'Idempotency key must be 60 characters or fewer.';
+  }
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
 
   const id = salonId(req);
+  const idempotencyKey = idempotencyKeyRaw || null;
+
+  // Replay guard: same key returns the existing payout.
+  if (idempotencyKey) {
+    const { rows: replay } = await query(
+      'SELECT id FROM commission_payouts WHERE idempotency_key = $1',
+      [idempotencyKey],
+    );
+    if (replay[0]) {
+      res.json({ id: String(replay[0].id), idempotentReplay: true,
+        state: await serializeState(id) });
+      return;
+    }
+  }
+
   const { rows } = await query(
-    `INSERT INTO commission_payouts (salon_id, day, label, amount)
-     VALUES ($1, $2, $3, $4) RETURNING id`,
-    [id, day, label, amount],
+    `INSERT INTO commission_payouts (salon_id, day, label, amount, idempotency_key)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [id, day, label, amount, idempotencyKey],
   );
   await logActivity(id, `Payout "${label}" recorded.`);
   res.status(201).json({ id: String(rows[0].id), state: await serializeState(id) });
@@ -279,8 +442,10 @@ module.exports = {
   createPlan,
   updatePlan,
   deletePlan,
+  createPool,
   updateRules,
   updateTargets,
   saveEarnings,
+  createReversal,
   createPayout,
 };

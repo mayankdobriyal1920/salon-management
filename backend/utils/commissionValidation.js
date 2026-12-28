@@ -112,4 +112,48 @@ function validateTargets(body = {}) {
   return { period, target, achieved };
 }
 
-module.exports = { validatePlan, validateRules, validateEarnings, validateTargets };
+function validatePool(body = {}) {
+  const fieldErrors = {};
+  const period = str(body.period);
+  if (!PERIOD_RE.test(period)) fieldErrors.period = 'Choose a valid period.';
+  const totalAmount = Number(body.total_amount);
+  if (!Number.isFinite(totalAmount) || totalAmount < 0) {
+    fieldErrors.total_amount = 'Enter a valid pool amount.';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { period, total_amount: totalAmount };
+}
+
+function validateReversal(body = {}) {
+  const fieldErrors = {};
+  const staffId = Number(body.staffId);
+  if (!Number.isInteger(staffId) || staffId <= 0) {
+    fieldErrors.staffId = 'Choose a staff member.';
+  }
+  const period = str(body.period);
+  if (!PERIOD_RE.test(period)) fieldErrors.period = 'Choose a valid period.';
+  const amount = Number(body.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    fieldErrors.amount = 'Enter a valid reversal amount.';
+  }
+  const reason = str(body.reason) || null;
+  const referenceType = str(body.referenceType) || 'bill';
+  if (!['bill', 'refund'].includes(referenceType)) {
+    fieldErrors.referenceType = 'Choose bill or refund.';
+  }
+  const referenceId = Number(body.referenceId);
+  if (!Number.isInteger(referenceId) || referenceId <= 0) {
+    fieldErrors.referenceId = 'Choose a valid reference.';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { staffId, period, amount, reason, referenceType, referenceId };
+}
+
+module.exports = {
+  validatePlan,
+  validateRules,
+  validateEarnings,
+  validateTargets,
+  validatePool,
+  validateReversal,
+};

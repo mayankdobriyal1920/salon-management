@@ -12,6 +12,8 @@ router.delete('/plans/:id', requireAuth, asyncHandler(commissionController.delet
 router.patch('/rules/:planId', requireAuth, asyncHandler(commissionController.updateRules));
 router.patch('/targets', requireAuth, asyncHandler(commissionController.updateTargets));
 router.post('/earnings', requireAuth, asyncHandler(commissionController.saveEarnings));
+router.post('/pools', requireAuth, asyncHandler(commissionController.createPool));
+router.post('/reversals', requireAuth, asyncHandler(commissionController.createReversal));
 router.post('/payouts', requireAuth, asyncHandler(commissionController.createPayout));
 
 module.exports = router;
