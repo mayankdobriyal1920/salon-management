@@ -28,6 +28,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Pull runtime secrets from backend/.env (gitignored).
+    env_file:
+      - .env
     environment:
       HOST: 0.0.0.0
       PORT: 4000
