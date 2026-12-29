@@ -5,6 +5,7 @@
 
 import { test, expect } from '@playwright/test';
 import { AuthHelpers } from './fixtures/auth-helpers';
+import { TEST_DATA } from './fixtures/test-data';
 
 test.describe('Packages & Offers', () => {
   let authHelpers: AuthHelpers;

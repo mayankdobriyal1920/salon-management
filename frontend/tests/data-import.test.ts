@@ -1,11 +1,10 @@
-/**
- * Data Import/Export QA Tests
- * Covers: CSV import/export for services, customers, inventory
- */
+// T31/T49 - Data Import/Export QA Tests
+// Covers: CSV import/export for services, customers, inventory
 
 import { test, expect } from '@playwright/test';
 import { AuthHelpers } from './fixtures/auth-helpers';
 import { TEST_DATA } from './fixtures/test-data';
+import { readFileSync } from 'fs';
 
 test.describe('Data Import/Export', () => {
   let authHelpers: AuthHelpers;
@@ -257,12 +256,13 @@ with,too,many,columns`;
 
     // Export customers
     const exportButton = page.locator('button:has-text("Export Customers"), [data-testid="export-customers"]');
+    const fileInput = page.locator('input[type="file"]');
     if (await exportButton.isVisible()) {
       const downloadPromise = page.waitForEvent('download');
       await exportButton.click();
       const download = await downloadPromise;
       const content = await download.path()
-        ? require('fs').readFileSync(download.suggestedFilename() || download.path()!, 'utf-8')
+        ? readFileSync(download.suggestedFilename() || download.path()!, 'utf-8')
         : '';
 
       // Re-import the exported data

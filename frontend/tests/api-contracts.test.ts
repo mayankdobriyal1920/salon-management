@@ -446,7 +446,7 @@ API Import Service,300.00,30,API import test,Haircut,true`;
       const response = await apiHelpers.apiCall('GET', '/api/v1/bills', undefined, otherToken);
       apiHelpers.expectSuccess(response, 200);
       const body = await response.json();
-      const isolationTestBill = body.bills?.find((b: any) => b.customer_name === 'Isolation Test');
+      const isolationTestBill = body.bills?.find((b: Record<string, unknown>) => b.customer_name === 'Isolation Test');
       expect(isolationTestBill).toBeUndefined();
     });
   });

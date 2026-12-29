@@ -5,13 +5,16 @@
 
 import { test, expect } from '@playwright/test';
 import { AuthHelpers } from './fixtures/auth-helpers';
+import { BillingPage } from './pages/billing.page';
 import { TEST_DATA } from './fixtures/test-data';
 
 test.describe('Role-Based Access Control', () => {
   let authHelpers: AuthHelpers;
+  let billingPage: BillingPage;
 
   test.beforeEach(async ({ page }) => {
     authHelpers = new AuthHelpers(page);
+    billingPage = new BillingPage(page);
     await authHelpers.login(TEST_DATA.owner.email, TEST_DATA.owner.password);
   });
 
@@ -38,14 +41,14 @@ test.describe('Role-Based Access Control', () => {
         '/day-close',
       ];
 
-      for (const module of modules) {
-        await page.goto(module);
+      for (const routePath of modules) {
+        await page.goto(routePath);
         await page.waitForTimeout(1000);
         // Owner should not get 403
         const errorMsg = page.locator('.error, .alert, [data-testid="error"], text=Forbidden, text=403');
         const isForbidden = await errorMsg.isVisible();
         if (isForbidden) {
-          console.log(`Owner blocked from ${module}`);
+          console.log(`Owner blocked from ${routePath}`);
         } else {
           await expect(page).not.toHaveURL('/403');
         }
@@ -78,9 +81,10 @@ test.describe('Role-Based Access Control', () => {
 
       // Receptionist should access these
       const allowedModules = ['/appointments', '/customers', '/billing/new'];
-      for (const module of allowedModules) {
-        await page.goto(module);
+      for (const routePath of allowedModules) {
+        await page.goto(routePath);
         await page.waitForTimeout(1000);
+        // Receptionist should access these
         const errorMsg = page.locator('.error, .alert, [data-testid="error"], text=Forbidden, text=403');
         const isForbidden = await errorMsg.isVisible();
         if (!isForbidden) {
@@ -90,8 +94,8 @@ test.describe('Role-Based Access Control', () => {
 
       // Receptionist should NOT access these
       const blockedModules = ['/settings', '/reports', '/staff', '/data', '/day-close'];
-      for (const module of blockedModules) {
-        await page.goto(module);
+      for (const routePath of blockedModules) {
+        await page.goto(routePath);
         await page.waitForTimeout(1000);
         const errorMsg = page.locator('.error, .alert, [data-testid="error"], text=Forbidden, text=403');
         if (await errorMsg.isVisible()) {

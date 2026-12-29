@@ -430,7 +430,7 @@ Import Test Service,350.00,40,Imported via QA test,Haircut,true`;
 
     const addStaffButton = page.locator('button:has-text("Add Staff"), button:has-text("+ Add")');
     if (await addStaffButton.isVisible()) {
-      await addButton.click();
+      await addStaffButton.click();
       await page.fill('input[name="fullName"]', 'QA Staff Member');
       await page.fill('input[name="phone"]', '9876543370');
       await page.fill('input[name="email"]', 'staff.qa@test.com');

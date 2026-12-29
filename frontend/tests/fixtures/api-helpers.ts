@@ -13,7 +13,7 @@ export class ApiHelpers {
    */
   async apiCall(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
-    data?: any,
+    data?: Record<string, unknown>,
     token?: string,
   ): Promise<APIResponse> {
     const headers: Record<string, string> = {};
@@ -46,7 +46,7 @@ export class ApiHelpers {
     fullName: string;
     email: string;
     password: string;
-  }): Promise<any> {
+  }): Promise<Record<string, unknown>> {
     const response = await this.apiCall('POST', '/api/v1/auth/register', data);
     if (!response.ok()) {
       const body = await response.json().catch(() => ({}));
@@ -58,7 +58,7 @@ export class ApiHelpers {
   /**
    * Create a service
    */
-  async createService(token: string, data: any): Promise<any> {
+  async createService(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
     const response = await this.apiCall('POST', '/api/v1/services', data, token);
     if (!response.ok()) {
       const body = await response.json().catch(() => ({}));
@@ -70,7 +70,7 @@ export class ApiHelpers {
   /**
    * List services
    */
-  async listServices(token: string): Promise<any> {
+  async listServices(token: string): Promise<Record<string, unknown>> {
     const response = await this.apiCall('GET', '/api/v1/services', undefined, token);
     return response.json();
   }
@@ -78,7 +78,7 @@ export class ApiHelpers {
   /**
    * Create a customer
    */
-  async createCustomer(token: string, data: any): Promise<any> {
+  async createCustomer(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
     const response = await this.apiCall('POST', '/api/v1/customers', data, token);
     return response.json();
   }
@@ -86,7 +86,7 @@ export class ApiHelpers {
   /**
    * List customers
    */
-  async listCustomers(token: string): Promise<any> {
+  async listCustomers(token: string): Promise<Record<string, unknown>> {
     const response = await this.apiCall('GET', '/api/v1/customers', undefined, token);
     return response.json();
   }
@@ -94,7 +94,7 @@ export class ApiHelpers {
   /**
    * Create an inventory product
    */
-  async createProduct(token: string, data: any): Promise<any> {
+  async createProduct(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
     const response = await this.apiCall('POST', '/api/v1/inventory/products', data, token);
     return response.json();
   }
@@ -102,7 +102,7 @@ export class ApiHelpers {
   /**
    * List products
    */
-  async listProducts(token: string): Promise<any> {
+  async listProducts(token: string): Promise<Record<string, unknown>> {
     const response = await this.apiCall('GET', '/api/v1/inventory/products', undefined, token);
     return response.json();
   }
@@ -110,7 +110,7 @@ export class ApiHelpers {
   /**
    * Create a bill
    */
-  async createBill(token: string, data: any): Promise<any> {
+  async createBill(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
     const response = await this.apiCall('POST', '/api/v1/bills', data, token);
     return response.json();
   }
@@ -118,7 +118,7 @@ export class ApiHelpers {
   /**
    * List bills
    */
-  async listBills(token: string): Promise<any> {
+  async listBills(token: string): Promise<Record<string, unknown>> {
     const response = await this.apiCall('GET', '/api/v1/bills', undefined, token);
     return response.json();
   }
@@ -126,7 +126,7 @@ export class ApiHelpers {
   /**
    * Create an appointment
    */
-  async createAppointment(token: string, data: any): Promise<any> {
+  async createAppointment(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
     const response = await this.apiCall('POST', '/api/v1/appointments', data, token);
     return response.json();
   }
@@ -134,7 +134,7 @@ export class ApiHelpers {
   /**
    * List appointments
    */
-  async listAppointments(token: string): Promise<any> {
+  async listAppointments(token: string): Promise<Record<string, unknown>> {
     const response = await this.apiCall('GET', '/api/v1/appointments', undefined, token);
     return response.json();
   }
@@ -142,7 +142,7 @@ export class ApiHelpers {
   /**
    * Create an expense
    */
-  async createExpense(token: string, data: any): Promise<any> {
+  async createExpense(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
     const response = await this.apiCall('POST', '/api/v1/expenses', data, token);
     return response.json();
   }
@@ -150,7 +150,7 @@ export class ApiHelpers {
   /**
    * List expenses
    */
-  async listExpenses(token: string): Promise<any> {
+  async listExpenses(token: string): Promise<Record<string, unknown>> {
     const response = await this.apiCall('GET', '/api/v1/expenses', undefined, token);
     return response.json();
   }
@@ -158,7 +158,7 @@ export class ApiHelpers {
   /**
    * Get dashboard data
    */
-  async getDashboard(token: string): Promise<any> {
+  async getDashboard(token: string): Promise<Record<string, unknown>> {
     const response = await this.apiCall('GET', '/api/v1/dashboard', undefined, token);
     return response.json();
   }
@@ -166,7 +166,7 @@ export class ApiHelpers {
   /**
    * Get reports data
    */
-  async getReports(token: string, from: string, to: string): Promise<any> {
+  async getReports(token: string, from: string, to: string): Promise<Record<string, unknown>> {
     const response = await this.apiCall('GET', `/api/v1/reports?from=${from}&to=${to}`, undefined, token);
     return response.json();
   }
@@ -174,7 +174,7 @@ export class ApiHelpers {
   /**
    * Export data
    */
-  async exportData(token: string, type: string): Promise<any> {
+  async exportData(token: string, type: string): Promise<APIResponse> {
     const response = await this.apiCall('GET', `/api/v1/data/export?type=${type}`, undefined, token);
     return response;
   }
@@ -182,7 +182,7 @@ export class ApiHelpers {
   /**
    * Import data preview
    */
-  async previewImport(token: string, type: string, csvContent: string): Promise<any> {
+  async previewImport(token: string, type: string, csvContent: string): Promise<Record<string, unknown>> {
     const formData = {
       type,
       file: {
@@ -201,7 +201,7 @@ export class ApiHelpers {
   /**
    * Day close
    */
-  async closeDay(token: string, data: any): Promise<any> {
+  async closeDay(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
     const response = await this.apiCall('POST', '/api/v1/day-close', data, token);
     return response.json();
   }

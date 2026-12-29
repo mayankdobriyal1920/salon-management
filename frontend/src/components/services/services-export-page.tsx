@@ -1,6 +1,6 @@
 "use client";
 
-import { SkeletonLoader } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import { useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
