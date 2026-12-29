@@ -2,11 +2,13 @@ const { Router } = require('express');
 
 const { requireAuth } = require('../middleware/auth');
 const { authorize } = require('../middleware/authorize');
+const asyncHandler = require('../utils/asyncHandler');
 
 const healthRoute = require('./health');
 const authRoute = require('./auth');
 const onboardingRoute = require('./onboarding');
 const subscriptionRoute = require('./subscriptions');
+const subscriptionController = require('../controllers/subscriptionController');
 const webhookRoute = require('./webhooks');
 const staffRoute = require('./staff');
 const serviceRoute = require('./services');
@@ -46,6 +48,10 @@ router.use(
   requireAuth,
   authorize('settings'),
   onboardingRoute
+);
+router.get(
+  '/api/v1/subscriptions/plans',
+  asyncHandler(subscriptionController.getPlans)
 );
 router.use(
   '/api/v1/subscriptions',
