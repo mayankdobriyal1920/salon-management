@@ -1,30 +1,27 @@
-const nodemailer = require('nodemailer');
 const config = require('../config');
 
-// Matches the deployment's mail.caworld.org relay: plain SMTP on 587,
-// upgraded to STARTTLS, IPv4, with a fixed EHLO/Message-ID domain.
-const transporter = nodemailer.createTransport({
-  host: config.mail.host,
-  port: config.mail.port,
-  secure: false,
-  requireTLS: true,
-  family: 4,
-  name: config.mail.host,
-  auth: { user: config.mail.user, pass: config.mail.pass },
-  logger: config.mail.debug,
-  debug: config.mail.debug,
-});
+// SalonDesk sends transactional email (OTP / password reset) through Resend.
+// From address is the verified domain sender info@salonstudio.space.
+const RESEND_API_KEY = config.mail.resendApiKey;
+const RESEND_FROM = config.mail.from;
 
 // Overridable in tests so no real email is sent from the test suite.
-let send = (message) => transporter.sendMail(message);
+let send = (message) => fetch('https://api.resend.com/emails', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${RESEND_API_KEY}`,
+  },
+  body: JSON.stringify(message),
+});
 function setMailSender(fn) {
   send = fn;
 }
 
 async function sendOtpEmail({ to, otp, salonName, expiresInMinutes }) {
   const greeting = salonName ? ` for ${salonName}` : '';
-  await send({
-    from: config.mail.from,
+  const res = await send({
+    from: RESEND_FROM,
     to,
     subject: 'Verify your SalonDesk email',
     text:
@@ -41,11 +38,16 @@ async function sendOtpEmail({ to, otp, salonName, expiresInMinutes }) {
       </div>
     `,
   });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Resend API error: ${res.status} ${body}`);
+  }
+  return res.json();
 }
 
 async function sendResetPasswordEmail({ to, otp, expiresInMinutes }) {
-  await send({
-    from: config.mail.from,
+  const res = await send({
+    from: RESEND_FROM,
     to,
     subject: 'Reset your SalonDesk password',
     text:
@@ -63,10 +65,14 @@ async function sendResetPasswordEmail({ to, otp, expiresInMinutes }) {
       </div>
     `,
   });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Resend API error: ${res.status} ${body}`);
+  }
+  return res.json();
 }
 
 module.exports = {
-  transporter,
   setMailSender,
   sendOtpEmail,
   sendResetPasswordEmail,

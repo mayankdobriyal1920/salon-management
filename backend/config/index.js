@@ -39,7 +39,10 @@ module.exports = {
     port: parseInt(process.env.MAIL_PORT, 10) || 587,
     user: process.env.MAIL_USER || '',
     pass: process.env.MAIL_PASS || '',
-    from: process.env.MAIL_FROM || 'SalonDesk <info@caworld.org>',
+    from: process.env.MAIL_FROM || 'SalonDesk <info@salonstudio.space>',
+    // Resend API key used to send OTP / password-reset email. When set, the
+    // mailer uses Resend instead of the SMTP relay above.
+    resendApiKey: process.env.RESEND_API_KEY || '',
     // SMTP debug logs include message contents; off by default in production.
     debug:
       process.env.MAIL_DEBUG === 'true' ||
