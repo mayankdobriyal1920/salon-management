@@ -128,7 +128,7 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Type:** Page | **Release:** R1 | **Roles:** All (except Customer app) | **Spec:** §4.1
 - **Source:** `../../desktop/Login & Registration/SalonDesk SaaS Login in a Modern Salon.png`
 - **Layout:** Split screen over salon photo; left marketing column (badge "✦ Salon Business Management SaaS", headline "Run your salon smarter with SalonDesk", body, four feature rows: Appointments & Walk-ins / Customer CRM & Loyalty / Billing, Payments & GST / Reports & Business Insights); right white rounded auth card with scissors logo + wordmark + tagline.
-- **Elements:** Email field (mail icon, placeholder "Enter your email"); Password field (lock icon, show/hide eye toggle); "Forgot password?" link; "Log in →" primary CTA; "or" divider; "Continue with Google" outlined OAuth button; footer "New to SalonDesk? Create an account".
+- **Elements:** Email field (mail icon, placeholder "Enter your email"); Password field (lock icon, show/hide eye toggle); "Forgot password?" link; "Log in →" primary CTA; footer "New to SalonDesk? Create an account".
 - **Modals / alerts:** None in default state; inline validation + error toast on failed login (G-06); password-reset route from "Forgot password?".
 - **Acceptance:** verified email/phone login; session/device management; expired invitations fail; no cross-tenant access; password visible toggle accessible; keyboard submit works.
 - **Implementation:** `src/components/auth/login-page.tsx` + `src/app/login/page.tsx`. Auth routes bypass `AppShell`. Restyled to the shared `AuthShell` (see `src/styles/auth.css`) using `salondesk-signup.html` as the visual reference, including the extracted salon photo at `public/auth/salon-interior.jpg` and the exact radial-gradient + wave background.
@@ -140,11 +140,11 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - **Type:** Page | **Release:** R1 | **Roles:** New owners | **Spec:** §4.1
 - **Source:** `../../desktop/Login & Registration/SalonDesk SaaS Signup Dashboard-2.png`
 - **Layout:** Same split-screen template; headline "The complete business platform for salons"; four feature rows; right card with logo + "Salon Business Management SaaS".
-- **Elements:** Full name, Salon name, Email address, Password (placeholder hint "min 8 characters", eye toggle); unchecked Terms of Service + Privacy Policy consent checkbox (gating); "Sign up" CTA; "Or continue with" divider; "Sign up with Google"; footer "Already have an account? Log in".
+- **Elements:** Full name, Salon name, Email address, Password (placeholder hint "min 8 characters", eye toggle); unchecked Terms of Service + Privacy Policy consent checkbox (gating); "Sign up" CTA; footer "Already have an account? Log in".
 - **Modals / alerts:** Inline validation for 8-char password and consent; duplicate-submission guard so no duplicate salon is created; email/phone verification state.
-- **Acceptance:** consent required before submit; duplicate submissions cannot create duplicate salons; terms/privacy links open legal pages; OAuth signup works.
+- **Acceptance:** consent required before submit; duplicate submissions cannot create duplicate salons; terms/privacy links open legal pages.
 - **Implementation:** `src/components/auth/signup-page.tsx` + `src/app/signup/page.tsx`, rendered through the shared `AuthShell` with the same background/photo/waves as login. Validation covers required fields, email format, 8-character password and required consent; `submitting` guard blocks duplicate submissions.
-- **Backend dependency:** posts to `/api/v1/auth/register` only when `NEXT_PUBLIC_API_BASE_URL` is configured; otherwise shows an explicit "not connected" alert. Verification, duplicate-salon prevention and OAuth remain backend deliverables.
+- **Backend dependency:** posts to `/api/v1/auth/register` only when `NEXT_PUBLIC_API_BASE_URL` is configured; otherwise shows an explicit "not connected" alert. Verification and duplicate-salon prevention remain backend deliverables.
 
 #### P-003 — Onboarding step 1: salon setup
 - [x] Done

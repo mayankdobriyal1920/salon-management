@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { AuthShell } from "./auth-shell";
-import { GoogleGlyph } from "./google-glyph";
 import { OtpModal } from "./otp-modal";
 import {
   ApiRequestError,
@@ -164,17 +163,6 @@ export function LoginPage() {
           {submitting ? "Logging in…" : "Log in →"}
         </button>
       </form>
-
-      <div className="auth-separator">or</div>
-
-      <button
-        className="auth-google"
-        type="button"
-        onClick={() => setMessage("Google sign-in requires backend OAuth configuration.")}
-      >
-        <GoogleGlyph />
-        Continue with Google
-      </button>
 
       <p className="auth-footer">
         New to SalonDesk? <Link href="/signup">Create an account</Link>

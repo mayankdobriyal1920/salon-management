@@ -16,7 +16,6 @@ import {
   Users,
 } from "lucide-react";
 import { AuthShell } from "./auth-shell";
-import { GoogleGlyph } from "./google-glyph";
 import { OtpModal } from "./otp-modal";
 import {
   publicFetch,
@@ -225,19 +224,6 @@ export function SignupPage() {
           {submitting ? "Creating account…" : "Sign up"}
         </button>
       </form>
-
-      <div className="auth-separator">Or continue with</div>
-
-      <button
-        className="auth-google"
-        type="button"
-        onClick={() =>
-          setMessage("Google sign-up requires backend OAuth configuration.")
-        }
-      >
-        <GoogleGlyph />
-        Sign up with Google
-      </button>
 
       <p className="auth-footer">
         Already have an account? <Link href="/login">Log in</Link>
