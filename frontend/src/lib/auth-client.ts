@@ -26,6 +26,7 @@ export type AuthResponse = {
 /** Response of GET /api/v1/auth/me. */
 export type MeResponse = {
   user: SessionUser;
+  onboardingComplete?: boolean;
 };
 
 export function saveSession(session: AuthResponse): void {

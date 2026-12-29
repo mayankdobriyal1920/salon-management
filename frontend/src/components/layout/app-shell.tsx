@@ -69,6 +69,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         ]);
         if (!active) return;
         setUser(meResponse.user);
+        // A salon must finish onboarding before reaching the dashboard,
+        // subscription or any other app route.
+        if (!meResponse.onboardingComplete) {
+          router.replace("/onboarding");
+          return;
+        }
         if (!useSubscriptionStore.getState().subscription) {
           router.replace("/subscription");
         }

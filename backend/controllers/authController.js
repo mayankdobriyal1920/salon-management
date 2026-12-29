@@ -315,8 +315,18 @@ async function login(req, res) {
 }
 
 // GET /api/v1/auth/me — requires Bearer JWT.
+// Includes onboarding completion so the client can gate the onboarding flow:
+// a salon must finish onboarding before reaching the dashboard or subscription.
 async function me(req, res) {
-  res.json({ user: publicUser(req.user) });
+  const { rows } = await query(
+    `SELECT s.onboarding_completed_at IS NOT NULL AS onboarding_complete
+       FROM salons s WHERE s.id = $1`,
+    [req.user.salon_id]
+  );
+  res.json({
+    user: publicUser(req.user),
+    onboardingComplete: Boolean(rows[0]?.onboarding_complete),
+  });
 }
 
 // POST /api/v1/auth/logout — revokes the presented access token until its
