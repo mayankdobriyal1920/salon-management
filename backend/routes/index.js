@@ -37,6 +37,10 @@ const router = Router();
 
 router.use('/health', healthRoute);
 // Webhook alias matching the URL configured in Paddle Dashboard.
+//   https://api.salonstudio.space/v1/webhooks/paddle   (canonical)
+//   https://api.salonstudio.space/webhooks/paddle      (legacy alias)
+//   https://api.salonstudio.space/api/v1/subscriptions/webhook/paddle  (legacy alias)
+router.use('/v1/webhooks', webhookRoute);
 router.use('/webhooks', webhookRoute);
 // Canonical versioned API (matches the frontend's NEXT_PUBLIC_API_BASE_URL).
 // Auth + role-based authorization applied at each mount point. Individual
