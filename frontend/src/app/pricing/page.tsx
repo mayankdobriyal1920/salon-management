@@ -4,9 +4,9 @@ import { FaqList, JsonLd, MarketingShell } from "@/components/marketing/marketin
 import { FAQS, FEATURES, PLANS, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "SalonDesk Pricing — Free Trial, ₹1,999/Month & ₹2,999/Year",
+  title: "SalonDesk Pricing — Free Trial, ₹999/Month & ₹9,999/Year",
   description:
-    "SalonDesk pricing: Free 1-month trial with all features unlocked, Monthly plan at ₹1,999/month for core salon operations, and Yearly plan at ₹2,999/year with all features including Inventory, Reports & Analytics and Marketing Dashboard.",
+    "SalonDesk pricing: Free 1-month trial with all features unlocked, Monthly plan at ₹999/month for core salon operations, and Yearly plan at ₹9,999/year with all features including Inventory, Reports & Analytics and Marketing Dashboard.",
   alternates: { canonical: "/pricing" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
 };
@@ -68,7 +68,7 @@ export default function PricingPage() {
           <p className="mk-lead">
             Start with a free 1-month trial with all features unlocked. Then
             choose the monthly core plan or get full access for the entire year
-            at ₹2,999.
+            at ₹9,999.
           </p>
           <div className="mk-cta-row">
             <Link href="/signup" className="mk-btn mk-btn-primary">

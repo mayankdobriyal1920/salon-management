@@ -23,8 +23,8 @@ export const PLANS = [
   {
     name: "Monthly",
     code: "monthly",
-    price: 1999,
-    priceLabel: "₹1,999",
+    price: 999,
+    priceLabel: "₹999",
     period: "month",
     billingCycle: "monthly",
     durationMonths: 1,
@@ -35,8 +35,8 @@ export const PLANS = [
   {
     name: "Yearly",
     code: "yearly",
-    price: 2999,
-    priceLabel: "₹2,999",
+    price: 9999,
+    priceLabel: "₹9,999",
     period: "year",
     billingCycle: "yearly",
     durationMonths: 12,
@@ -112,12 +112,12 @@ export const FAQS = [
   {
     question: "How much does SalonDesk cost?",
     answer:
-      "SalonDesk offers a free 1-month plan with all features unlocked (₹0), a Monthly plan at ₹1,999 per month with core operations features, and a Yearly plan at ₹2,999 per year with all features unlocked including Inventory, Reports & Analytics, and the Marketing Dashboard.",
+      "SalonDesk offers a free 1-month plan with all features unlocked (₹0), a Monthly plan at ₹999 per month with core operations features, and a Yearly plan at ₹9,999 per year with all features unlocked including Inventory, Reports & Analytics, and the Marketing Dashboard.",
   },
   {
-    question: "Which features are excluded from the ₹1,999 Monthly plan?",
+    question: "Which features are excluded from the ₹999 Monthly plan?",
     answer:
-      "The ₹1,999 Monthly plan excludes Inventory, Reports & Analytics, and the Marketing Dashboard. Appointments, billing, customers, services, staff and the dashboard are included.",
+      "The ₹999 Monthly plan excludes Inventory, Reports & Analytics, and the Marketing Dashboard. Appointments, billing, customers, services, staff and the dashboard are included.",
   },
   {
     question: "Is there a free trial?",

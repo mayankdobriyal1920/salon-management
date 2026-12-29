@@ -30,7 +30,7 @@ export default function TermsPage() {
         {
           title: "3. Subscription Plans and Billing",
           paragraphs: [
-            "SalonDesk offers a free plan valid for one month with all features unlocked, a Monthly plan at ₹1,999 with limited modules, and an Advance plan at ₹2,999 billed monthly with all modules unlocked. A plan must be selected before the dashboard becomes available.",
+            "SalonDesk offers a free plan valid for one month with all features unlocked, a Monthly plan at ₹999 with limited modules, and a Yearly plan at ₹9,999 billed yearly with all modules unlocked. A plan must be selected before the dashboard becomes available.",
             "Paid subscriptions are processed by Paddle, our merchant of record. Paddle collects payment and handles sales tax; we do not store your card or bank details. Recurring plans renew automatically until cancelled, and the applicable price is shown at checkout before you confirm.",
           ],
         },

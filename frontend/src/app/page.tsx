@@ -101,7 +101,7 @@ export default function HomePage() {
                 <span>1-month full-access trial</span>
               </div>
               <div className="mk-stat">
-                <strong>₹2,999</strong>
+                <strong>₹9,999</strong>
                 <span>Full access per year</span>
               </div>
               <div className="mk-stat">
