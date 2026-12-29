@@ -1072,7 +1072,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — Every allowed case works and every disallowed case returns no protected data and creates no side effects. No record, file or aggregate crosses a salon boundary.
 
-- [ ] **T42 · Check secrets, dependencies and production configuration**
+- [x] **T42 · Check secrets, dependencies and production configuration**
 
   A test key, debug flag or missing setting can break launch.
 
