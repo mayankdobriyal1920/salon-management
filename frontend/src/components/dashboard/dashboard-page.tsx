@@ -50,6 +50,13 @@ interface DashboardData {
     id: string; billNumber: string; customerName: string;
     amount: number; paymentMethod: string; createdAt: string;
   }>;
+  sync: {
+    isOnline: boolean;
+    isSaving: boolean;
+    lastSaved: string | null;
+    paymentChecking: boolean;
+    unsavedChanges: boolean;
+  };
 }
 
 function money(value: number): string {
@@ -161,6 +168,16 @@ function DashboardPage() {
       <div className="dashboard-welcome">
         <h1>{greeting()}, {firstName}! 👋</h1>
         <p>Here&rsquo;s what&rsquo;s happening at {data.user.salonName || "your salon"} today.</p>
+      </div>
+
+      <div className="dashboard-sync-status">
+        <div className="sync-indicator" role="status">
+          <span className={data.sync.isOnline ? 'sync-online' : 'sync-offline'}>{data.sync.isOnline ? 'Online' : 'Offline'}</span>
+          {data.sync.isSaving && <span className="sync-pulse">Saving…</span>}
+          {data.sync.paymentChecking && <span className="sync-checking">Checking payment…</span>}
+          {data.sync.unsavedChanges && <span className="sync-unsaved">Unsaved changes</span>}
+          {data.sync.lastSaved && <span className="sync-saved">Last saved: {data.sync.lastSaved}</span>}
+        </div>
       </div>
 
       <div className="dashboard-stats">

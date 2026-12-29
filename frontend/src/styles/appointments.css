@@ -206,63 +206,26 @@
 }
 
 .appointments-calendar {
-  min-width: 55em;
+  min-width: 40em;
   position: relative;
   display: grid;
+  grid-template-columns: 5.4375em minmax(0, 1fr);
   grid-template-rows: 3em 36.125em;
 }
 
-.appointments-staff-head {
+.appointments-col-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.625em;
   border-right: 1px solid #dcd5ee;
   border-bottom: 1px solid #dcd5ee;
   background: #f3effa;
-  padding: 0.25em;
-}
-
-.appointments-staff-head:first-child {
-  justify-content: flex-start;
-  padding-left: 0.8125em;
+  padding: 0.25em 0.8125em;
   font-size: 0.875em;
   font-weight: 700;
 }
 
-.appointments-staff-head:last-of-type {
+.appointments-col-head:nth-child(2) {
   border-right: 0;
-}
-
-.appointments-staff-head img {
-  width: 2.3125em;
-  height: 2.3125em;
-  object-fit: cover;
-  border-radius: 50%;
-}
-
-.appointments-staff-head strong {
-  font-size: 0.875em;
-  line-height: 1.2;
-  display: block;
-}
-
-.appointments-staff-head p {
-  font-size: 0.75em;
-  line-height: 1.3;
-  color: #514767;
-}
-
-.appointments-room-icon {
-  width: 2.375em;
-  height: 2.375em;
-  border-radius: 50%;
-  border: 1px solid #d4b7f4;
-  background: #fcfaff;
-  display: grid;
-  place-items: center;
-  color: #761ed1;
-  flex-shrink: 0;
 }
 
 .appointments-time-col {
@@ -307,7 +270,6 @@
 .appointments-page .appointments-event {
   position: absolute;
   left: 0.4375em;
-  right: 0.1875em;
   text-align: left;
   display: block;
   padding: 0.375em 0.75em 0.3125em 0.875em;
@@ -630,11 +592,10 @@
 .appointments-status.no-show { background: #f8dce7; color: #b3214b; }
 .appointments-status.blocked { background: #e4e0eb; color: #544b65; }
 
-/* Detail panel extras (notes block + mini staff avatar initial). */
+/* Detail panel notes block */
 .appointments-detail-notes { padding: 0.5em 0; }
 .appointments-detail-notes > span { display: block; color: var(--muted); font-size: 0.75em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .appointments-detail-notes p { margin: 0.25em 0 0; font-size: 0.875em; line-height: 1.5; }
-.appointments-initials-mini { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; color: #fff; font-size: 0.875em; font-weight: 700; }
 
 .appointments-detail-actions {
   display: grid;

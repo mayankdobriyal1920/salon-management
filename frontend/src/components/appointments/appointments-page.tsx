@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- staff avatars come from R2 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -104,6 +103,51 @@ function shiftDate(date: string, days: number): string {
 function nowMinutes(): number {
   const now = new Date();
   return now.getHours() * 60 + now.getMinutes();
+}
+
+interface PositionedAppointment {
+  appointment: Appt;
+  column: number;
+  columns: number;
+}
+
+/** Lay out overlapping appointments side by side within a single time lane. */
+function layoutOverlaps(items: Appt[]): PositionedAppointment[] {
+  const result: PositionedAppointment[] = [];
+  let cluster: Appt[] = [];
+  let clusterEnd = -1;
+
+  function flush() {
+    if (cluster.length === 0) return;
+    const columnEnds: number[] = [];
+    const columns = cluster.map((a) => {
+      const start = minutesOf(a.startTime);
+      const end = start + a.durationMinutes;
+      let column = columnEnds.findIndex((e) => e <= start);
+      if (column === -1) {
+        column = columnEnds.length;
+        columnEnds.push(end);
+      } else {
+        columnEnds[column] = end;
+      }
+      return column;
+    });
+    cluster.forEach((a, index) =>
+      result.push({ appointment: a, column: columns[index], columns: columnEnds.length }),
+    );
+    cluster = [];
+    clusterEnd = -1;
+  }
+
+  for (const a of items) {
+    const start = minutesOf(a.startTime);
+    const end = start + a.durationMinutes;
+    if (cluster.length > 0 && start >= clusterEnd) flush();
+    cluster.push(a);
+    clusterEnd = Math.max(clusterEnd, end);
+  }
+  flush();
+  return result;
 }
 
 function AppointmentsPage() {
@@ -284,7 +328,7 @@ function AppointmentsPage() {
     return { top: `${top}%`, height: `${height}%` };
   }
 
-  function renderEvent(a: Appt) {
+  function renderEvent({ appointment: a, column, columns }: PositionedAppointment) {
     const isCancelled = a.status === "cancelled" || a.status === "no-show";
     return (
       <button
@@ -292,7 +336,11 @@ function AppointmentsPage() {
         type="button"
         aria-label={`${a.customerName ?? "Appointment"} ${formatTime(minutesOf(a.startTime))}`}
         className={`appointments-event ${STATUS_COLOR[a.status]} ${selected === a.id ? "selected" : ""} ${isCancelled ? "cancelled" : ""}`}
-        style={eventStyle(a)}
+        style={{
+          ...eventStyle(a),
+          left: `calc(${(column * 100) / columns}% + 0.4375em)`,
+          width: `calc(${100 / columns}% - 0.625em)`,
+        }}
         onClick={(event) => { event.stopPropagation(); setSelected(a.id); }}
       >
         <strong>{a.customerName ?? "Appointment"}</strong>
@@ -308,25 +356,11 @@ function AppointmentsPage() {
     const now = nowMinutes();
     const showNow = today && now >= GRID_START && now <= GRID_START + GRID_SPAN;
     const nowTop = 3 + ((now - GRID_START) / GRID_SPAN) * 36.125;
+    const positioned = layoutOverlaps(dayAppointments);
     return (
-      <div
-        className="appointments-calendar"
-        style={{ gridTemplateColumns: `5.4375em repeat(${Math.max(staff.length, 1)}, minmax(0, 1fr))` }}
-      >
-        <div className="appointments-staff-head">Time</div>
-        {staff.map((member) => (
-          <div className="appointments-staff-head" key={member.id}>
-            {member.photoUrl
-              ? <img src={member.photoUrl} alt="" />
-              : <span className="appointments-room-icon" style={{ background: avatarColor(member.id) }}>
-                  <span className="appointments-initials-mini">{member.name[0]}</span>
-                </span>}
-            <div>
-              <strong>{member.name}</strong>
-              <p>{member.staffType}</p>
-            </div>
-          </div>
-        ))}
+      <div className="appointments-calendar">
+        <div className="appointments-col-head">Time</div>
+        <div className="appointments-col-head">Appointments</div>
 
         <div className="appointments-time-col">
           {Array.from({ length: GRID_ROWS }, (_, i) => (
@@ -334,22 +368,19 @@ function AppointmentsPage() {
           ))}
         </div>
 
-        {staff.map((member) => (
-          <div
-            className="appointments-lane"
-            key={member.id}
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              const row = Math.floor(((event.clientY - rect.top) / rect.height) * GRID_ROWS);
-              const minutes = GRID_START + Math.max(0, Math.min(GRID_ROWS * 30 - 30, row * 30));
-              const h = Math.floor(minutes / 60);
-              const m = minutes % 60;
-              openNew({ staffId: member.id, startTime: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` });
-            }}
-          >
-            {dayAppointments.filter((a) => a.staffId === member.id).map(renderEvent)}
-          </div>
-        ))}
+        <div
+          className="appointments-lane"
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const row = Math.floor(((event.clientY - rect.top) / rect.height) * GRID_ROWS);
+            const minutes = GRID_START + Math.max(0, Math.min(GRID_ROWS * 30 - 30, row * 30));
+            const h = Math.floor(minutes / 60);
+            const m = minutes % 60;
+            openNew({ startTime: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` });
+          }}
+        >
+          {positioned.map(renderEvent)}
+        </div>
 
         {showNow && (
           <div className="appointments-now-line" style={{ top: `${nowTop}em` }} aria-hidden="true">

@@ -201,8 +201,8 @@ Per spec §5 and §2: every screen must implement **loading** (skeletons), **emp
 - [ ] Done
 - **Type:** Page + detail drawer | **Release:** R1 | **Roles:** Owner, Manager, Receptionist | **Spec:** §4.4, §6 (appointment state machine)
 - **Source:** `../../desktop/Appointments/SalonDesk Appointments Dashboard.png`
-- **Layout:** Tabs Calendar / List View / Waiting List / No-Show & Cancellations; toolbar with date arrows, date picker, Day/Week/Staff/Resource segmented control, All Staff / All Services / All Status dropdowns; 6-column grid (Time + 5 resources) with 30-min rows 10:00 AM–07:00 PM; fixed right "Appointment Details" drawer.
-- **Elements:** Header actions "+ New Appointment", "Walk-in", "Block Time", "Export". Resource columns with avatars (Aman/Neha/Raj/Pooja/Room 1). Appointment blocks show customer, service, time, duration, green check. Detail drawer: avatar, phone, phone/WhatsApp/message icon buttons, date, 02:00–03:30 PM (90 min), services, assigned staff, Chair C2, green "Status: Confirmed" chip.
+- **Layout:** Tabs Calendar / List View / Waiting List / No-Show & Cancellations; toolbar with date arrows, date picker, search, All Staff / All Status dropdowns; two-column time grid (Time + Appointments) with 30-min rows 10:00 AM–07:30 PM, overlapping appointments laid out side by side; fixed right "Appointment Details" drawer.
+- **Elements:** Header actions "+ New Appointment", "Walk-in", "Block Time", "Export". Appointment blocks show customer, service, time, duration, green check; no staff columns in the calendar. Detail drawer: avatar, phone, phone/WhatsApp/message icon buttons, date, 02:00–03:30 PM (90 min), services, assigned staff, Chair C2, green "Status: Confirmed" chip.
 - **Alert / indicator (A-004):** Purple dashed current-time line at 02:15 PM with time pill — must use real clock, half-open intervals [start,end).
 - **Acceptance:** concurrent bookings for same exclusive staff interval cannot both succeed (DB guard); cancellation releases capacity; reschedule records previous slot; drawer actions Edit/Reschedule/Cancel/Mark Completed work.
 

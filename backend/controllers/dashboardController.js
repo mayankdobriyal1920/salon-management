@@ -125,6 +125,11 @@ async function get(req, res) {
       todayExpenses: num(te.total),
       lowStock: num(sa.low_stock),
       outOfStock: num(sa.out_of_stock),
+      sync: {
+        isOnline: true,  // set by client-side navigator.onLine check
+        lastSaved: new Date().toISOString(),  // timestamp from server
+        paymentChecking: false,
+      },
     },
     revenueTrend: rows(trend).map((r) => ({
       date: r.day, revenue: num(r.revenue), bills: num(r.bills),

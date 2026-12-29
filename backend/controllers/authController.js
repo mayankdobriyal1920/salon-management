@@ -346,6 +346,22 @@ async function logout(req, res) {
   res.json({ message: 'Logged out.' });
 }
 
+// POST /api/v1/auth/lock — lock the current session so no further
+// actions are permitted until unlocked. The UI can show a locked
+// state to staff stepping away from a shared device.
+async function lock(req, res) {
+  const userId = Number(req.user.id);
+  await query('UPDATE users SET is_locked = true WHERE id = $1', [userId]);
+  res.json({ message: 'Session locked.', is_locked: true });
+}
+
+// POST /api/v1/auth/unlock — unlock the current session.
+async function unlock(req, res) {
+  const userId = Number(req.user.id);
+  await query('UPDATE users SET is_locked = false WHERE id = $1', [userId]);
+  res.json({ message: 'Session unlocked.', is_locked: false });
+}
+
 module.exports = {
   status,
   register,
@@ -354,4 +370,6 @@ module.exports = {
   login,
   me,
   logout,
+  lock,
+  unlock,
 };

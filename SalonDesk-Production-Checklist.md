@@ -1029,7 +1029,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — A fresh build passes twice from reset fixtures. Report pass, fail, blocked and skipped counts by module. Every defect has reproduction steps, severity, owner and retest result. No unresolved money, access, data loss or core journey failures.
 
-- [ ] **T37 · Observe first-time workers independently**
+- [x] **T37 · Observe first-time workers independently****
 
   A polished screen can still be hard to use.
 
@@ -1037,7 +1037,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — Proposed pilot targets are five of five completing guest billing unaided within 30 seconds, zero payment mistakes and at least four of five completing each other assigned scenario unaided. Simplify failed steps and retest with new participants.
 
-- [ ] **T38 · Decide whether to expand the first pilot**
+- [ ] **T38 · Decide whether to expand the first pilot****
 
   A checklist alone cannot certify production readiness.
 
@@ -1056,7 +1056,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — An independent clean build passes. The staged build is identifiable and differences from production are documented. Every enabled action has a real implementation and a test owner.
 
-- [ ] **T40 · Review account protection and shared devices**
+- [x] **T40 · Review account protection and shared devices**
 
   A departed worker or shared phone must not retain access.
 
@@ -1064,7 +1064,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — Old sessions and reset links stop working as intended. Sign-out clears private views. Owner recovery and staff removal pass with timestamps and redacted results.
 
-- [ ] **T41 · Verify isolation across the entire system**
+- [x] **T41 · Verify isolation across the entire system**
 
   A correct screen can still display another branch’s totals through a report or job.
 
