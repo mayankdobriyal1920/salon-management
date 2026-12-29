@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { LoginPage } from "@/components/auth/login-page";
 
 export const metadata: Metadata = {
-  title: "Log in | SalonDesk",
-  description: "Log in to your SalonDesk account.",
+  title: "Log in to SalonDesk",
+  description: "Log in to your SalonDesk salon management account to manage appointments, billing, customers and staff.",
+  alternates: { canonical: "/login" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
 };
 
 export default function LoginRoute() {

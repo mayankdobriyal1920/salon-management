@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- staff photos come from R2 */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -370,8 +372,12 @@ function StaffAttendancePage() {
             </table>
             {paged.length === 0 && (
               <div className="sa-empty">
-                {loading ? "Loading staff…" : "No attendance records found."}
-                {!loading && <p><button type="button" onClick={() => { setLoading(true); async function reload() { try { const data = await apiFetch<{ staff: ApiStaff[] }>("/api/v1/staff"); setStaff(data.staff); } catch { /* handled on load */ } finally { setLoading(false); } } reload(); }}><RefreshCw aria-hidden="true" /> Retry</button></p>}
+                {loading ? <SkeletonLoader variant="table" label="Loading staff" rows={5} /> : (
+                  <>
+                    No attendance records found.
+                    <p><button type="button" onClick={() => { setLoading(true); async function reload() { try { const data = await apiFetch<{ staff: ApiStaff[] }>("/api/v1/staff"); setStaff(data.staff); } catch { /* handled on load */ } finally { setLoading(false); } } reload(); }}><RefreshCw aria-hidden="true" /> Retry</button></p>
+                  </>
+                )}
               </div>
             )}
           </div>

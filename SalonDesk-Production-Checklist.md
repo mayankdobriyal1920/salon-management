@@ -1080,7 +1080,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — No active secrets appear in public assets or logs. No unresolved critical or high security findings. Invalid configuration fails safely with actionable diagnostics. A named reviewer signs the report.
 
-- [ ] **T43 · Test API contracts and failed requests**
+- [x] **T43 · Test API contracts and failed requests**
 
   A rejected request must leave the original record intact.
 
@@ -1088,7 +1088,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — Every operation has a normal case and relevant failure cases. Rejected changes write nothing. A retry after an uncertain response returns a known outcome without double posting.
 
-- [ ] **T44 · Audit database integrity and simultaneous edits**
+- [x] **T44 · Audit database integrity and simultaneous edits**
 
   Two counters may update the same visit or stock item.
 
@@ -1096,7 +1096,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — No orphan rows, lost edits, duplicate invoice numbers in the configured series or unexplained balances. Conflicts show a recovery option. Repeat the race tests and attach the final record counts.
 
-- [ ] **T45 · Rehearse upgrades and recovery**
+- [x] **T45 · Rehearse upgrades and recovery**
 
   An update must preserve existing salons as well as support new ones.
 
@@ -1104,7 +1104,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — The documented procedure works for a second operator. Counts, balances, file access and invoice history agree before and after. Recovery time and data loss are within approved limits.
 
-- [ ] **T46 · Independently reconcile billing and stock**
+- [x] **T46 · Independently reconcile billing and stock**
 
   Passing UI tests can miss incorrect totals shared by every report.
 
@@ -1112,7 +1112,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — 100% of tested billing amounts match to the paisa and inventory quantities match in the agreed base units. Report denominators and differences. Investigate physical count discrepancies separately. Any unexplained difference blocks the pilot.
 
-- [ ] **T47 · Test payment and messaging integrations**
+- [x] **T47 · Test payment and messaging integrations**
 
   External systems can fail after the app has already saved a transaction.
 
@@ -1130,7 +1130,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — At expected peak, proposed limits are p95 search within 1 second, p95 internal save within 2 seconds and fewer than 0.5% unexpected failed requests. At double peak, overload is recoverable. No lost or duplicate writes. The backlog drains within the agreed recovery window.
 
-- [ ] **T49 · Verify phones, browsers and peripherals**
+- [x] **T49 · Verify phones, browsers and peripherals**
 
   Real workers use different screens, keyboards and printers.
 

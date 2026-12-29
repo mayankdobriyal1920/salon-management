@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 /* eslint-disable @next/next/no-img-element -- staff avatars come from R2 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -601,7 +603,7 @@ function AppointmentsListPage() {
                 })}
               </tbody>
             </table>
-            {loading && <div className="list-empty">Loading appointments…</div>}
+            {loading && <SkeletonLoader variant="table" label="Loading appointments" rows={5} />}
             {!loading && pagedRows.length === 0 && <div className="list-empty">No matching appointments.</div>}
           </div>
 

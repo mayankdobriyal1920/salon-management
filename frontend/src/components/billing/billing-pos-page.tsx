@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Clock,
@@ -701,7 +703,7 @@ function BillingPosPage() {
               ))}
             </tbody>
           </table>
-          {loading && <div className="bp-empty-block">Loading bills…</div>}
+          {loading && <SkeletonLoader variant="table" label="Loading bills" rows={5} />}
           {!loading && bills.length === 0 && <div className="bp-empty-block">No bills yet. Create the first one above.</div>}
         </div>
       </section>

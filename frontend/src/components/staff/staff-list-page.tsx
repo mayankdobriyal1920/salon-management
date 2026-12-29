@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- staff avatars come from R2 / fallback initials */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -325,7 +327,7 @@ function StaffListPage() {
             </tbody>
           </table>
           {paged.length === 0 && (
-            <div className="sl-empty">{loading ? "Loading staff…" : "No staff found."}</div>
+            loading ? <SkeletonLoader variant="table" label="Loading staff" rows={5} /> : <div className="sl-empty">No staff found.</div>
           )}
         </div>
 

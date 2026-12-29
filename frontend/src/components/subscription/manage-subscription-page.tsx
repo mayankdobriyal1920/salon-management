@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -139,10 +141,7 @@ export function ManageSubscriptionPage() {
       )}
 
       {status === "loading" && (
-        <div className="sp-status" role="status">
-          <Loader2 size={22} className="sp-spin" aria-hidden="true" />
-          Loading your plan…
-        </div>
+        <SkeletonLoader variant="plans" label="Loading your plan" />
       )}
 
       {status === "error" && (

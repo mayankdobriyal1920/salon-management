@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDownToLine,
@@ -300,7 +302,7 @@ function ReportsPage() {
       </nav>
 
       {loading ? (
-        <p className="rp-nothing">Loading reports…</p>
+        <SkeletonLoader variant="dashboard" label="Loading reports" />
       ) : error || !data ? (
         <p className="rp-nothing">
           {error}{" "}

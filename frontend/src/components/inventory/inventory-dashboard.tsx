@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -754,7 +756,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
             </div>
 
             {loading ? (
-              <div className="inventory-empty">Loading inventory…</div>
+              <SkeletonLoader variant="table" label="Loading inventory" rows={5} />
             ) : loadError ? (
               <div className="inventory-empty">
                 <p>{loadError}</p>

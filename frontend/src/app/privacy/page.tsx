@@ -1,4 +1,12 @@
+import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/legal-page";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "How SalonDesk collects, uses, stores and protects your salon and account information.",
+  alternates: { canonical: "/privacy" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
+};
 
 export default function PrivacyPage() {
   return (

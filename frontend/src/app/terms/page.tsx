@@ -1,4 +1,12 @@
+import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/legal-page";
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description: "Terms governing the use of SalonDesk salon management software, subscriptions and billing.",
+  alternates: { canonical: "/terms" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
+};
 
 export default function TermsPage() {
   return (

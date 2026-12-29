@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- staff photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -400,7 +402,7 @@ function StaffPerformancePage() {
                 })}
               </tbody>
             </table>
-            {paged.length === 0 && <p className="spf-empty">{loading ? "Loading performance…" : "No staff to show yet."}</p>}
+            {paged.length === 0 && (loading ? <SkeletonLoader variant="table" label="Loading performance" rows={5} /> : <p className="spf-empty">No staff to show yet.</p>)}
           </div>
         ) : (
           <div className="spf-service-wise">

@@ -38,9 +38,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   // sidebar or top bar. Every other page (dashboard, appointments, …) shares
   // this one shell so the left sidebar and header are identical everywhere.
   const isFullscreenRoute =
-    ["/login", "/signup", "/reset-password", "/terms", "/privacy"].includes(
-      pathname
-    ) ||
+    [
+      "/",
+      "/features",
+      "/pricing",
+      "/login",
+      "/signup",
+      "/forgot-password",
+      "/reset-password",
+      "/terms",
+      "/privacy",
+    ].includes(pathname) ||
     pathname.startsWith("/onboarding") ||
     pathname.startsWith("/subscription");
 

@@ -17,6 +17,7 @@ import {
 import { apiFetch } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/store/language";
+import { SkeletonLoader } from "@/components/ui/skeleton";
 import "../../styles/dashboard.css";
 
 function CalendarPlus({ ...props }: React.SVGProps<SVGSVGElement>) {
@@ -131,7 +132,7 @@ function DashboardPage() {
     }
   }
 
-  if (loading) return <div className="dashboard-page"><p className="dashboard-link">Loading dashboard…</p></div>;
+  if (loading) return <SkeletonLoader variant="dashboard" label="Loading dashboard" />;
   if (error || !data) {
     return (
       <div className="dashboard-page">

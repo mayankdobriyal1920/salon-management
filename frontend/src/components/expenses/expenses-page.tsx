@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
@@ -352,7 +354,7 @@ function ExpensesPage() {
         </div>
 
         {loading ? (
-          <p className="ex-nothing">Loading expenses…</p>
+          <SkeletonLoader variant="table" label="Loading expenses" rows={5} />
         ) : loadError ? (
           <p className="ex-nothing">{loadError} <button type="button" onClick={() => void retryLoad()}><RefreshCw aria-hidden="true" /> Retry</button></p>
         ) : (

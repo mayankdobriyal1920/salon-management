@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- package photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -408,7 +410,7 @@ function PackagesPage() {
 
         {/* Cards / list ------------------------------------------------------ */}
         {loading ? (
-          <p className="pk-nothing">Loading packages…</p>
+          <SkeletonLoader variant="cards" label="Loading packages" cards={3} />
         ) : loadError ? (
           <p className="pk-nothing">
             {loadError}{" "}

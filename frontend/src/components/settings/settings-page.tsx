@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- salon logo preview from R2 / blob URL */
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -127,7 +129,7 @@ function SettingsPage() {
     }
   }
 
-  if (loading) return <div className="set-nothing">Loading settings…</div>;
+  if (loading) return <SkeletonLoader variant="form" label="Loading settings" />;
   if (loadError || !data) {
     return (
       <div className="set-nothing">

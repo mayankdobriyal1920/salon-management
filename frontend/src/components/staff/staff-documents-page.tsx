@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   BadgeCheck,
@@ -359,7 +361,7 @@ function StaffDocumentsPage() {
               ))}
             </div>
           )}
-          {paged.length === 0 && <p className="sd-empty">{loading ? "Loading documents…" : "No documents found."}</p>}
+          {paged.length === 0 && (loading ? <SkeletonLoader variant="list" label="Loading documents" rows={4} /> : <p className="sd-empty">No documents found.</p>)}
 
           <footer className="sd-footer">
             <span>Showing {filtered.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} – {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} documents</span>

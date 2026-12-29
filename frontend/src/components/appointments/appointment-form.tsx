@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -270,7 +272,7 @@ export function AppointmentForm({
                   placeholder="+91 98765 43210"
                   autoComplete="tel"
                 />
-                {phoneEntered && lookup === "loading" && <small className="apf-hint"><Loader2 aria-hidden="true" /> Searching customers…</small>}
+                {phoneEntered && lookup === "loading" && <small className="apf-hint"><SkeletonLoader variant="inline" label="Searching customers" /></small>}
                 {phoneEntered && lookup === "found" && <small className="apf-hint good"><UserRound aria-hidden="true" /> Existing customer found — details filled in, edit if needed.</small>}
                 {phoneEntered && lookup === "new" && <small className="apf-hint">New customer — fill in the details below.</small>}
               </label>

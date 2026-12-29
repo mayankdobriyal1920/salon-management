@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useCallback, useEffect, useState } from "react";
 import { Printer, Share2, X } from "lucide-react";
 import { apiFetch } from "@/lib/auth-client";
@@ -165,7 +167,7 @@ export default function ReceiptView({ billId, onClose }: { billId: string; onClo
         <div className="bp-modal-body receipt-body">
           {note && <div className="receipt-note receipt-no-print" role="status">{note}</div>}
           {error && <div className="receipt-error" role="alert">{error}</div>}
-          {!receipt && !error && <div className="receipt-loading">Loading receipt…</div>}
+          {!receipt && !error && <SkeletonLoader variant="form" label="Loading receipt" rows={5} />}
 
           {receipt && (
             <div className={`receipt-paper receipt-print-area receipt-${paper === "58mm" ? "58" : "80"}`}>

@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- bundle photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -202,7 +204,7 @@ function ServicesBundlesPage() {
             {firstLoad || loadFailed ? (
               <div className="sb-empty">
                 {firstLoad ? (
-                  <p>Loading bundles…</p>
+                  <SkeletonLoader variant="table" label="Loading bundles" rows={5} />
                 ) : (
                   <>
                     <p>{error ?? "Could not load bundles."}</p>

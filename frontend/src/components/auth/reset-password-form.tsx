@@ -88,7 +88,7 @@ export function ResetPasswordPage() {
       const session = await resetPassword(email, code, newPassword);
       saveSession(session);
       setResetDone(true);
-      router.push("/");
+      router.push("/dashboard");
     } catch (cause) {
       let msg = "Unable to reset your password. Try again.";
       if (cause instanceof ApiRequestError) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
@@ -250,7 +252,7 @@ function CustomersPage() {
     }
     // Stale or missing detail while the fetch for this selection is in flight.
     if (!detail || detail.customer.id !== selected) {
-      return <div className="customers-empty">Loading customer…</div>;
+      return <SkeletonLoader variant="inline" label="Loading customer" />;
     }
     const c = detail.customer;
     const facts = [
@@ -394,7 +396,7 @@ function CustomersPage() {
                 ))}
               </tbody>
             </table>
-            {loading && <div className="customers-empty">Loading customers…</div>}
+            {loading && <SkeletonLoader variant="table" label="Loading customers" rows={5} />}
             {!loading && pagedCustomers.length === 0 && (
               <div className="customers-empty">
                 <Users className="size-5" aria-hidden="true" />

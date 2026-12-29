@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
@@ -136,15 +138,15 @@ function ServicesExportPage() {
         <ul className="se-counts">
           <li>
             <span>Services</span>
-            <strong>{loading && services.length === 0 ? "…" : services.length}</strong>
+            <strong>{loading && services.length === 0 ? <Skeleton width="36px" height="16px" /> : services.length}</strong>
           </li>
           <li>
             <span>Add-ons</span>
-            <strong>{loading && addons.length === 0 ? "…" : addons.length}</strong>
+            <strong>{loading && addons.length === 0 ? <Skeleton width="36px" height="16px" /> : addons.length}</strong>
           </li>
           <li>
             <span>Bundles</span>
-            <strong>{loading && bundles.length === 0 ? "…" : bundles.length}</strong>
+            <strong>{loading && bundles.length === 0 ? <Skeleton width="36px" height="16px" /> : bundles.length}</strong>
           </li>
         </ul>
 

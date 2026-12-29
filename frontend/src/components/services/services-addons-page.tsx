@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- add-on photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -178,7 +180,7 @@ function ServicesAddonsPage() {
             {firstLoad || loadFailed ? (
               <div className="sa-empty">
                 {firstLoad ? (
-                  <p>Loading add-ons…</p>
+                  <SkeletonLoader variant="table" label="Loading add-ons" rows={5} />
                 ) : (
                   <>
                     <p>{error ?? "Could not load add-ons."}</p>

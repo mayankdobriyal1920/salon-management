@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- service photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -217,7 +219,7 @@ function AllServicesPage() {
             {firstLoad || loadFailed ? (
               <div className="sp-empty">
                 {firstLoad ? (
-                  <p>Loading services…</p>
+                  <SkeletonLoader variant="table" label="Loading services" rows={5} />
                 ) : (
                   <>
                     <p>{error ?? "Could not load services."}</p>

@@ -1,4 +1,6 @@
 "use client";
+
+import { SkeletonLoader } from "@/components/ui/skeleton";
 /* eslint-disable @next/next/no-img-element -- offer photos come from R2 */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -281,7 +283,7 @@ function OffersView() {
       </section>
 
       {loading ? (
-        <p className="pk-nothing">Loading offers…</p>
+        <SkeletonLoader variant="cards" label="Loading offers" cards={3} />
       ) : loadError ? (
         <p className="pk-nothing">
           {loadError}{" "}

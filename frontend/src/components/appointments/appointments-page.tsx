@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonLoader } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -502,7 +504,7 @@ function AppointmentsPage() {
             </div>
 
             <div className="appointments-schedule-scroll">
-              {loading ? <div className="appointments-empty">Loading appointments…</div> : renderDayGrid()}
+              {loading ? <SkeletonLoader variant="table" label="Loading appointments" rows={5} /> : renderDayGrid()}
             </div>
           </section>
 

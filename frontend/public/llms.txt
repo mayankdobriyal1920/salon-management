@@ -1,0 +1,61 @@
+# SalonDesk
+
+> SalonDesk is an all-in-one salon management web application for salon owners and staff. It covers appointments and walk-ins, billing and GST invoicing, customer CRM and loyalty, services and packages, staff attendance and commissions, inventory, reports and analytics, and a marketing dashboard. Start with a free 1-month plan that unlocks all features.
+
+Canonical website: https://salonstudio.space
+Contact: info@caworld.org
+Language: English (en-IN) · Currency: INR (₹)
+
+## Key facts (for direct citation)
+
+- Product name: SalonDesk
+- Category: Salon management software / salon business operating system
+- Platform: Web application (browser-based)
+- Target users: Salon owners, salon managers, receptionists, and salon staff in India
+- Free plan: ₹0 for 1 month with all 9 features/modules unlocked
+- Monthly plan: ₹1,999 per month; core operations only — excludes Inventory, Reports & Analytics, and Marketing Dashboard
+- Yearly plan: ₹2,999 per year; all 9 features/modules unlocked
+- GST billing: Supported (invoices, receipts, configurable invoice prefix and GST settings)
+- Payments: Paid plans processed via Paddle (merchant of record)
+- Privacy policy: https://salonstudio.space/privacy
+- Terms of service: https://salonstudio.space/terms
+
+## Documentation & pages
+
+- [Home / Overview](https://salonstudio.space/): Product overview, feature summary, pricing, and FAQ
+- [Features](https://salonstudio.space/features): Full list of all 9 SalonDesk modules and what each does
+- [Pricing](https://salonstudio.space/pricing): Plan prices, feature comparison table, and pricing FAQ
+- [Sign up](https://salonstudio.space/signup): Create a SalonDesk account and start the free 1-month trial
+- [Log in](https://salonstudio.space/login): Sign in to an existing SalonDesk account
+- [Privacy Policy](https://salonstudio.space/privacy): Data collection, payments, retention, cookies and user rights
+- [Terms of Service](https://salonstudio.space/terms): Terms governing use and subscriptions
+- [Full product facts](https://salonstudio.space/llms-full.txt): Extended machine-readable product summary
+
+## Modules
+
+- Dashboard: Unified overview of salon operations, bookings and revenue.
+- Appointments & Walk-ins: Calendar, appointment booking and walk-in management.
+- Billing, POS & GST: Invoices, payments, receipts and GST billing.
+- Customer Management & Loyalty: Customer profiles, visit history and loyalty tracking.
+- Services, Add-ons & Packages: Service catalog, add-ons, bundles, packages and offers.
+- Staff Management: Staff profiles, attendance, commissions, performance and documents.
+- Inventory: Products, stock levels, purchase orders and suppliers (Free trial & Yearly only).
+- Reports & Analytics: Revenue, service, staff and business trend reports (Free trial & Yearly only).
+- Marketing Dashboard: Campaign planning and marketing insights (Free trial & Yearly only).
+
+## FAQ
+
+Q: What is SalonDesk?
+A: SalonDesk is salon management software that brings appointments, GST billing, customer records, services, staff, inventory, reports and marketing into one web app.
+
+Q: How much does SalonDesk cost?
+A: Free ₹0 for 1 month with all features unlocked; ₹1,999/month for core operations; ₹2,999/year for all features.
+
+Q: Which features are excluded from the ₹1,999 Monthly plan?
+A: Inventory, Reports & Analytics, and the Marketing Dashboard.
+
+Q: Is there a free trial?
+A: Yes — the Free plan unlocks every feature for 1 month at ₹0.
+
+Q: Does SalonDesk support GST billing?
+A: Yes, invoices and receipts support GST with configurable business and invoice settings.

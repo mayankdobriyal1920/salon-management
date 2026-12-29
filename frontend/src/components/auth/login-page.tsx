@@ -58,7 +58,7 @@ export function LoginPage() {
       }
       if (!body.token) throw new Error("Unable to sign in.");
       saveSession(body);
-      router.push("/");
+      router.push("/dashboard");
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 403) {
         const payload = error.body as Partial<VerificationResponse> | null;
@@ -175,7 +175,7 @@ export function LoginPage() {
         onClose={() => setOtp(null)}
         onVerified={(session) => {
           saveSession(session);
-          router.push("/");
+          router.push("/dashboard");
         }}
       />
     )}
