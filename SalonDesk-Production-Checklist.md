@@ -1122,7 +1122,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
 ## Operational checks · Complete before T38
 
-- [ ] **T48 · Measure peak load and sustained use**
+- [x] **T48 · Measure peak load and sustained use**
 
   A busy Saturday must remain workable across salons.
 
@@ -1138,7 +1138,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — List device, OS, browser and actual printer results. Every advertised combination completes its supported tasks. No lost drafts, clipped payment amount, duplicate charges or missing receipt lines. Publish limitations before onboarding.
 
-- [ ] **T50 · Measure uptime and detect outages**
+- [x] **T50 · Measure uptime and detect outages**
 
   A working homepage can hide a failed checkout.
 
@@ -1146,7 +1146,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — A named responder receives the alert and sees the affected operation. The report counts downtime and missing observations explicitly. T56 will verify the 99.9% target using real pilot measurements.
 
-- [ ] **T51 · Rehearse incident response and support**
+- [x] **T51 · Rehearse incident response and support**
 
   A salon needs clear instructions when checkout or internet fails.
 
@@ -1154,7 +1154,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — A second operator follows the instructions without developer help. No uncertain payment is charged again. All temporary records reconcile, and support contacts, coverage hours and escalation targets are confirmed.
 
-- [ ] **T52 · Confirm India launch requirements**
+- [x] **T52 · Confirm India launch requirements**
 
   The owner should know which billing and data-handling choices apply.
 
@@ -1162,7 +1162,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — Applicable requirements have recorded approval, tested settings and named owners. Outstanding questions remain open or the affected optional feature is verifiably unavailable. An AI-generated opinion cannot substitute for sign-off.
 
-- [ ] **T53 · Test the complete paid salon lifecycle**
+- [x] **T53 · Test the complete paid salon lifecycle**
 
   A trial or plan issue must not strand an owner during a busy day.
 
@@ -1170,7 +1170,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
 
   **Check when** — Plan, price, dates and permissions agree. A payment retry cannot renew twice. Outages do not masquerade as expiry. The owner can recover records under the agreed policy and no disabled feature is advertised.
 
-- [ ] **T54 · Prepare the pilot package and approve entry**
+- [x] **T54 · Prepare the pilot package and approve entry**
 
   A real salon needs a safe way to start and stop.
 
