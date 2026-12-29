@@ -50,13 +50,14 @@ interface DashboardData {
     id: string; billNumber: string; customerName: string;
     amount: number; paymentMethod: string; createdAt: string;
   }>;
-  sync: {
+  // Optional: older backend builds do not return this block.
+  sync?: Partial<{
     isOnline: boolean;
     isSaving: boolean;
     lastSaved: string | null;
     paymentChecking: boolean;
     unsavedChanges: boolean;
-  };
+  }>;
 }
 
 function money(value: number): string {
@@ -143,6 +144,8 @@ function DashboardPage() {
   }
 
   const firstName = (data.user.fullName || "there").split(" ")[0];
+  const sync = data.sync ?? {};
+  const isOnline = sync.isOnline ?? true;
   const series = data.revenueTrend.slice(-range);
   const rangeTotal = series.reduce((sum, point) => sum + point.revenue, 0);
   const maxRevenue = Math.max(...series.map((point) => point.revenue), 1);
@@ -172,11 +175,11 @@ function DashboardPage() {
 
       <div className="dashboard-sync-status">
         <div className="sync-indicator" role="status">
-          <span className={data.sync.isOnline ? 'sync-online' : 'sync-offline'}>{data.sync.isOnline ? 'Online' : 'Offline'}</span>
-          {data.sync.isSaving && <span className="sync-pulse">Saving…</span>}
-          {data.sync.paymentChecking && <span className="sync-checking">Checking payment…</span>}
-          {data.sync.unsavedChanges && <span className="sync-unsaved">Unsaved changes</span>}
-          {data.sync.lastSaved && <span className="sync-saved">Last saved: {data.sync.lastSaved}</span>}
+          <span className={isOnline ? 'sync-online' : 'sync-offline'}>{isOnline ? 'Online' : 'Offline'}</span>
+          {sync.isSaving && <span className="sync-pulse">Saving…</span>}
+          {sync.paymentChecking && <span className="sync-checking">Checking payment…</span>}
+          {sync.unsavedChanges && <span className="sync-unsaved">Unsaved changes</span>}
+          {sync.lastSaved && <span className="sync-saved">Last saved: {sync.lastSaved}</span>}
         </div>
       </div>
 
