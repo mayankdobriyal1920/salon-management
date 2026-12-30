@@ -59,6 +59,9 @@
   gap: 0.125em;
   align-items: center;
   margin: 0 0.3125em 0.8125em 0.375em;
+  overflow-x: auto;
+  padding-bottom: 0.125em;
+  max-width: 100%;
 }
 
 .appointments-subnav a {
