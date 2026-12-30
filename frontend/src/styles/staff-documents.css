@@ -1,5 +1,11 @@
 /* Staff Documents — shared theme tokens and font sizing. */
 
+.staff-page {
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: clamp(14px, 1.02vw, 17px);
+  line-height: 1.35;
+}
 .staff-page button {
   font: inherit; color: inherit; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
@@ -12,11 +18,23 @@
 .sd-head { display: flex; align-items: center; justify-content: space-between; gap: 1em; flex-wrap: wrap; margin-bottom: 0.9375em; }
 .sd-head h2 { margin: 0; font-size: 1.375em; font-weight: 800; }
 .sd-head p { margin: 0.25em 0 0; color: var(--muted); font-size: 0.8125em; }
-.sd-tools { display: flex; align-items: center; gap: 0.5em; }
-.sd-search { display: flex; align-items: center; gap: 0.4375em; width: 15em; height: 2.25em; padding: 0 0.5625em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+.sd-tools { display: flex; align-items: center; gap: 0.5em; flex-wrap: wrap; }
+.sd-search {
+  display: flex; align-items: center; gap: 0.4375em;
+  height: 2.25em; flex: 1 1 15em; min-width: 0; padding: 0 0.5625em;
+  border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted);
+}
 .sd-search svg { width: 1em; height: 1em; color: var(--muted); }
-.sd-search input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; font-size: 0.8125em; }
-.sd-tools select { height: 2.25em; padding: 0 0.75em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); color: var(--foreground); font: inherit; font-size: 0.8125em; }
+.sd-search input {
+  min-width: 0; width: 100%; border: 0; outline: 0; background: transparent;
+  color: var(--foreground); font: inherit; font-size: 0.8125em;
+}
+.sd-tools select {
+  height: 2.25em; padding: 0 0.75em;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface-muted); color: var(--foreground);
+  font: inherit; font-size: 0.8125em; font-weight: 600; flex-shrink: 0;
+}
 .sd-view-toggle { display: flex; gap: 0.125em; padding: 0.125em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
 .sd-view-toggle button { width: 2em; height: 2em; padding: 0; border: 0; background: transparent; color: var(--muted); }
 .sd-view-toggle button.active { background: var(--primary-strong); color: var(--text-inverse); }
@@ -52,7 +70,7 @@
 .sd-folder-list button b { font-size: 0.9em; }
 
 .sd-table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-control); }
-.sd-table { width: 100%; border-collapse: collapse; font-size: 0.8125em; }
+.sd-table { width: 100%; border-collapse: collapse; font-size: 0.875em; }
 .sd-table th { background: var(--primary-lavender); padding: 0.5625em 0.5em; text-align: left; font-size: 0.92em; font-weight: 700; white-space: nowrap; }
 .sd-table td { padding: 0.5em; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
 .sd-table tbody tr:hover { background: var(--surface-muted); }
@@ -117,9 +135,35 @@
 .sd-dialog-foot .danger-btn { color: var(--error-text); }
 .sd-toast { position: fixed; bottom: 1.25em; left: 50%; transform: translateX(-50%); z-index: 70; padding: 0.75em 1.25em; border-radius: var(--radius-control); background: var(--foreground); color: var(--text-inverse); box-shadow: var(--shadow-overlay); font-size: 0.875em; white-space: nowrap; }
 
-@media (max-width: 1250px) { .sd-layout { grid-template-columns: minmax(0, 1fr); } .sd-folders { position: static; } }
+@media (max-width: 1250px) {
+  .sd-layout { grid-template-columns: minmax(0, 1fr); }
+  .sd-folders { position: static; }
+}
 @media (max-width: 700px) {
   .sd-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sd-tools { flex-wrap: wrap; }
-  .sd-search { width: 100%; }
+  .sd-tools { flex-wrap: wrap; gap: 0.5em; }
+  .sd-search { flex: 1 1 100%; }
+  .sd-tools select { flex: 1 1 100%; }
+  .sd-layout { gap: 0.75em; }
+  .sd-card { padding: 0.625em 0.75em; }
+  .sd-card-head h2 { font-size: 1em; }
+  .sd-table { font-size: 0.8125em; }
+  .sd-table th, .sd-table td { padding: 0.4375em 0.4375em; }
+  .sd-file { width: 1.625em; height: 1.625em; }
+  .sd-file svg { width: 1em; height: 1em; }
+  .sd-file.large { width: 3em; height: 3em; }
+  .sd-file.large svg { width: 1.5em; height: 1.5em; }
+  .sd-doc-name strong { font-size: 0.9375em; }
+  .sd-category { font-size: 0.8125em; padding: 0.125em 0.5em; }
+  .sd-status { font-size: 0.8125em; padding: 0.125em 0.5em; }
+  .sd-actions button { width: 1.625em; height: 1.625em; }
+  .sd-actions svg { width: 0.9375em; height: 0.9375em; }
+  .sd-grid-view { grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: 0.5em; }
+  .sd-grid-card { padding: 0.75em 0.5em; gap: 0.25em; }
+  .sd-grid-card strong { font-size: 0.8125em; }
+  .sd-grid-card small, .sd-grid-card > span:last-child { font-size: 0.71875em; }
+  .sd-footer { flex-direction: column; align-items: stretch; gap: 0.625em; padding-top: 0.75em; font-size: 0.8125em; }
+  .sd-pager button { min-width: 1.75em; height: 1.75em; padding: 0 0.3125em; font-size: 0.8125em; }
+  .sd-footer select { height: 1.875em; font-size: 0.8125em; }
+  .sd-toast { width: auto; max-width: 92vw; white-space: normal; text-align: center; font-size: 0.8125em; }
 }

@@ -1,5 +1,11 @@
 /* Staff List — shared theme tokens and font sizing. */
 
+.staff-page {
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: clamp(14px, 1.02vw, 17px);
+  line-height: 1.35;
+}
 .staff-page button {
   font: inherit; color: inherit; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
@@ -26,10 +32,11 @@
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 0.5em center; background-size: 1em;
+  flex-shrink: 0;
 }
 .sl-search {
   display: flex; align-items: center; gap: 0.4375em;
-  height: 2.25em; min-width: 17em; padding: 0 0.5625em;
+  height: 2.25em; flex: 1 1 17em; min-width: 0; padding: 0 0.5625em;
   border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted);
 }
 .sl-search svg { width: 1.0625em; height: 1.0625em; color: var(--muted); flex-shrink: 0; }
@@ -37,7 +44,7 @@
 .sl-search input::placeholder { color: var(--text-muted); }
 
 .sl-table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-control); }
-.sl-table { width: 100%; border-collapse: collapse; font-size: 0.8125em; }
+.sl-table { width: 100%; border-collapse: collapse; font-size: 0.875em; }
 .sl-table th { background: var(--primary-lavender); padding: 0.6875em 0.625em; text-align: left; font-size: 0.92em; font-weight: 700; white-space: nowrap; }
 .sl-table td { padding: 0.625em; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
 .sl-table tbody tr:hover { background: var(--surface-muted); }
@@ -94,4 +101,31 @@
 @media (max-width: 900px) {
   .sl-head { align-items: stretch; flex-direction: column; }
   .sl-search { min-width: 0; }
+}
+
+@media (max-width: 640px) {
+  /* Stack toolbar filters full width on phones. */
+  .sl-toolbar > select { flex: 1 1 100%; }
+  .sl-search { flex: 1 1 100%; }
+
+  .sl-card { padding: 0.625em; }
+  .sl-head { gap: 0.625em; margin-bottom: 0.75em; }
+  .sl-head h2 { font-size: 1.125em; }
+
+  .sl-table { font-size: 0.8125em; }
+  .sl-table th, .sl-table td { padding: 0.5em 0.4375em; }
+
+  .sl-person img, .sl-avatar-fallback { width: 1.75em; height: 1.75em; }
+  .sl-person strong { font-size: 0.9375em; }
+  .sl-person small { font-size: 0.8125em; }
+
+  .sl-actions button { width: 1.75em; height: 1.75em; }
+  .sl-actions svg { width: 0.9375em; height: 0.9375em; }
+
+  .sl-footer { flex-direction: column; align-items: stretch; gap: 0.625em; padding-top: 0.75em; }
+  .sl-pager button { min-width: 1.75em; height: 1.75em; padding: 0 0.3125em; font-size: 0.8125em; }
+  .sl-rows { font-size: 0.8125em; }
+  .sl-rows select { height: 1.875em; font-size: 0.8125em; }
+
+  .sl-toast { width: auto; max-width: 92vw; white-space: normal; text-align: center; font-size: 0.8125em; }
 }

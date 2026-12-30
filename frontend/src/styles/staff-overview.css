@@ -3,7 +3,7 @@
 .staff-page {
   color: var(--foreground);
   font-family: var(--font-body);
-  font-size: clamp(12px, 1.02vw, 17px);
+  font-size: clamp(14px, 1.02vw, 17px);
   line-height: 1.35;
 }
 .staff-page button {
@@ -59,7 +59,7 @@
 
 /* Attendance table ----------------------------------------------------- */
 .st-table-wrap { overflow-x: auto; }
-.st-table { width: 100%; border-collapse: collapse; font-size: 0.8125em; }
+.st-table { width: 100%; border-collapse: collapse; font-size: 0.875em; }
 .st-table th { background: var(--primary-lavender); padding: 0.5em 0.625em; text-align: left; font-size: 0.92em; font-weight: 700; white-space: nowrap; }
 .st-table td { padding: 0.4375em 0.625em; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
 .st-table tbody tr { cursor: pointer; }
@@ -138,4 +138,26 @@
   .st-grid-row { grid-template-columns: minmax(0, 1fr); }
   .st-card:last-child { grid-column: auto; }
   .st-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .st-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-metric { min-height: 4.25em; padding: 0.625em 0.75em; }
+  .st-metric strong { font-size: 1.125em; }
+  .st-grid-row { gap: 0.75em; }
+  .st-card { padding: 0.625em 0.75em; }
+  .st-card-head { flex-direction: column; align-items: stretch; gap: 0.5em; }
+  .st-card-head h2 { font-size: 1em; }
+  .st-link { width: 100%; justify-content: center; }
+  .st-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4375em; }
+  .st-quick button { min-height: 4.75em; padding: 0.5em 0.3125em; font-size: 0.78125em; }
+  .st-quick button svg { width: 1.125em; height: 1.125em; }
+  .st-table { font-size: 0.8125em; }
+  .st-table th, .st-table td { padding: 0.4375em 0.4375em; }
+  .st-person img, .st-avatar-fallback { width: 1.5em; height: 1.5em; }
+  .st-person span { font-size: 0.9375em; }
+  .st-perf-row { font-size: 0.8125em; }
+  .st-perf-row img, .st-perf-row .st-avatar-fallback { width: 1.5em; height: 1.5em; }
+  .st-perf-value { min-width: 4.5em; }
+  .st-rating { min-width: 2.75em; }
+  .st-toast { width: auto; max-width: 92vw; white-space: normal; text-align: center; font-size: 0.8125em; }
 }

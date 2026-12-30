@@ -1,5 +1,11 @@
 /* Staff Performance — shared theme tokens and font sizing. */
 
+.staff-page {
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: clamp(14px, 1.02vw, 17px);
+  line-height: 1.35;
+}
 .staff-page button {
   font: inherit; color: inherit; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
@@ -79,14 +85,18 @@
 .spf-top-row b { padding: 0.1875em 0.625em; border-radius: 1em; background: var(--success-soft); color: var(--success-text); font-size: 0.8125em; }
 
 /* Table ---------------------------------------------------------------- */
-.spf-tabs { display: flex; gap: 0.25em; }
-.spf-tabs button { border-radius: var(--radius-control); padding: 0.5em 0.875em; font-size: 0.8125em; }
+.spf-tabs { display: flex; gap: 0.25em; overflow-x: auto; }
+.spf-tabs button { border-radius: var(--radius-control); padding: 0.5em 0.875em; font-size: 0.8125em; white-space: nowrap; }
 .spf-tabs button.active { background: linear-gradient(10deg, var(--primary-hover), var(--primary-strong)); color: var(--text-inverse); border-color: transparent; }
-.spf-search { display: flex; align-items: center; gap: 0.4375em; width: 14em; height: 2.125em; padding: 0 0.5625em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+.spf-search {
+  display: flex; align-items: center; gap: 0.4375em;
+  height: 2.125em; flex: 1 1 14em; min-width: 0; padding: 0 0.5625em;
+  border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted);
+}
 .spf-search svg { width: 1em; height: 1em; color: var(--muted); }
 .spf-search input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; font-size: 0.8125em; }
 .spf-table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-control); }
-.spf-table { width: 100%; border-collapse: collapse; font-size: 0.8125em; }
+.spf-table { width: 100%; border-collapse: collapse; font-size: 0.875em; }
 .spf-table th { background: var(--primary-lavender); padding: 0.5625em 0.5em; text-align: left; font-weight: 700; white-space: nowrap; }
 .spf-table td { padding: 0.5em; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
 .spf-table .spf-check { width: 2.125em; }
@@ -194,4 +204,31 @@
   .spf-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .spf-charts { grid-template-columns: minmax(0, 1fr); }
   .spf-card:last-child { grid-column: auto; }
+}
+@media (max-width: 480px) {
+  .spf-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spf-metric { min-height: 4.25em; padding: 0.625em 0.75em; }
+  .spf-metric strong { font-size: 1.125em; }
+  .spf-card { padding: 0.625em 0.75em; }
+  .spf-card > header { flex-direction: column; align-items: stretch; gap: 0.5em; }
+  .spf-card h3 { font-size: 1em; }
+  .spf-tabs { gap: 0.125em; }
+  .spf-tabs button { padding: 0.4375em 0.625em; font-size: 0.78125em; }
+  .spf-chart svg { height: 9em; }
+  .spf-axis-row { font-size: 0.71875em; padding-left: 2em; }
+  .spf-donut { width: 7em; height: 7em; }
+  .spf-donut > div { width: 5em; height: 5em; }
+  .spf-donut strong { font-size: 0.9375em; }
+  .spf-donut-legend { font-size: 0.78125em; }
+  .spf-top-row img, .spf-top-row .spf-avatar { width: 1.75em; height: 1.75em; }
+  .spf-top-row strong { font-size: 0.8125em; }
+  .spf-top-row b { font-size: 0.78125em; }
+  .spf-table { font-size: 0.8125em; }
+  .spf-table th, .spf-table td { padding: 0.4375em 0.4375em; }
+  .spf-person img, .spf-avatar { width: 1.75em; height: 1.75em; }
+  .spf-footer { flex-direction: column; align-items: stretch; gap: 0.625em; padding-top: 0.75em; }
+  .spf-pager button { min-width: 1.75em; height: 1.75em; padding: 0 0.3125em; font-size: 0.8125em; }
+  .spf-footer label { font-size: 0.8125em; }
+  .spf-footer select { height: 1.875em; font-size: 0.8125em; }
+  .spf-toast { width: auto; max-width: 92vw; white-space: normal; text-align: center; font-size: 0.8125em; }
 }

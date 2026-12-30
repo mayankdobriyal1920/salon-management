@@ -28,7 +28,7 @@
   color: var(--muted); cursor: pointer;
 }
 .spv-close:hover { background: var(--surface-muted); color: var(--foreground); }
-.spv-close svg { width: 1.125em; height: 1.125em; }
+.spv-close svg { width: 1.25em; height: 1.25em; }
 
 .spv-tabs { display: flex; gap: 0.25em; padding: 0.75em 1.25em 0; overflow-x: auto; }
 .spv-tabs button {

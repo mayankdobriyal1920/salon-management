@@ -1,5 +1,11 @@
 /* Staff Commission & Incentives — shared theme tokens and font sizing. */
 
+.staff-page {
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: clamp(14px, 1.02vw, 17px);
+  line-height: 1.35;
+}
 .staff-page button {
   font: inherit; color: inherit; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
@@ -115,11 +121,18 @@
 .sc-export { color: var(--primary); font-size: 0.8125em; }
 .sc-export svg { width: 1em; height: 1em; }
 .sc-table-tools { margin-bottom: 0.625em; }
-.sc-table-tools label { display: flex; align-items: center; gap: 0.4375em; width: 14em; height: 2.125em; padding: 0 0.5625em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+.sc-table-tools label {
+  display: flex; align-items: center; gap: 0.4375em;
+  height: 2.125em; flex: 1 1 14em; min-width: 0; padding: 0 0.5625em;
+  border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted);
+}
 .sc-table-tools svg { width: 1em; height: 1em; color: var(--muted); }
-.sc-table-tools input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; font-size: 0.8125em; }
+.sc-table-tools input {
+  min-width: 0; width: 100%; border: 0; outline: 0; background: transparent;
+  color: var(--foreground); font: inherit; font-size: 0.8125em;
+}
 .sc-table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-control); }
-.sc-table { width: 100%; border-collapse: collapse; font-size: 0.8125em; }
+.sc-table { width: 100%; border-collapse: collapse; font-size: 0.875em; }
 .sc-table th { background: var(--primary-lavender); padding: 0.5625em 0.5em; text-align: left; font-weight: 700; white-space: nowrap; }
 .sc-table td { padding: 0.5em; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
 .sc-table .sc-check { width: 2.125em; }
@@ -184,4 +197,43 @@
   .sc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sc-top-grid { grid-template-columns: minmax(0, 1fr); }
   .sc-split { grid-column: auto; }
+  .sc-table-tools label { flex: 1 1 100%; }
+}
+@media (max-width: 480px) {
+  .sc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sc-metric { min-height: 4.25em; padding: 0.625em 0.75em; }
+  .sc-metric strong { font-size: 1.125em; }
+  .sc-card { padding: 0.625em 0.75em; }
+  .sc-card-head { flex-direction: column; align-items: stretch; gap: 0.5em; }
+  .sc-card-head h2 { font-size: 1em; }
+  .sc-link { width: 100%; justify-content: center; }
+  .sc-plan { padding: 0.5em 0.625em; }
+  .sc-plan-icon { width: 1.875em; height: 1.875em; }
+  .sc-plan-icon svg { width: 1em; height: 1em; }
+  .sc-plan-info strong { font-size: 0.8125em; }
+  .sc-plan-info small { font-size: 0.71875em; }
+  .sc-chip { font-size: 0.71875em; padding: 0.125em 0.5em; }
+  .sc-rule-form { grid-template-columns: 1fr; gap: 0.625em; }
+  .sc-tier-table { font-size: 0.78125em; }
+  .sc-tier-table th, .sc-tier-table td { padding: 0.375em 0.4375em; }
+  .sc-donut { width: 7em; height: 7em; }
+  .sc-donut > div { width: 5em; height: 5em; }
+  .sc-donut strong { font-size: 0.9375em; }
+  .sc-donut-legend { font-size: 0.78125em; }
+  .sc-person img, .sc-avatar-fallback { width: 1.75em; height: 1.75em; }
+  .sc-person strong { font-size: 0.8125em; }
+  .sc-table { font-size: 0.8125em; }
+  .sc-table th, .sc-table td { padding: 0.4375em 0.4375em; }
+  .sc-actions button { width: 1.625em; height: 1.625em; }
+  .sc-actions svg { width: 0.9375em; height: 0.9375em; }
+  .sc-footer { flex-direction: column; align-items: stretch; gap: 0.625em; padding-top: 0.75em; font-size: 0.8125em; }
+  .sc-pager button { min-width: 1.75em; height: 1.75em; padding: 0 0.3125em; font-size: 0.8125em; }
+  .sc-footer select { height: 1.875em; font-size: 0.8125em; }
+  .sc-simple-row { font-size: 0.8125em; gap: 0.625em; }
+  .sc-simple-row strong { font-size: 0.875em; }
+  .sc-side { gap: 0.75em; }
+  .sc-target { font-size: 1.125em; }
+  .sc-activity strong { font-size: 0.8125em; }
+  .sc-activity small { font-size: 0.71875em; }
+  .sc-toast { width: auto; max-width: 92vw; white-space: normal; text-align: center; font-size: 0.8125em; }
 }

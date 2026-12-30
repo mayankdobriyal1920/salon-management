@@ -1,5 +1,11 @@
 /* Staff Attendance — shared theme tokens and font sizing. */
 
+.staff-page {
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: clamp(14px, 1.02vw, 17px);
+  line-height: 1.35;
+}
 .staff-page button {
   font: inherit; color: inherit; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
@@ -32,22 +38,40 @@
 /* Card + toolbar -------------------------------------------------------- */
 .sa-card { padding: 1.125em 1.25em 1.25em; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: 0 0.3125em 0.75em #57338e10; }
 .sa-toolbar { display: flex; align-items: center; gap: 0.5em; flex-wrap: wrap; margin-bottom: 0.9375em; }
-.sa-date-nav { display: flex; align-items: center; gap: 0.25em; }
+.sa-date-nav { display: flex; align-items: center; gap: 0.25em; flex-shrink: 0; }
 .sa-date-nav button { width: 2.125em; height: 2.125em; padding: 0; }
 .sa-date-nav button svg { width: 0.9375em; height: 0.9375em; }
-.sa-date-nav span { display: inline-flex; align-items: center; gap: 0.375em; height: 2.125em; padding: 0 0.625em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); font-size: 0.8125em; font-weight: 600; white-space: nowrap; }
+.sa-date-nav span {
+  display: inline-flex; align-items: center; gap: 0.375em; height: 2.125em;
+  padding: 0 0.625em; border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface-muted); font-size: 0.8125em; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  flex: 1;
+}
 .sa-date-nav span svg { width: 0.9375em; height: 0.9375em; color: var(--primary); }
-.sa-toolbar > select { height: 2.125em; padding: 0 1.5em 0 0.5em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); color: var(--foreground); font: inherit; font-size: 0.8125em; font-weight: 600; }
-.sa-search { display: flex; align-items: center; gap: 0.4375em; height: 2.125em; min-width: 14em; padding: 0 0.5625em; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+.sa-toolbar > select {
+  height: 2.125em; padding: 0 1.5em 0 0.5em;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface-muted); color: var(--foreground);
+  font: inherit; font-size: 0.8125em; font-weight: 600; flex-shrink: 0;
+}
+.sa-search {
+  display: flex; align-items: center; gap: 0.4375em;
+  height: 2.125em; flex: 1 1 14em; min-width: 0; padding: 0 0.5625em;
+  border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted);
+}
 .sa-search svg { width: 1em; height: 1em; color: var(--muted); flex-shrink: 0; }
-.sa-search input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; font-size: 0.8125em; }
+.sa-search input {
+  min-width: 0; width: 100%; border: 0; outline: 0; background: transparent;
+  color: var(--foreground); font: inherit; font-size: 0.8125em;
+}
 .sa-search input::placeholder { color: var(--text-muted); }
 .sa-mark { color: var(--primary); border-color: var(--primary-light); background: var(--primary-pale); }
 .sa-mark svg { width: 1em; height: 1em; }
 
 /* Table ----------------------------------------------------------------- */
 .sa-table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-control); }
-.sa-table { width: 100%; border-collapse: collapse; font-size: 0.8125em; }
+.sa-table { width: 100%; border-collapse: collapse; font-size: 0.875em; }
 .sa-table th { background: var(--primary-lavender); padding: 0.625em; text-align: left; font-size: 0.92em; font-weight: 700; white-space: nowrap; }
 .sa-table td { padding: 0.5625em 0.625em; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
 .sa-table tbody tr:hover { background: var(--surface-muted); }
@@ -133,6 +157,28 @@
 }
 @media (max-width: 700px) {
   .sa-metrics, .sa-report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sa-toolbar { align-items: stretch; }
-  .sa-search { min-width: 100%; }
+  .sa-toolbar { align-items: stretch; flex-direction: column; }
+  .sa-date-nav { width: 100%; gap: 0.375em; }
+  .sa-date-nav button { flex: none; }
+  .sa-date-nav span { min-width: auto; width: 100%; justify-content: center; text-align: center; }
+  .sa-toolbar > select { flex: 1 1 100%; }
+  .sa-search { flex: 1 1 100%; }
+  .sa-mark { width: 100%; justify-content: center; }
+  .sa-table { font-size: 0.8125em; }
+  .sa-table th, .sa-table td { padding: 0.4375em 0.4375em; }
+}
+@media (max-width: 480px) {
+  .sa-metrics, .sa-report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sa-metric { min-height: 4.25em; padding: 0.625em 0.75em; }
+  .sa-metric strong { font-size: 1.125em; }
+  .sa-card { padding: 0.625em 0.75em; }
+  .sa-person img, .sa-avatar-fallback { width: 1.75em; height: 1.75em; }
+  .sa-person strong { font-size: 0.9375em; }
+  .sa-status { font-size: 0.8125em; padding: 0.125em 0.5em; }
+  .sa-remarks { font-size: 0.8125em; }
+  .sa-footer { flex-direction: column; align-items: stretch; gap: 0.625em; padding-top: 0.75em; }
+  .sa-pager button { min-width: 1.75em; height: 1.75em; padding: 0 0.3125em; font-size: 0.8125em; }
+  .sa-rows { font-size: 0.8125em; }
+  .sa-rows select { height: 1.875em; font-size: 0.8125em; }
+  .sa-toast { width: auto; max-width: 92vw; white-space: normal; text-align: center; font-size: 0.8125em; }
 }
