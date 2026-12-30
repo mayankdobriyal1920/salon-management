@@ -2,8 +2,9 @@
 
 import { SkeletonLoader } from "@/components/ui/skeleton";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
 import {
   Clock,
   CreditCard,
@@ -121,11 +122,7 @@ function heldAt(createdAt: string): string {
   });
 }
 
-interface BillingPosPageProps {
-  initialTab?: "create" | "all";
-}
-
-function BillingPosPage({ initialTab = "create" }: BillingPosPageProps) {
+function BillingPosPage() {
   const [bills, setBills] = useState<ApiBill[]>([]);
   const [holds, setHolds] = useState<ApiBill[]>([]);
   const [offers, setOffers] = useState<ApiOffer[]>([]);
@@ -161,22 +158,15 @@ function BillingPosPage({ initialTab = "create" }: BillingPosPageProps) {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const BILLS_PER_PAGE = 10;
   const [billsPage, setBillsPage] = useState(1);
-  const [billingTab, setBillingTab] = useState<"create" | "all">(initialTab);
-  const router = useRouter();
+  // Active tab comes from the URL, not local state.
   const pathname = usePathname();
+  const billingTab: "create" | "all" =
+    pathname === "/billing/all-bills" ? "all" : "create";
 
   function showToast(message: string) {
     setToast(message);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 3200);
-  }
-
-  function handleTabChange(tab: "create" | "all") {
-    setBillingTab(tab);
-    const target = tab === "create" ? "/billing/new" : "/billing/all-bills";
-    if (pathname !== target) {
-      router.push(target);
-    }
   }
 
   // Services + add-ons catalogs load once
@@ -470,22 +460,20 @@ function BillingPosPage({ initialTab = "create" }: BillingPosPageProps) {
           <h1>Billing</h1>
           <p>Create bills and keep a record of every sale. Payments are collected at the salon — nothing is charged here.</p>
         </div>
-        <div className="bp-tab-bar">
-          <button
-            type="button"
+        <nav className="bp-tab-bar" aria-label="Billing views">
+          <Link
+            href="/billing/new"
             className={`bp-tab ${billingTab === "create" ? "active" : ""}`}
-            onClick={() => handleTabChange("create")}
           >
             <Receipt aria-hidden="true" /> Create New Bill
-          </button>
-          <button
-            type="button"
+          </Link>
+          <Link
+            href="/billing/all-bills"
             className={`bp-tab ${billingTab === "all" ? "active" : ""}`}
-            onClick={() => handleTabChange("all")}
           >
             <Eye aria-hidden="true" /> All Bills
-          </button>
-        </div>
+          </Link>
+        </nav>
       </section>
 
       {/* --------------------------------------------------------------- */}

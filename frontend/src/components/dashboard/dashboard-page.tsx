@@ -306,7 +306,7 @@ function DashboardPage() {
         <section className="dashboard-card">
           <div className="dashboard-spread">
             <div className="dashboard-section-title"><Receipt width={20} height={20} aria-hidden="true" /> Recent Bills</div>
-            <button className="dashboard-link" onClick={() => router.push("/billing/new")}>View All Bills →</button>
+            <button className="dashboard-link" onClick={() => router.push("/billing/all-bills")}>View All Bills →</button>
           </div>
           <table className="dashboard-table">
             <tbody>
