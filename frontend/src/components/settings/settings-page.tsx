@@ -243,13 +243,27 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
   function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void runSave(async () => {
-      const payload = form({
-        name, salonType, category, gstType, gstin, country, state, city,
-        address, pincode, phone, email, timezone,
-        latitude, longitude,
-        removeLogo: !logoFile && removeLogo ? "true" : undefined,
-        logo: logoFile ?? undefined,
-      });
+      // Build multipart form data manually so the logo File is sent as a
+      // real file (not String(file) => "[object File]").
+      const payload = new FormData();
+      payload.set("name", name);
+      payload.set("salonType", salonType);
+      payload.set("category", category);
+      payload.set("gstType", gstType);
+      payload.set("gstin", gstin);
+      payload.set("country", country);
+      payload.set("state", state);
+      payload.set("city", city);
+      payload.set("address", address);
+      payload.set("pincode", pincode);
+      payload.set("phone", phone);
+      payload.set("email", email);
+      payload.set("timezone", timezone);
+      payload.set("latitude", String(latitude ?? ""));
+      payload.set("longitude", String(longitude ?? ""));
+      if (!logoFile && removeLogo) payload.set("removeLogo", "true");
+      if (logoFile) payload.set("logo", logoFile);
+
       const result = await apiFetch<{ profile: Profile }>("/api/v1/settings/profile", {
         method: "PATCH", body: payload,
       });

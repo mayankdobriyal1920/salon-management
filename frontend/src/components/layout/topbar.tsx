@@ -121,13 +121,26 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
         <Menu className="size-5" />
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-center">
-        <span
-          className="truncate text-sm font-extrabold leading-tight tracking-tight text-foreground sm:text-base"
-          title={salonName}
-        >
-          {salonName}
-        </span>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+        <div className="flex items-center gap-2">
+          {user.salonLogoUrl ? (
+            <img
+              src={user.salonLogoUrl}
+              alt={salonName}
+              className="size-8 rounded-8 object-cover border border-border"
+            />
+          ) : (
+            <span className="flex size-8 items-center justify-center rounded-8 bg-black text-white font-bold text-xs leading-none select-none">
+              {initialsOf(salonName)}
+            </span>
+          )}
+          <span
+            className="truncate text-sm font-extrabold leading-tight tracking-tight text-foreground sm:text-base"
+            title={salonName}
+          >
+            {salonName}
+          </span>
+        </div>
         {salonAddress && (
           <span
             className="truncate text-[11px] leading-tight text-muted sm:text-xs"

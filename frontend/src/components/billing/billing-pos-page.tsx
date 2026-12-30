@@ -128,6 +128,8 @@ function BillingPosPage() {
   const [receiptBillId, setReceiptBillId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const BILLS_PER_PAGE = 10;
+  const [billsPage, setBillsPage] = useState(1);
 
   function showToast(message: string) {
     setToast(message);
@@ -220,6 +222,9 @@ function BillingPosPage() {
 
   const total = Math.max(subtotal - discountAmount, 0);
   const canSave = selectedServices.length + selectedAddons.length > 0 && !saving;
+
+  const totalPages = Math.max(1, Math.ceil(bills.length / BILLS_PER_PAGE));
+  const paginatedBills = bills.slice((billsPage - 1) * BILLS_PER_PAGE, billsPage * BILLS_PER_PAGE);
 
   function toggleQuantity(
     setter: React.Dispatch<React.SetStateAction<Record<string, number>>>,
@@ -675,7 +680,7 @@ function BillingPosPage() {
               </tr>
             </thead>
             <tbody>
-              {bills.map((bill) => (
+              {paginatedBills.map((bill) => (
                 <tr key={bill.id} onClick={() => setViewing(bill)}>
                   <td className="bp-bill-no">#{bill.id}</td>
                   <td>{shortDate(bill.date)}</td>
@@ -705,6 +710,29 @@ function BillingPosPage() {
           </table>
           {loading && <SkeletonLoader variant="table" label="Loading bills" rows={5} />}
           {!loading && bills.length === 0 && <div className="bp-empty-block">No bills yet. Create the first one above.</div>}
+          {bills.length > BILLS_PER_PAGE && (
+            <div className="bp-pagination">
+              <button
+                type="button"
+                onClick={() => setBillsPage(p => Math.max(1, p - 1))}
+                disabled={billsPage === 1}
+                className="bp-pagination-btn"
+              >
+                ← Prev
+              </button>
+              <span className="bp-pagination-info">
+                Page {billsPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setBillsPage(p => Math.min(totalPages, p + 1))}
+                disabled={billsPage === totalPages}
+                className="bp-pagination-btn"
+              >
+                Next →
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

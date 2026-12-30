@@ -30,6 +30,7 @@ function publicUser(user) {
     id: String(user.id),
     salonId: String(user.salon_id),
     salonName: user.salon_name,
+    salonLogoUrl: user.logo_url || undefined,
     salonAddress: salonAddress || undefined,
     fullName: user.full_name,
     email: user.email,
