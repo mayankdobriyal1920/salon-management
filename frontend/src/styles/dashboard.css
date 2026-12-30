@@ -170,25 +170,25 @@
 .dashboard-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 0.88em;
+  font-size: 1em;
   margin-top: 0.65em;
   overflow-x: auto;
 }
 
 .dashboard-table td,
 .dashboard-table th {
-  padding: 0.45em 0.35em;
+  padding: 0.5em 0.4em;
   text-align: left;
   border-bottom: 1px solid #eeeaf5;
   white-space: nowrap;
-  font-size: 0.88em;
+  font-size: 1em;
 }
 
 @media (max-width: 768px) {
   .dashboard-table th,
   .dashboard-table td {
-    font-size: 0.8em;
-    padding: 0.35em 0.25em;
+    font-size: 0.9em;
+    padding: 0.4em 0.3em;
   }
 }
 
@@ -196,7 +196,8 @@
   .dashboard-table th,
   .dashboard-table td {
     white-space: normal;
-    font-size: 0.75em;
+    font-size: 0.85em;
+    padding: 0.35em 0.25em;
   }
 }
 
