@@ -361,59 +361,41 @@
   padding-left: 0.75rem;
 }
 
-.inventory-table th:nth-child(2) { min-width: 16rem; }
-.inventory-table th:nth-child(3) { min-width: 8rem; }
-.inventory-table th:nth-child(4) { min-width: 7.5rem; }
-.inventory-table th:nth-child(5) { min-width: 6rem; }
-.inventory-table th:nth-child(6) { min-width: 6.25rem; text-align: center; }
-.inventory-table th:nth-child(7),
+.inventory-table th:nth-child(2) { min-width: 6rem; text-align: center; }
+.inventory-table th:nth-child(3) { min-width: 16rem; }
+.inventory-table th:nth-child(4) { min-width: 8rem; }
+.inventory-table th:nth-child(5) { min-width: 7.5rem; }
+.inventory-table th:nth-child(6) { min-width: 6rem; }
+.inventory-table th:nth-child(7) { min-width: 6.25rem; text-align: center; }
 .inventory-table th:nth-child(8),
-.inventory-table th:nth-child(9) { min-width: 5.5rem; text-align: center; }
-.inventory-table th:nth-child(10) { min-width: 6.5rem; text-align: right; }
+.inventory-table th:nth-child(9),
+.inventory-table th:nth-child(10) { min-width: 5.5rem; text-align: center; }
+.inventory-table th:nth-child(11) { min-width: 6.5rem; text-align: right; }
 .inventory-table th:last-child { min-width: 7.75rem; }
 
-.inventory-table tbody tr:last-child td {
-  border-bottom: 0;
+.inventory-product-image {
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-subtle);
 }
 
-.inventory-table tbody tr:hover,
-.inventory-table tbody tr.selected {
-  background: var(--primary-soft);
-}
-
-.inventory-table input[type="checkbox"] {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--primary-strong);
-  cursor: pointer;
-}
-
-.inventory-table th button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font: inherit;
-  font-weight: inherit;
-}
-
-.inventory-product-name {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  align-items: center;
-  gap: 0.625rem;
-  overflow: hidden;
-  color: var(--foreground);
-  font: inherit;
+.inventory-product-image-empty {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-subtle);
+  color: var(--muted);
   font-weight: 600;
-  text-align: left;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-
-.inventory-product-name > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.875rem;
+  text-transform: uppercase;
 }
 
 .inventory-product-icon {

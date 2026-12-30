@@ -768,6 +768,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
                 <thead>
                   <tr>
                     <th><input type="checkbox" aria-label="Select products on this page" checked={visibleProducts.length > 0 && visibleProducts.every((product) => selected.has(product.id))} onChange={togglePageSelection} /></th>
+                    <th>Image</th>
                     <th><button type="button" onClick={() => { setProducts((current) => [...current].reverse()); setPage(1); }}>Product Name <span aria-hidden="true">↕</span></button></th>
                     <th>SKU / Barcode</th>
                     <th>Category</th>
@@ -784,6 +785,13 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
                   {visibleProducts.map((product) => (
                     <tr key={product.id} className={selected.has(product.id) ? "selected" : ""}>
                       <td><input type="checkbox" aria-label={`Select ${product.name}`} checked={selected.has(product.id)} onChange={() => toggleProduct(product.id)} /></td>
+                      <td>
+                        {product.photo ? (
+                          <img src={product.photo} alt={product.name} className="inventory-product-image" />
+                        ) : (
+                          <span className="inventory-product-image inventory-product-image-empty">{product.name.charAt(0).toUpperCase()}</span>
+                        )}
+                      </td>
                       <td>
                         <button type="button" className="inventory-product-name" onClick={() => setDialog({ type: "view", product })}>
                           <span className={`inventory-product-icon ${productIcon(product.category)}`}><Package aria-hidden="true" /></span>
@@ -815,7 +823,7 @@ function InventoryDashboard({ initialTab = "Products" }: { initialTab?: Inventor
                     </tr>
                   ))}
                   {!visibleProducts.length && (
-                    <tr><td className="inventory-empty" colSpan={11}>No products found. Adjust your filters or add an inventory item.</td></tr>
+                    <tr><td className="inventory-empty" colSpan={12}>No products found. Adjust your filters or add an inventory item.</td></tr>
                   )}
                 </tbody>
               </table>
