@@ -1,4 +1,4 @@
--- 001_init.sql — SalonDesk backend baseline schema.
+-- 001_init.sql — SalonStudio backend baseline schema.
 --
 -- Add future changes as new files named NNN_description.sql (e.g. 002_users.sql)
 -- and run `npm run migrate`. Each file is applied exactly once, inside a transaction.

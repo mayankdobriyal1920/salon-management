@@ -135,7 +135,7 @@ Prepare short Hindi and English instructions for pending payments, unavailable i
 ## Communication Templates
 
 ### Customer Notification (Service Degradation)
-> Subject: SalonDesk Service Update - [Date]
+> Subject: SalonStudio Service Update - [Date]
 >
 > Dear Customer,
 >
@@ -146,10 +146,10 @@ Prepare short Hindi and English instructions for pending payments, unavailable i
 > We will update you as soon as the issue is resolved.
 >
 > Regards,
-> SalonDesk Support
+> SalonStudio Support
 
 ### Internal Alert (Service Degradation)
-> Subject: [CRITICAL] SalonDesk Incident - [Issue]
+> Subject: [CRITICAL] SalonStudio Incident - [Issue]
 >
 > Issue: [Description]
 > Start time: [Time]

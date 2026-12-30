@@ -69,7 +69,7 @@ export function HomeClient() {
           <div>
             <span className="mk-eyebrow">Salon Business Operating System</span>
             <h1>
-              Run your salon smarter with <span>SalonDesk</span>
+              Run your salon smarter with <span>SalonStudio</span>
             </h1>
             <p className="mk-lead">
               Manage appointments, customers, staff, GST billing, inventory and
@@ -119,7 +119,7 @@ export function HomeClient() {
           <div className="mk-section-head">
             <h2>All the tools to run and grow your salon</h2>
             <p>
-              SalonDesk brings your daily operations together so your team can
+              SalonStudio brings your daily operations together so your team can
               spend less time on admin and more time with clients.{" "}
               <Link href="/features">Explore every feature</Link>.
             </p>
@@ -159,7 +159,7 @@ export function HomeClient() {
                 <p className="mk-period">per {plan.period}</p>
                 <p>{plan.description}</p>
                 <ul>
-                  <li>All 9 SalonDesk modules unlocked</li>
+                  <li>All 9 SalonStudio modules unlocked</li>
                 </ul>
                 <Link
                   href="/signup"
@@ -177,7 +177,7 @@ export function HomeClient() {
         <div className="mk-wrap">
           <div className="mk-section-head">
             <h2>Frequently asked questions</h2>
-            <p>Clear answers about SalonDesk, features and pricing.</p>
+            <p>Clear answers about SalonStudio, features and pricing.</p>
           </div>
           <FaqList />
         </div>

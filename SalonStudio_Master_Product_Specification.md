@@ -1,11 +1,11 @@
-# SalonDesk — Master Product Specification
+# SalonStudio — Master Product Specification
 
 **Version:** 2.0 | **Status:** Proposed baseline for approval | **Market:** India | **Product:** Multi-tenant salon management SaaS
 
 > Run your salon. Grow your business.
 
 ## 1. Introduction and vision
-SalonDesk is a desktop-first, mobile-friendly business operating system for independent salons, barber shops, unisex salons and beauty parlours. It replaces fragmented registers, spreadsheets and manual billing with connected operational workflows. The initial target is independent men's and unisex salons with 2–15 staff. Expansion to chains and other beauty businesses follows validation.
+SalonStudio is a desktop-first, mobile-friendly business operating system for independent salons, barber shops, unisex salons and beauty parlours. It replaces fragmented registers, spreadsheets and manual billing with connected operational workflows. The initial target is independent men's and unisex salons with 2–15 staff. Expansion to chains and other beauty businesses follows validation.
 
 ### Objectives
 - Make routine checkout achievable in approximately 15 seconds for a configured walk-in, measured in usability tests.
@@ -22,7 +22,7 @@ Pilot 2–3 salons; measure daily active counter usage, percentage of visits bil
 Not a bank, payment processor, full statutory accounting suite, medical records system or marketplace in R1. Payment recording is distinct from payment processing. No AI dependency in R1. This specification defines intended behavior, not a claim that software has been built or validated.
 
 ## 2. Brand and design system
-Working name: SalonDesk; domain and trademark clearance pending. Logo direction: simple scissors/desk-inspired symbol with readable wordmark; no finalized logo asset. Voice: clear, friendly, professional, action-oriented. Avoid jargon and decorative complexity.
+Working name: SalonStudio; domain and trademark clearance pending. Logo direction: simple scissors/desk-inspired symbol with readable wordmark; no finalized logo asset. Voice: clear, friendly, professional, action-oriented. Avoid jargon and decorative complexity.
 
 | Token | Value |
 |---|---|
@@ -407,4 +407,4 @@ Read this specification before coding. Implement vertical slices, starting with 
 A feature is done only when its authorized workflow, validation, persistence, error states, accessibility, audit behavior, relevant offline behavior, automated tests, documentation and acceptance criteria are complete. A release is done only after its release gates and stakeholder approval. Changes to this specification must be versioned with rationale and impact on data, security, UI and tests.
 
 ---
-**End of SalonDesk Master Product Specification v2.0**
+**End of SalonStudio Master Product Specification v2.0**

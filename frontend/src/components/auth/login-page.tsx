@@ -82,11 +82,11 @@ export function LoginPage() {
     <>
     <AuthShell
       headlineBefore="Run your salon smarter with"
-      headlineAccent="SalonDesk"
+      headlineAccent="SalonStudio"
       body="Manage appointments, customers, staff, billing, inventory and grow your salon business – all in one place."
     >
       <h2>Welcome back</h2>
-      <p className="auth-subtitle">Log in to your SalonDesk account</p>
+      <p className="auth-subtitle">Log in to your SalonStudio account</p>
 
       {message && (
         <div className="auth-alert" role="alert">
@@ -165,7 +165,7 @@ export function LoginPage() {
       </form>
 
       <p className="auth-footer">
-        New to SalonDesk? <Link href="/signup">Create an account</Link>
+        New to SalonStudio? <Link href="/signup">Create an account</Link>
       </p>
     </AuthShell>
     {otp && (

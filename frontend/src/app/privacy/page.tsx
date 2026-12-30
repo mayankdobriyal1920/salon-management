@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How SalonDesk collects, uses, stores and protects your salon and account information.",
+  description: "How SalonStudio collects, uses, stores and protects your salon and account information.",
   alternates: { canonical: "/privacy" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
 };
@@ -12,7 +12,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      intro="This policy explains what information SalonDesk collects, why we use it, and the choices available to you. It applies to our website, application, and related services."
+      intro="This policy explains what information SalonStudio collects, why we use it, and the choices available to you. It applies to our website, application, and related services."
       sections={[
         {
           title: "1. Information We Collect",
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         {
           title: "4. Sharing and Disclosure",
           paragraphs: [
-            "We share information only with service providers necessary to run SalonDesk — payment processing (Paddle), transactional email delivery, cloud hosting, and database infrastructure — and when required by law. We do not sell personal information.",
+            "We share information only with service providers necessary to run SalonStudio — payment processing (Paddle), transactional email delivery, cloud hosting, and database infrastructure — and when required by law. We do not sell personal information.",
           ],
         },
         {
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
         {
           title: "9. Children's Privacy",
           paragraphs: [
-            "SalonDesk is a business tool intended for adults. We do not knowingly collect personal information from children.",
+            "SalonStudio is a business tool intended for adults. We do not knowingly collect personal information from children.",
           ],
         },
         {

@@ -1,4 +1,4 @@
-// T01 — reproducible test-salon fixtures for SalonDesk.
+// T01 — reproducible test-salon fixtures for SalonStudio.
 //
 // Usage:
 //   TEST_DATABASE_URL=postgresql://... npm run seed:fixtures

@@ -126,7 +126,7 @@ export function Sidebar({
         {!collapsed && (
           <span className="min-w-0">
             <span className="block truncate text-base font-bold tracking-tight text-foreground">
-              SalonDesk
+              SalonStudio
             </span>
             <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-muted">
               Salon Business Operating System

@@ -1,6 +1,6 @@
 const config = require('../config');
 
-// SalonDesk sends transactional email (OTP / password reset) through Resend.
+// SalonStudio sends transactional email (OTP / password reset) through Resend.
 // From address is the verified domain sender info@salonstudio.space.
 const RESEND_API_KEY = config.mail.resendApiKey;
 const RESEND_FROM = config.mail.from;
@@ -23,15 +23,15 @@ async function sendOtpEmail({ to, otp, salonName, expiresInMinutes }) {
   const res = await send({
     from: RESEND_FROM,
     to,
-    subject: 'Verify your SalonDesk email',
+    subject: 'Verify your SalonStudio email',
     text:
-      `Your SalonDesk verification code${greeting} is ${otp}.\n` +
+      `Your SalonStudio verification code${greeting} is ${otp}.\n` +
       `It expires in ${expiresInMinutes} minutes. ` +
       'If you did not request this, you can ignore this email.',
     html: `
       <div style="font-family:Arial,sans-serif;color:#140d25;max-width:520px">
         <h2 style="color:#7730bb">Verify your email</h2>
-        <p>Your SalonDesk verification code${greeting} is:</p>
+        <p>Your SalonStudio verification code${greeting} is:</p>
         <div style="font-size:32px;letter-spacing:8px;font-weight:700;margin:18px 0">${otp}</div>
         <p style="color:#48495c">This code expires in ${expiresInMinutes} minutes.</p>
         <p style="color:#48495c;font-size:12px">If you did not request this, you can ignore this email.</p>
@@ -49,15 +49,15 @@ async function sendResetPasswordEmail({ to, otp, expiresInMinutes }) {
   const res = await send({
     from: RESEND_FROM,
     to,
-    subject: 'Reset your SalonDesk password',
+    subject: 'Reset your SalonStudio password',
     text:
-      `Your SalonDesk password reset code is ${otp}.\n` +
+      `Your SalonStudio password reset code is ${otp}.\n` +
       `It expires in ${expiresInMinutes} minutes. ` +
       'If you did not request this, you can ignore this email.',
     html: `
       <div style="font-family:Arial,sans-serif;color:#140d25;max-width:520px">
         <h2 style="color:#7730bb">Reset your password</h2>
-        <p>Your SalonDesk password reset code is:</p>
+        <p>Your SalonStudio password reset code is:</p>
         <div style="font-size:32px;letter-spacing:8px;font-weight:700;margin:18px 0">${otp}</div>
         <p style="color:#48495c">This code expires in ${expiresInMinutes} minutes.</p>
         <p style="color:#48495c">Enter this code on the reset screen, then choose a new password.</p>

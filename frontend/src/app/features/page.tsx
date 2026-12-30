@@ -6,7 +6,7 @@ import { FAQS, FEATURES, SITE_NAME, SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Salon Management Features",
   description:
-    "Explore every SalonDesk feature: appointments and walk-ins, GST billing and POS, customer CRM and loyalty, services and packages, staff attendance and commissions, inventory, reports and marketing dashboard.",
+    "Explore every SalonStudio feature: appointments and walk-ins, GST billing and POS, customer CRM and loyalty, services and packages, staff attendance and commissions, inventory, reports and marketing dashboard.",
   alternates: { canonical: "/features" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
 };
@@ -80,7 +80,7 @@ export default function FeaturesPage() {
       <section className="mk-section mk-section-alt" id="faq">
         <div className="mk-wrap">
           <div className="mk-section-head">
-            <h2>Questions about SalonDesk features</h2>
+            <h2>Questions about SalonStudio features</h2>
           </div>
           <FaqList />
         </div>

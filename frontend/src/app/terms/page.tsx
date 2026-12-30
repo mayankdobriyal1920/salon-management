@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "Terms governing the use of SalonDesk salon management software, subscriptions and billing.",
+  description: "Terms governing the use of SalonStudio salon management software, subscriptions and billing.",
   alternates: { canonical: "/terms" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
 };
@@ -12,12 +12,12 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
-      intro="These terms govern your use of SalonDesk, a salon management platform operated for salons and their staff. By creating an account or using the service, you agree to them."
+      intro="These terms govern your use of SalonStudio, a salon management platform operated for salons and their staff. By creating an account or using the service, you agree to them."
       sections={[
         {
           title: "1. Acceptance of Terms",
           paragraphs: [
-            "By registering, subscribing to a plan, or otherwise using SalonDesk, you confirm that you have read, understood, and agreed to these Terms of Service and our Privacy Policy. If you are using the service on behalf of a salon or other organisation, you confirm that you have authority to accept these terms on its behalf.",
+            "By registering, subscribing to a plan, or otherwise using SalonStudio, you confirm that you have read, understood, and agreed to these Terms of Service and our Privacy Policy. If you are using the service on behalf of a salon or other organisation, you confirm that you have authority to accept these terms on its behalf.",
           ],
         },
         {
@@ -30,7 +30,7 @@ export default function TermsPage() {
         {
           title: "3. Subscription Plans and Billing",
           paragraphs: [
-            "SalonDesk offers a free plan valid for one month with all features unlocked, a Monthly plan at ₹999 with all modules unlocked, and a Yearly plan at ₹9,999 billed yearly with all modules unlocked. A plan must be selected before the dashboard becomes available.",
+            "SalonStudio offers a free plan valid for one month with all features unlocked, a Monthly plan at ₹999 with all modules unlocked, and a Yearly plan at ₹9,999 billed yearly with all modules unlocked. A plan must be selected before the dashboard becomes available.",
             "Paid subscriptions are processed by Paddle, our merchant of record. Paddle collects payment and handles sales tax; we do not store your card or bank details. Recurring plans renew automatically until cancelled, and the applicable price is shown at checkout before you confirm.",
           ],
         },
@@ -43,7 +43,7 @@ export default function TermsPage() {
         },
         {
           title: "5. Use of the Service",
-          paragraphs: ["You agree to use SalonDesk only for lawful business purposes and not to:"],
+          paragraphs: ["You agree to use SalonStudio only for lawful business purposes and not to:"],
           bullets: [
             "upload unlawful, harmful, or infringing content;",
             "attempt to gain unauthorised access to other salons' data or our systems;",
@@ -60,7 +60,7 @@ export default function TermsPage() {
         {
           title: "7. Intellectual Property",
           paragraphs: [
-            "SalonDesk and its software, design, and documentation are owned by us or our licensors. You are granted a limited, non-exclusive right to use the service during your subscription. Feedback you provide may be used to improve the product.",
+            "SalonStudio and its software, design, and documentation are owned by us or our licensors. You are granted a limited, non-exclusive right to use the service during your subscription. Feedback you provide may be used to improve the product.",
           ],
         },
         {

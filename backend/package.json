@@ -1,7 +1,7 @@
 {
   "name": "salon-backend",
   "version": "1.0.0",
-  "description": "SalonDesk backend API (Node.js + Express + PostgreSQL)",
+  "description": "SalonStudio backend API (Node.js + Express + PostgreSQL)",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

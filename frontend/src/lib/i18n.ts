@@ -1,4 +1,4 @@
-// T09 — Hindi/English i18n system for SalonDesk.
+// T09 — Hindi/English i18n system for SalonStudio.
 //
 // Provides a simple translation dictionary and a React-friendly hook.
 // Language preference is persisted in localStorage and applied globally.
@@ -16,7 +16,7 @@ export type Language = "en" | "hi";
 const DICTIONARIES: Record<Language, Record<string, string>> = {
   en: {
     // --- Common ---
-    appName: "SalonDesk",
+    appName: "SalonStudio",
     save: "Save",
     cancel: "Cancel",
     delete: "Delete",
@@ -45,7 +45,7 @@ const DICTIONARIES: Record<Language, Record<string, string>> = {
     password: "Password",
     forgotPassword: "Forgot password?",
     logIn: "Log in",
-    newHere: "New to SalonDesk?",
+    newHere: "New to SalonStudio?",
     createAccount: "Create an account",
     loginSuccess: "Signed in successfully.",
     loginFailed: "Invalid email or password.",
@@ -135,7 +135,7 @@ const DICTIONARIES: Record<Language, Record<string, string>> = {
     // --- Onboarding ---
     setUpSalon: "Set up your salon",
     salonBusinessOS: "SALON BUSINESS OPERATING SYSTEM",
-    configureSalon: "Tell us about your salon and we’ll configure SalonDesk for your business.",
+    configureSalon: "Tell us about your salon and we’ll configure SalonStudio for your business.",
     salonInformation: "Salon Information",
     salonName: "Salon Name",
     salonNameRequired: "Salon name is required.",

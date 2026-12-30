@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const alt = "SalonDesk — Salon Management Software for Modern Salons";
+export const alt = "SalonStudio — Salon Management Software for Modern Salons";
 
 export default function OpenGraphImage() {
   return new ImageResponse(
@@ -30,7 +30,7 @@ export default function OpenGraphImage() {
             marginBottom: 28,
           }}
         >
-          SalonDesk
+          SalonStudio
         </div>
         <div
           style={{
@@ -41,7 +41,7 @@ export default function OpenGraphImage() {
             maxWidth: 950,
           }}
         >
-          Run your salon smarter with SalonDesk
+          Run your salon smarter with SalonStudio
         </div>
         <div style={{ fontSize: 28, color: "#596579", marginTop: 28 }}>
           Appointments · GST Billing · Customers · Staff · Inventory · Reports

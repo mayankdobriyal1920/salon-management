@@ -1,10 +1,10 @@
-// Canonical SEO facts for SalonDesk. Shared by metadata, JSON-LD, sitemap,
+// Canonical SEO facts for SalonStudio. Shared by metadata, JSON-LD, sitemap,
 // robots, and public marketing pages so Google and AI systems get one source of truth.
 export const SITE_URL = "https://salonstudio.space";
-export const SITE_NAME = "SalonDesk";
+export const SITE_NAME = "SalonStudio";
 export const SITE_TAGLINE = "Salon Management Software for Modern Salons";
 export const SITE_DESCRIPTION =
-  "SalonDesk is an all-in-one salon management platform for appointments, billing and GST, customers, staff, inventory, reports, and marketing — built for salons in India.";
+  "SalonStudio is an all-in-one salon management platform for appointments, billing and GST, customers, staff, inventory, reports, and marketing — built for salons in India.";
 export const CONTACT_EMAIL = "info@caworld.org";
 
 export const PLANS = [
@@ -17,7 +17,7 @@ export const PLANS = [
     billingCycle: "monthly",
     durationMonths: 1,
     description:
-      "One-month free trial with every SalonDesk feature unlocked, no card required.",
+      "One-month free trial with every SalonStudio feature unlocked, no card required.",
     includesAll: true,
   },
   {
@@ -41,7 +41,7 @@ export const PLANS = [
     billingCycle: "yearly",
     durationMonths: 12,
     description:
-      "Full access to every SalonDesk module for 12 months, including Inventory, Reports & Analytics, and Marketing Dashboard.",
+      "Full access to every SalonStudio module for 12 months, including Inventory, Reports & Analytics, and Marketing Dashboard.",
     includesAll: true,
   },
 ] as const;
@@ -105,42 +105,42 @@ export const FEATURES = [
 
 export const FAQS = [
   {
-    question: "What is SalonDesk?",
+    question: "What is SalonStudio?",
     answer:
-      "SalonDesk is salon management software that helps salon owners run appointments, billing and GST invoices, customer records, services, staff, inventory, reports and marketing from a single web application.",
+      "SalonStudio is salon management software that helps salon owners run appointments, billing and GST invoices, customer records, services, staff, inventory, reports and marketing from a single web application.",
   },
   {
-    question: "How much does SalonDesk cost?",
+    question: "How much does SalonStudio cost?",
     answer:
-      "SalonDesk offers a free 1-month plan with all features unlocked (₹0), a Monthly plan at ₹999 per month with core operations features, and a Yearly plan at ₹9,999 per year with all features unlocked including Inventory, Reports & Analytics, and the Marketing Dashboard.",
+      "SalonStudio offers a free 1-month plan with all features unlocked (₹0), a Monthly plan at ₹999 per month with core operations features, and a Yearly plan at ₹9,999 per year with all features unlocked including Inventory, Reports & Analytics, and the Marketing Dashboard.",
   },
   {
     question: "Are any features excluded from any plan?",
     answer:
-      "No. Every SalonDesk plan — Free (₹0), Monthly (₹999) and Yearly (₹9,999) — includes all features unlocked: appointments, billing & GST, customers, services, staff, dashboard, inventory, reports & analytics, and marketing dashboard.",
+      "No. Every SalonStudio plan — Free (₹0), Monthly (₹999) and Yearly (₹9,999) — includes all features unlocked: appointments, billing & GST, customers, services, staff, dashboard, inventory, reports & analytics, and marketing dashboard.",
   },
   {
     question: "Is there a free trial?",
     answer:
-      "Yes. SalonDesk's Free plan gives you 1 month of full access with every feature unlocked at ₹0, so you can evaluate the complete platform before choosing a paid plan.",
+      "Yes. SalonStudio's Free plan gives you 1 month of full access with every feature unlocked at ₹0, so you can evaluate the complete platform before choosing a paid plan.",
   },
   {
-    question: "Who is SalonDesk built for?",
+    question: "Who is SalonStudio built for?",
     answer:
-      "SalonDesk is built for salon owners, managers and receptionists who want to digitize bookings, billing, GST invoicing, customer loyalty and staff operations in one place.",
+      "SalonStudio is built for salon owners, managers and receptionists who want to digitize bookings, billing, GST invoicing, customer loyalty and staff operations in one place.",
   },
   {
-    question: "Does SalonDesk support GST billing?",
+    question: "Does SalonStudio support GST billing?",
     answer:
-      "Yes. SalonDesk includes billing and invoicing with GST support, configurable invoice prefixes and business settings tailored for salons in India.",
+      "Yes. SalonStudio includes billing and invoicing with GST support, configurable invoice prefixes and business settings tailored for salons in India.",
   },
   {
     question: "Can I manage staff attendance and commissions?",
     answer:
-      "Yes. SalonDesk includes staff profiles, attendance tracking, commission management, performance views and staff document storage.",
+      "Yes. SalonStudio includes staff profiles, attendance tracking, commission management, performance views and staff document storage.",
   },
   {
-    question: "How do I get started with SalonDesk?",
+    question: "How do I get started with SalonStudio?",
     answer:
       "Create an account at /signup, verify your email, complete salon onboarding, choose a plan, and start using the dashboard. The Free plan unlocks all features for the first month.",
   },

@@ -4,9 +4,9 @@ import { FaqList, JsonLd, MarketingShell } from "@/components/marketing/marketin
 import { FAQS, FEATURES, PLANS, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "SalonDesk Pricing — Free Trial, ₹999/Month & ₹9,999/Year",
+  title: "SalonStudio Pricing — Free Trial, ₹999/Month & ₹9,999/Year",
   description:
-    "SalonDesk pricing: Free 1-month trial with all features unlocked, Monthly plan at ₹999/month for core salon operations, and Yearly plan at ₹9,999/year with all features including Inventory, Reports & Analytics and Marketing Dashboard.",
+    "SalonStudio pricing: Free 1-month trial with all features unlocked, Monthly plan at ₹999/month for core salon operations, and Yearly plan at ₹9,999/year with all features including Inventory, Reports & Analytics and Marketing Dashboard.",
   alternates: { canonical: "/pricing" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
 };
@@ -91,7 +91,7 @@ export default function PricingPage() {
                 <p className="mk-period">per {plan.period}</p>
                 <p>{plan.description}</p>
                 <ul>
-                  <li>All 9 SalonDesk modules unlocked</li>
+                  <li>All 9 SalonStudio modules unlocked</li>
                 </ul>
                 <Link
                   href="/signup"
@@ -110,7 +110,7 @@ export default function PricingPage() {
           <div className="mk-section-head">
             <h2>Compare features by plan</h2>
             <p>
-                  Every SalonDesk plan — Free, Monthly and Yearly — includes all
+                  Every SalonStudio plan — Free, Monthly and Yearly — includes all
                   9 modules unlocked: appointments, billing & GST, customers,
                   services, staff, dashboard, inventory, reports & analytics, and
                   marketing dashboard.
@@ -126,7 +126,7 @@ export default function PricingPage() {
               }}
             >
               <caption style={{ textAlign: "left", paddingBottom: 12, color: "var(--text-muted)" }}>
-                SalonDesk plan feature comparison (INR)
+                SalonStudio plan feature comparison (INR)
               </caption>
               <thead>
                 <tr style={{ background: "var(--primary-lavender)" }}>

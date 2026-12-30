@@ -30,7 +30,7 @@ export function PlaceholderPage({ title }: { title?: string }) {
         aria-label="Breadcrumb"
         className="mb-3 text-caption text-muted"
       >
-        SalonDesk <span className="px-1">/</span>
+        SalonStudio <span className="px-1">/</span>
         {segments.length === 0 ? "Dashboard" : segments.map(prettify).join(" / ")}
       </nav>
       <div className="rounded-card border border-border bg-surface p-6 shadow-card">
@@ -54,7 +54,7 @@ export function PlaceholderPage({ title }: { title?: string }) {
           This route exists so sidebar active states, expandable groups and
           role-based navigation can be verified. Screen content is tracked in{" "}
           <code className="rounded bg-background px-1.5 py-0.5 text-xs">
-            frontend/tasks/SalonDesk_UI_Tasks.md
+            frontend/tasks/SalonStudio_UI_Tasks.md
           </code>
           .
         </p>

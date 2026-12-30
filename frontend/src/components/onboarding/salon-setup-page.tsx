@@ -157,7 +157,7 @@ export function SalonSetupPage() {
             in a few minutes
           </h1>
           <p>
-            Tell us about your salon and we’ll configure SalonDesk for your business.
+            Tell us about your salon and we’ll configure SalonStudio for your business.
           </p>
         </div>
       </aside>
@@ -169,7 +169,7 @@ export function SalonSetupPage() {
           </div>
           <div>
             <h1>Set up your salon</h1>
-            <p>Complete the details below to create your salon on SalonDesk.</p>
+            <p>Complete the details below to create your salon on SalonStudio.</p>
           </div>
         </header>
 

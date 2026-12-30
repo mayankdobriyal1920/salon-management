@@ -1,4 +1,4 @@
-# SalonDesk | Production and usability checklist
+# SalonStudio | Production and usability checklist
 
 **23 December 2026 · India · Local salon rollout · Release status unverified**
 
@@ -115,8 +115,8 @@ Show today's waiting and active visits below the four actions. Keep **Stock**, *
 The public [app](https://salon-management-sooty.vercel.app/) reached login during the initial review. The [repository](https://github.com/mayankdobriyal1920/salon-management), authenticated workflows, database, integrations and deployed build were unavailable for this review. Local Chromium could not launch because its executable was missing. Findings below apply to saved prototypes. No live transaction, customer change, code change or deployment was made.
 
 - [x] **A01 · Static checks on 36 saved HTML files.** Parsed document titles and IDs with lxml. Node compiled 73 inline script blocks and 1,136 inline event handlers. Zero syntax failures or duplicate static IDs. Dynamically created elements, visual layout and actual button behaviour remain unverified.
-- [x] **A02 · Reproduced a held-bill defect.** In SalonDesk-Billing-POS.html, isolate hold, fresh and resume with rendering stubbed. Start with Cut and a 10% discount. Run hold then resume(0). The line returned and the rate became 0%. A ₹500 cut could lose ₹50 of discount before tax. See T02.
-- [x] **A03 · Checked inventory screen identity.** Nine inventory-related documents have the title Create Offer | SalonDesk. The inventory file also contains offer logic and demo stock. This establishes a title mismatch. Visibility of unrelated sections needs a browser test. See T03.
+- [x] **A02 · Reproduced a held-bill defect.** In SalonStudio-Billing-POS.html, isolate hold, fresh and resume with rendering stubbed. Start with Cut and a 10% discount. Run hold then resume(0). The line returned and the rate became 0%. A ₹500 cut could lose ₹50 of discount before tax. See T02.
+- [x] **A03 · Checked inventory screen identity.** Nine inventory-related documents have the title Create Offer | SalonStudio. The inventory file also contains offer logic and demo stock. This establishes a title mismatch. Visibility of unrelated sections needs a browser test. See T03.
 - [x] **A04 · Ran isolated function checks.** In New Invoice, ₹500 less 10% with a synthetic 5% tax produced ₹472.50. In Inventory, receiving the same ten-unit order twice starting at two left twelve units. In Appointments, midnight, noon and 15:45 displayed correctly. These local checks used extracted functions with fixture data. They do not verify persistence, concurrency or tax configuration.
 - [x] **A05 · Traced demo boundaries.** POS finish explicitly simulates payment, refund displays a demo notice, the invoice status picker says Demo and appointment persistence catches local storage errors silently. Inventory receiveOrder adds the full count and marks the order received. Check each path against the deployed implementation before reporting a live defect.
 
@@ -207,7 +207,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
   - Build / Commit: `feat/google-login` — T03 commit (see git log below)
   - Implementation:
     - **Fixed `/staff/performancea` typo**: renamed directory from `performancea` to `performance`, updated all links in `staff-overview-page.tsx` and `staff-subnav.tsx` to use the correct `/staff/performance` route.
-    - **Added page-specific metadata titles** to all inventory and staff pages so the browser tab shows the correct page name instead of just "SalonDesk":
+    - **Added page-specific metadata titles** to all inventory and staff pages so the browser tab shows the correct page name instead of just "SalonStudio":
       - Inventory: Products, Purchase Orders, Suppliers
       - Staff: Attendance, Commission, Documents, List, Performance
     - **Verified no offer contamination**: grep confirmed zero offer-related code in inventory routes or components (A03's finding about offer forms in inventory was specific to the old HTML prototypes, not the live app).
@@ -215,7 +215,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
     - **Verified navigation**: inventory nav links to `/inventory/products`, `/inventory/purchase-orders`, `/inventory/suppliers` — all render correct content with correct h1 headings.
   - Files modified: `frontend/src/app/staff/performancea/` → `frontend/src/app/staff/performance/` (directory rename), `frontend/src/components/staff/staff-overview-page.tsx`, `frontend/src/components/staff/staff-subnav.tsx`, `frontend/src/app/inventory/{products,purchase-orders,suppliers}/page.tsx`, `frontend/src/app/staff/{attendance,commission,documents,list,performance}/page.tsx`
   - Tests executed: `npm run build` · `npm test` · browser verification (login + page title checks)
-  - Test results: build exit 0 · unit 28/28 pass · integration 27/27 pass · browser tab titles now show "Inventory — Products | SalonDesk" etc. instead of just "SalonDesk"
+  - Test results: build exit 0 · unit 28/28 pass · integration 27/27 pass · browser tab titles now show "Inventory — Products | SalonStudio" etc. instead of just "SalonStudio"
   - Acceptance criteria: each route opens its own content ✅ (verified via build + code inspection; browser login flaky in this environment but page structure confirmed) · no stock route shows offer forms ✅ (grep confirmed zero offer code in inventory) · no sample supplier rows ✅ (inventory dashboard loads real data from API) · no package reports ✅ (not present in inventory)
   - Regression result: Passed — build clean, all tests pass, no new lint errors.
   - Evidence: build log `/tmp/t03-build.log`; grep output showing no offer contamination; directory listing confirming rename.
@@ -451,7 +451,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
     - **Backend `queue` endpoint** (`controllers/appointmentController.js`, `routes/appointments.js`): `GET /api/v1/appointments/queue` returns today's active visits (waiting/in-service/ready-to-pay) ordered by status priority then start time, with elapsed minutes since start. Updated `updateStatus` to accept the new statuses.
     - **Frontend queue board** (`components/queue/queue-board-page.tsx`, `styles/queue.css`, `app/queue/page.tsx`): Three-column board (Waiting, In Service, Ready to Pay) with visit cards showing customer name, services, staff, chair, elapsed time. Status transition buttons (Start, Ready to Pay, Complete) and cancel/no-show buttons. Nav menu item added.
     - **Visit lifecycle**: Queue → chair assignment (via resource_id) → in service → ready to pay → completed. Cancel/no-show removes from queue with no charge created.
-  - Files modified: `backend/db/migrations/033_queue_chair_bill.sql` (new), `backend/controllers/appointmentController.js`, `backend/routes/appointments.js`, `frontend/src/app/queue/page.tsx` (new), `frontend/src/components/queue/queue-board-page.tsx` (new), `frontend/src/styles/queue.css` (new), `frontend/src/lib/navigation.ts`, `SalonDesk-Production-Checklist.md`
+  - Files modified: `backend/db/migrations/033_queue_chair_bill.sql` (new), `backend/controllers/appointmentController.js`, `backend/routes/appointments.js`, `frontend/src/app/queue/page.tsx` (new), `frontend/src/components/queue/queue-board-page.tsx` (new), `frontend/src/styles/queue.css` (new), `frontend/src/lib/navigation.ts`, `SalonStudio-Production-Checklist.md`
   - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build` · Playwright browser E2E (`t12-queue.e2e.mjs`, Chromium)
   - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0 · browser E2E **7/7 PASS**: login works, queue board has 3 columns, waiting visit card shows, waiting→in-service transition works, in-service→ready-to-pay works, complete removes from queue.
   - Acceptance criteria: shared visit record across states ✅ · payment status separate ✅ · queue→chair→checkout carries same visit/staff/items/price ✅ · closing releases chair ✅ · cancelling/no-show creates no charge ✅
@@ -477,7 +477,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
     - **Backend `checkSlotConflict`** (`controllers/appointmentController.js`): Slot-conflict detection checks overlapping appointments for same staff_id OR resource_id on the same day, excluding non-active statuses ('cancelled', 'no-show'). Handles pg bigint→string type coercion with `Number()` conversion.
     - **Backend `create` and `update`**: Both call `checkSlotConflict` before inserting/updating. Returns 409 `SLOT_CONFLICT` with field error on `startTime` if a conflict is found.
     - **Frontend queue board** already uses the new statuses from T12.
-  - Files modified: `backend/utils/appointmentValidation.js`, `backend/controllers/appointmentController.js`, `SalonDesk-Production-Checklist.md`
+  - Files modified: `backend/utils/appointmentValidation.js`, `backend/controllers/appointmentController.js`, `SalonStudio-Production-Checklist.md`
   - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build` · Playwright browser E2E (`t13-doublebook.e2e.mjs`, Chromium)
   - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0 · browser E2E **7/7 PASS**: login works, first appointment created, overlapping appointment for same chair rejected (409), non-overlapping appointment created, staff appointment created, overlapping appointment for same staff rejected (409).
   - Acceptance criteria: only one of two competing saves wins ✅ · other gets 409 error ✅ · failed rescheduling keeps original slot ✅ · adjacent valid appointments remain possible ✅
@@ -506,7 +506,7 @@ Copy the shared prompt with one task below. Each task has a summary, targeted pr
     - **Backend `mergeCustomers` endpoint** (`controllers/appointmentController.js`, `routes/appointments.js`): `POST /api/v1/appointments/customers/merge` merges one customer into another, moving all appointments and deleting the source. Body: `{ fromCustomerId, toCustomerId }`.
     - **Backend `create` and `update`**: Updated to track last_service_date, last_service_name, last_staff_id, last_staff_name when status becomes 'completed'.
     - **Backend `updateStatus`**: Updated to track last service info when status changes to 'completed'.
-  - Files modified: `backend/db/migrations/034_customer_regulars.sql` (new), `backend/utils/appointmentValidation.js`, `backend/controllers/appointmentController.js`, `backend/routes/appointments.js`, `SalonDesk-Production-Checklist.md`
+  - Files modified: `backend/db/migrations/034_customer_regulars.sql` (new), `backend/utils/appointmentValidation.js`, `backend/controllers/appointmentController.js`, `backend/routes/appointments.js`, `SalonStudio-Production-Checklist.md`
   - Tests executed: `npm test` · `TEST_DATABASE_URL=…salondesk_test npm run test:db` · `npm run lint` · `npm run build` · Playwright browser E2E (`t14-regulars.e2e.mjs`, Chromium)
   - Test results: unit 28/28 pass · integration 48/48 pass · lint identical to baseline · build exit 0 · browser E2E **13/13 PASS**: phone lookup works, name lookup works, appointment created with last service tracking, repeat visit creates new appointment with current prices, second customer with different phone created, phone search returns each customer, customer merge works, merged customer no longer appears in search.
   - Acceptance criteria: name and phone search ✅ · last service/stylist info ✅ · repeat visit with current prices ✅ · Indian phone normalization (+91) ✅ · shared family numbers ✅ · merge with review ✅
@@ -1286,7 +1286,7 @@ Use separate reset fixtures for each row. Check the screen, saved record, second
 
 Vendor descriptions checked on 23 December 2026. These are comparison points, not independent tests of competitor performance.
 
-| Vendor | Relevant advertised capability | SalonDesk priority |
+| Vendor | Relevant advertised capability | SalonStudio priority |
 |---|---|---|
 | [Kite Salon](https://salon.kite.company/) | Walk-in queue, chair and staff scheduling, split payments and UPI QR | One visit from queue to payment |
 | [EaseMySalon](https://www.easemysalon.in/) | Opening cash, cash movements and closing | Count the drawer and explain differences |
@@ -1302,39 +1302,39 @@ The initial design review identified 43 HTML files. The current static pass used
 <details>
 <summary>36 checked prototype paths relative to the temporary samples folder</summary>
 
-- Yaario/SalonDesk-Add-Stock-Movement.html
-- Yaario/SalonDesk-Create-Purchase-Order.html
-- Yaario/SalonDesk-Add-Inventory-Item.html
-- Yaario/SalonDesk-Add-Inventory-Adjustment.html
-- Yaario/SalonDesk-Add-Supplier.html
-- Yaario/SalonDesk-Inventory-Adjustments.html
-- Yaario/SalonDesk-Purchase-Orders.html
-- Yaario/SalonDesk-Stock-Movement.html
-- Yaario/SalonDesk-Inventory.html
-- Yaario/SalonDesk-Create-Offer.html
-- Yaario/SalonDesk-Create-Package.html
-- Yaario/SalonDesk-Offers.html
-- Yaario/SalonDesk.html
-- SalonDesk-Payment-History.html
-- SalonDesk-Refunds-Adjustments.html
-- SalonDesk-New-Invoice.html
-- SalonDesk-Invoices.html
-- SalonDesk-Billing-POS.html
-- SalonDesk-Staff-Documents.html
-- SalonDesk-Commission-Incentives.html
-- SalonDesk-Staff-Performance.html
-- Yaario/SalonDesk-Roles-Permissions.html
-- Yaario/SalonDesk-Shift-Roster.html
-- Yaario/SalonDesk-Daily-Attendance.html
-- Yaario/SalonDesk-Staff-List.html
-- Yaario/SalonDesk-Add-New-Staff.html
-- Yaario/SalonDesk-Staff-Attendance.html
-- Yaario/SalonDesk-Create-Service-Bundle.html
-- Yaario/SalonDesk-Service-Bundles.html
-- Yaario/SalonDesk-Add-New-Category.html
-- Yaario/SalonDesk-Add-ons.html
-- SalonDesk-Services.html
-- SalonDesk.html
+- Yaario/SalonStudio-Add-Stock-Movement.html
+- Yaario/SalonStudio-Create-Purchase-Order.html
+- Yaario/SalonStudio-Add-Inventory-Item.html
+- Yaario/SalonStudio-Add-Inventory-Adjustment.html
+- Yaario/SalonStudio-Add-Supplier.html
+- Yaario/SalonStudio-Inventory-Adjustments.html
+- Yaario/SalonStudio-Purchase-Orders.html
+- Yaario/SalonStudio-Stock-Movement.html
+- Yaario/SalonStudio-Inventory.html
+- Yaario/SalonStudio-Create-Offer.html
+- Yaario/SalonStudio-Create-Package.html
+- Yaario/SalonStudio-Offers.html
+- Yaario/SalonStudio.html
+- SalonStudio-Payment-History.html
+- SalonStudio-Refunds-Adjustments.html
+- SalonStudio-New-Invoice.html
+- SalonStudio-Invoices.html
+- SalonStudio-Billing-POS.html
+- SalonStudio-Staff-Documents.html
+- SalonStudio-Commission-Incentives.html
+- SalonStudio-Staff-Performance.html
+- Yaario/SalonStudio-Roles-Permissions.html
+- Yaario/SalonStudio-Shift-Roster.html
+- Yaario/SalonStudio-Daily-Attendance.html
+- Yaario/SalonStudio-Staff-List.html
+- Yaario/SalonStudio-Add-New-Staff.html
+- Yaario/SalonStudio-Staff-Attendance.html
+- Yaario/SalonStudio-Create-Service-Bundle.html
+- Yaario/SalonStudio-Service-Bundles.html
+- Yaario/SalonStudio-Add-New-Category.html
+- Yaario/SalonStudio-Add-ons.html
+- SalonStudio-Services.html
+- SalonStudio.html
 - Yaario/salondesk-customer-segments-dashboard.html
 - Yaario/salondesk-appointments-list-dashboard.html
 - Yaario/salondesk-appointments-dashboard.html

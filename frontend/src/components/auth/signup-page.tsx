@@ -157,7 +157,7 @@ export function SignupPage() {
     >
       <h2>Create your account</h2>
       <p className="auth-subtitle">
-        Get started with SalonDesk and run your salon business digitally in minutes.
+        Get started with SalonStudio and run your salon business digitally in minutes.
       </p>
 
       {message && (

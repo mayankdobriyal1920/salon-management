@@ -149,7 +149,7 @@ export function OnboardingStep1Page() {
         </nav>
         <div className="os-intro">
           <h1>Set up your salon<br /> in a few minutes</h1>
-          <p>Tell us about your salon and we’ll configure SalonDesk for your business.</p>
+          <p>Tell us about your salon and we’ll configure SalonStudio for your business.</p>
         </div>
       </aside>
 
@@ -160,7 +160,7 @@ export function OnboardingStep1Page() {
           </div>
           <div>
             <h1>Set up your salon</h1>
-            <p>Complete the details below to create your salon on SalonDesk.</p>
+            <p>Complete the details below to create your salon on SalonStudio.</p>
           </div>
         </header>
 

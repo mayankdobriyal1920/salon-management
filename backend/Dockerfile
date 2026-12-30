@@ -1,4 +1,4 @@
-# SalonDesk backend — Node.js + Express + PostgreSQL
+# SalonStudio backend — Node.js + Express + PostgreSQL
 FROM node:20-alpine
 
 WORKDIR /app

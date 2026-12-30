@@ -3,7 +3,7 @@ const app = require('./app');
 const { pool, checkConnection } = require('./db/pool');
 
 const server = app.listen(config.port, config.host, () => {
-  console.log(`SalonDesk API listening on http://${config.host}:${config.port} [${config.env}]`);
+  console.log(`SalonStudio API listening on http://${config.host}:${config.port} [${config.env}]`);
 });
 
 // Attempt an initial DB connection. Non-fatal so the API can boot (and serve

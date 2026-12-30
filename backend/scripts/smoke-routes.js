@@ -1,4 +1,4 @@
-// T01 — route map + smoke probe for SalonDesk.
+// T01 — route map + smoke probe for SalonStudio.
 //
 // Usage:
 //   TEST_DATABASE_URL=postgresql://... npm run smoke:routes

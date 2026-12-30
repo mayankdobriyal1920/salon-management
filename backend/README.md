@@ -1,4 +1,4 @@
-# SalonDesk API
+# SalonStudio API
 
 Node.js + Express + PostgreSQL backend. Auth uses bcrypt password hashes and
 signed JWT access tokens.

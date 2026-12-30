@@ -14,8 +14,8 @@ export function MarketingHeader() {
       <div className="mk-wrap mk-header-inner">
         <Link href="/" className="mk-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/official-logo.png" alt="SalonDesk logo" width={36} height={36} />
-          <span>SalonDesk</span>
+          <img src="/official-logo.png" alt="SalonStudio logo" width={36} height={36} />
+          <span>SalonStudio</span>
         </Link>
         <button
           type="button"
@@ -74,7 +74,7 @@ export function MarketingFooter() {
     <footer className="mk-footer">
       <div className="mk-wrap mk-footer-inner">
         <div>
-          <strong>SalonDesk</strong> — Salon management software for modern salons.
+          <strong>SalonStudio</strong> — Salon management software for modern salons.
           <br />
           Questions? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
         </div>

@@ -1,4 +1,4 @@
-// Small client-side helper for the JWT returned by the SalonDesk API.
+// Small client-side helper for the JWT returned by the SalonStudio API.
 // The session itself lives in the Zustand auth store (persisted to
 // localStorage); these functions are thin wrappers kept for callers that
 // predate the store and for non-reactive reads.

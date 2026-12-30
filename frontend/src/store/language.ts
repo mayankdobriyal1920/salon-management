@@ -1,4 +1,4 @@
-// T09 — Language store for SalonDesk i18n.
+// T09 — Language store for SalonStudio i18n.
 //
 // Persists the user's language preference in localStorage so it survives
 // page reloads and is applied consistently across the app.

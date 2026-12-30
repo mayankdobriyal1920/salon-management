@@ -22,7 +22,7 @@ export function LegalPage({
   return (
     <main className="lg-layout">
       <header className="lg-header">
-        <Link href="/" className="lg-brand" aria-label="SalonDesk home">
+        <Link href="/" className="lg-brand" aria-label="SalonStudio home">
           <Logo width={40} height={40} />
           <span>
             Salon<span className="lg-brand-purple">Desk</span>
@@ -61,7 +61,7 @@ export function LegalPage({
         </section>
 
         <footer className="lg-footer">
-          <Link href="/">Back to SalonDesk</Link>
+          <Link href="/">Back to SalonStudio</Link>
           <span aria-hidden="true">·</span>
           <Link href="/privacy">Privacy Policy</Link>
           <span aria-hidden="true">·</span>

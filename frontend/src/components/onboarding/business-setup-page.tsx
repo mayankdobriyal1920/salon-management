@@ -192,7 +192,7 @@ export function BusinessSetupPage() {
           </span>
           <div>
             <strong style={{ fontSize: 21 }}>Almost there!</strong>
-            <p>Just a few more details to get your salon ready on SalonDesk.</p>
+            <p>Just a few more details to get your salon ready on SalonStudio.</p>
           </div>
         </div>
       </aside>

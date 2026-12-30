@@ -242,7 +242,7 @@ async function sendReminder(req, res) {
     await messageProvider.send({
       channel: reminder.channel,
       to,
-      subject: `SalonDesk - ${reminder.type.replace(/_/g, ' ')}`,
+      subject: `SalonStudio - ${reminder.type.replace(/_/g, ' ')}`,
       text: reminder.content,
     });
     await query(

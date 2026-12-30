@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     "GST billing for salons",
     "salon appointment app",
     "salon CRM",
-    "SalonDesk",
+    "SalonStudio",
   ],
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
@@ -126,7 +126,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLd(organizationJsonLd) }}
         />
-        <Suspense fallback={<SkeletonLoader variant="page" label="Loading SalonDesk" />}>
+        <Suspense fallback={<SkeletonLoader variant="page" label="Loading SalonStudio" />}>
           <AppShell>{children}</AppShell>
         </Suspense>
         {/* Global confirm popup — call confirm({...}) from any component. */}

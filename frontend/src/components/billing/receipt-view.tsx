@@ -119,7 +119,7 @@ export default function ReceiptView({ billId, onClose }: { billId: string; onClo
       if (navigator.share) {
         // Intentional sharing: the OS picker decides the recipient.
         // Cancelling throws AbortError — that is not a failure, just a no-op.
-        await navigator.share({ title: "SalonDesk receipt", text });
+        await navigator.share({ title: "SalonStudio receipt", text });
         return;
       }
       await navigator.clipboard.writeText(text);

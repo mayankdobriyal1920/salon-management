@@ -73,7 +73,7 @@ export function OnboardingSuccessPage() {
         </nav>
         <div className="os-success-intro">
           <h1>Your salon is<br /> ready!</h1>
-          <p>Your salon has been set up successfully. You can now start managing your business on SalonDesk.</p>
+          <p>Your salon has been set up successfully. You can now start managing your business on SalonStudio.</p>
         </div>
         <img
           className="os-success-salon"
@@ -104,7 +104,7 @@ export function OnboardingSuccessPage() {
             decoding="async"
           />
           <h2>Salon Created Successfully! &#127881;</h2>
-          <p>{salonName} is now live on SalonDesk.</p>
+          <p>{salonName} is now live on SalonStudio.</p>
         </header>
 
         <section className="os-success-features" aria-label="Getting started features">
@@ -136,7 +136,7 @@ export function OnboardingSuccessPage() {
             <path d="M10 4h4m-3 15h2" />
           </svg>
           <div>
-            <h3>Get the SalonDesk Mobile App</h3>
+            <h3>Get the SalonStudio Mobile App</h3>
             <p>Manage your salon on the go.</p>
           </div>
           <button

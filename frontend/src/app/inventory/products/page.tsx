@@ -1,7 +1,7 @@
 import InventoryDashboard from "@/components/inventory/inventory-dashboard";
 
 export const metadata = {
-  title: "Inventory — Products | SalonDesk",
+  title: "Inventory — Products | SalonStudio",
 };
 
 export default function InventoryProductsPage() {

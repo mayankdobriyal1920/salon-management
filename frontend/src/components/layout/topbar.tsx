@@ -83,7 +83,7 @@ function Popover({
 export function Topbar({ user, onMenuClick }: TopbarProps) {
   const router = useRouter();
   // One salon per profile — the name & address come from the API session.
-  const salonName = user.salonName ?? "SalonDesk";
+  const salonName = user.salonName ?? "SalonStudio";
   const salonAddress = user.salonAddress ?? "";
   const roleLabel = ROLE_LABELS[toNavRole(user.role)];
 
@@ -96,7 +96,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
     const confirmed = await confirm({
       title: "Log out?",
       message:
-        "You will be signed out of SalonDesk. You will need your email and password to sign back in.",
+        "You will be signed out of SalonStudio. You will need your email and password to sign back in.",
       confirmLabel: "Log out",
     });
     if (!confirmed) return;

@@ -1,4 +1,4 @@
-// WCAG 2.2 AA contrast gate for the SalonDesk token set (spec §2 / §14).
+// WCAG 2.2 AA contrast gate for the SalonStudio token set (spec §2 / §14).
 // Reads the SCSS single source of truth so the check cannot drift from the theme.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -51,7 +51,7 @@ const checks = [
 ];
 
 let failures = 0;
-console.log("SalonDesk WCAG 2.2 AA contrast check\n");
+console.log("SalonStudio WCAG 2.2 AA contrast check\n");
 for (const [label, fg, bg, minimum] of checks) {
   const fgHex = tokens.get(fg);
   const bgHex = tokens.get(bg);

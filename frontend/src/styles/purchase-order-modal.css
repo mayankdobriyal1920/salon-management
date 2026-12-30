@@ -1,6 +1,6 @@
 /* Create Purchase Order modal — 4-step wizard matching
-   desktop/Inventory/SalonDesk Purchase Order Creation Modal.html,
-   restyled with the SalonDesk theme tokens. */
+   desktop/Inventory/SalonStudio Purchase Order Creation Modal.html,
+   restyled with the SalonStudio theme tokens. */
 
 .po-backdrop {
   position: fixed; inset: 0; z-index: 90;
