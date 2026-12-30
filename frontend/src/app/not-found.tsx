@@ -1,8 +1,5 @@
-"use client";
-
 import type { Metadata } from "next";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ArrowLeft, Calendar, Headphones, Mail, Phone, Receipt } from "lucide-react";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
 
@@ -14,17 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-function prettify(segment: string): string {
-  return segment
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
 export default function NotFoundPage() {
-  const pathname = usePathname() || "/";
-  const segments = pathname.split("/").filter(Boolean);
-
   return (
     <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8">
       <nav
@@ -37,8 +24,6 @@ export default function NotFoundPage() {
         >
           <ArrowLeft className="size-4" aria-hidden="true" /> Dashboard
         </Link>
-        <span className="px-1">/</span>
-        <span>{segments.map(prettify).join(" / ")}</span>
       </nav>
 
       <div className="rounded-card border border-border bg-surface p-8 sm:p-12 shadow-card">
@@ -50,8 +35,7 @@ export default function NotFoundPage() {
             Page not found
           </h1>
           <p className="text-lg text-muted max-w-sm">
-            We couldn&rsquo;t find anything at <code className="font-mono text-sm">{pathname}</code>.
-            It may have been moved or deleted.
+            We couldn&rsquo;t find anything at that address. It may have been moved or deleted.
           </p>
         </div>
 

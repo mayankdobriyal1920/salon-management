@@ -1,9 +1,5 @@
-"use client";
-
 import type { Metadata } from "next";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { getAuthToken } from "@/store/authStore";
+import { LoginRedirect } from "@/components/auth/login-redirect";
 import { LoginPage } from "@/components/auth/login-page";
 
 export const metadata: Metadata = {
@@ -14,16 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function LoginRoute() {
-  const router = useRouter();
-  const token = getAuthToken();
-
-  useEffect(() => {
-    if (token) {
-      router.replace("/dashboard");
-    }
-  }, [router, token]);
-
-  if (token) return null;
-
-  return <LoginPage />;
+  return <LoginRedirect><LoginPage /></LoginRedirect>;
 }

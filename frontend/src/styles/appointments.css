@@ -6,7 +6,7 @@
 .appointments-page {
   color: #100d20;
   font-family: var(--font-body);
-  font-size: clamp(13px, 1.02vw, 17px); /* was 12px — never too small to read */
+  font-size: clamp(14px, 1.02vw, 17px); /* was 12px — never too small to read */
   line-height: 1.35;
 }
 
