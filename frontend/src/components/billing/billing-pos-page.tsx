@@ -162,11 +162,21 @@ function BillingPosPage({ initialTab = "create" }: BillingPosPageProps) {
   const BILLS_PER_PAGE = 10;
   const [billsPage, setBillsPage] = useState(1);
   const [billingTab, setBillingTab] = useState<"create" | "all">(initialTab);
+  const router = useRouter();
+  const pathname = usePathname();
 
   function showToast(message: string) {
     setToast(message);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 3200);
+  }
+
+  function handleTabChange(tab: "create" | "all") {
+    setBillingTab(tab);
+    const target = tab === "create" ? "/billing/new" : "/billing/all-bills";
+    if (pathname !== target) {
+      router.push(target);
+    }
   }
 
   // Services + add-ons catalogs load once
@@ -464,14 +474,14 @@ function BillingPosPage({ initialTab = "create" }: BillingPosPageProps) {
           <button
             type="button"
             className={`bp-tab ${billingTab === "create" ? "active" : ""}`}
-            onClick={() => setBillingTab("create")}
+            onClick={() => handleTabChange("create")}
           >
             <Receipt aria-hidden="true" /> Create New Bill
           </button>
           <button
             type="button"
             className={`bp-tab ${billingTab === "all" ? "active" : ""}`}
-            onClick={() => setBillingTab("all")}
+            onClick={() => handleTabChange("all")}
           >
             <Eye aria-hidden="true" /> All Bills
           </button>
