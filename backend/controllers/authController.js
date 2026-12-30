@@ -298,9 +298,18 @@ async function customerRegister(req, res) {
     [emailNorm],
   );
   if (existing.length > 0) {
-    throw new ApiError(409, 'An account with this email already exists.', {
+    const existingRole = existing[0].role;
+    let message, fieldMessage;
+    if (existingRole === 'customer') {
+      message = 'This email is already registered as a customer.';
+      fieldMessage = 'This email is already registered. Please login instead.';
+    } else {
+      message = `This email is already registered as ${existingRole}.`;
+      fieldMessage = `This email is registered as a ${existingRole}. Customer registration requires a different email.`;
+    }
+    throw new ApiError(409, message, {
       code: 'EMAIL_IN_USE',
-      fieldErrors: { email: 'This email is already registered.' },
+      fieldErrors: { email: fieldMessage },
     });
   }
 
@@ -355,7 +364,32 @@ async function customerLogin(req, res) {
     });
   }
 
-  // Find customer user by email.
+  // First, check if email exists with any role.
+  const { rows: allUsers } = await query(
+    'SELECT id, role FROM users WHERE lower(email) = $1',
+    [emailNorm],
+  );
+
+  if (allUsers.length === 0) {
+    // Email doesn't exist at all.
+    throw new ApiError(404, 'No account found with this email.', {
+      code: 'CUSTOMER_NOT_FOUND',
+      fieldErrors: { email: 'No account found. Please sign up first.' },
+    });
+  }
+
+  // Email exists - check if it's a customer account.
+  const existingRole = allUsers[0].role;
+  if (existingRole !== 'customer') {
+    throw new ApiError(403, `This email is registered as ${existingRole}.`, {
+      code: 'WRONG_ACCOUNT_TYPE',
+      fieldErrors: {
+        email: `This email is registered as a ${existingRole}. Please use the staff login or contact support.`,
+      },
+    });
+  }
+
+  // Now fetch the full customer user data.
   const { rows } = await query(
     `SELECT id, salon_id, full_name, email, phone, role, email_verified_at
        FROM users
@@ -363,14 +397,6 @@ async function customerLogin(req, res) {
     [emailNorm],
   );
   const user = rows[0];
-
-  if (!user) {
-    // Don't reveal whether email exists — same response as success.
-    throw new ApiError(404, 'No customer account found with this email.', {
-      code: 'CUSTOMER_NOT_FOUND',
-      fieldErrors: { email: 'No account found. Please sign up first.' },
-    });
-  }
 
   // Send OTP (always, even if already verified — for login purposes).
   await assertResendAllowed(user.id);
