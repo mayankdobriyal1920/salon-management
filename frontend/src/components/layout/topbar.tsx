@@ -15,12 +15,13 @@ interface TopbarProps {
   onMenuClick: () => void;
 }
 
-/** Two-letter initials from a name: "Elite Unisex Salon" → "ES", "Studio" → "ST". */
+/** "Amit Sharma" → "AS" for the avatar bubble. */
 function initialsOf(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "SD";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return ((parts[0][0] ?? "") + (parts[parts.length - 1][0] ?? "")).toUpperCase();
+  if (parts.length === 0) return "?";
+  const first = parts[0][0] ?? "";
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "";
+  return (first + last).toUpperCase();
 }
 
 function Popover({

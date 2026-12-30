@@ -180,12 +180,13 @@ async function updateProfile(req, res) {
 
   let logoUrl;
   if (req.file) {
-    logoUrl = await uploadImage({
+    const uploaded = await uploadImage({
       folder: 'salon-logos',
       salonId: salon,
       buffer: req.file.buffer,
       mimeType: req.file.mimetype,
     });
+    logoUrl = uploaded.url;
   }
 
   const sets = [];

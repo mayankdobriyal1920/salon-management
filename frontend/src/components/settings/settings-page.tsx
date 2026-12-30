@@ -273,15 +273,6 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       setRemoveLogo(false);
       if (result.profile.logoUrl) setLogoPreview(result.profile.logoUrl);
       else setLogoPreview("");
-
-      // Refresh the header session (salonLogoUrl / salonName / salonAddress)
-      // so the topbar updates immediately after saving without a reload.
-      try {
-        const me = await apiFetch<MeResponse>("/api/v1/auth/me");
-        useAuthStore.getState().setUser(me.user);
-      } catch {
-        /* header will refresh on next navigation */
-      }
     }, "Salon profile saved.");
   }
 
