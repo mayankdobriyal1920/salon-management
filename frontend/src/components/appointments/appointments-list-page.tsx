@@ -160,6 +160,8 @@ function AppointmentsListPage() {
   const datePickerRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLElement>(null);
   const confirmDialog = useConfirmStore((store) => store.confirm);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 920);
+  const [showDetailModal, setShowDetailModal] = useState(false);
 
   function showToast(message: string) {
     setToast(message);
@@ -220,6 +222,28 @@ function AppointmentsListPage() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [menuFor]);
+
+  // Track the mobile breakpoint so we can switch to a modal preview.
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 920);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // Body scroll lock + Escape close for the mobile detail modal.
+  useEffect(() => {
+    if (!showDetailModal) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") { event.preventDefault(); setShowDetailModal(false); return; }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showDetailModal]);
 
   const dayRows = useMemo(
     () => appointments.filter((a) => a.date === day),
@@ -292,7 +316,9 @@ function AppointmentsListPage() {
   function selectRow(id: string) {
     setSelected(id);
     setMenuFor(null);
-    if (window.innerWidth < 920) {
+    if (isMobile) {
+      setShowDetailModal(true);
+    } else {
       detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
@@ -620,11 +646,33 @@ function AppointmentsListPage() {
           </div>
         </section>
 
-        <aside className="list-detail-panel" ref={detailRef}>
-          <div className="list-detail-header"><h2>Appointment Details</h2><button type="button" aria-label="Close details" onClick={() => setSelected(null)}><X className="size-5" aria-hidden="true" /></button></div>
-          <div className="list-detail-body">{renderDetail()}</div>
-        </aside>
+        {!isMobile && (
+          <aside className="list-detail-panel" ref={detailRef}>
+            <div className="list-detail-header"><h2>Appointment Details</h2><button type="button" aria-label="Close details" onClick={() => setSelected(null)}><X className="size-5" aria-hidden="true" /></button></div>
+            <div className="list-detail-body">{renderDetail()}</div>
+          </aside>
+        )}
       </div>
+
+      {isMobile && selected && showDetailModal && selectedRow && (
+        <div
+          className="list-modal-backdrop"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setShowDetailModal(false); }}
+        >
+          <div className="list-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="list-modal-title">
+            <div className="list-modal-header">
+              <h2 id="list-modal-title">Appointment Details</h2>
+              <button type="button" className="list-modal-close" aria-label="Close preview" onClick={() => setShowDetailModal(false)}>
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="list-modal-body">{renderDetail()}</div>
+            <div className="list-modal-foot">
+              <button type="button" onClick={() => setShowDetailModal(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {formOpen && (
         <AppointmentForm

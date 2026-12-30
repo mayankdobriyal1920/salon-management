@@ -171,6 +171,8 @@ function AppointmentsPage() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const datePickerRef = useRef<HTMLInputElement>(null);
   const confirmDialog = useConfirmStore((store) => store.confirm);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 920);
+  const [showDetailModal, setShowDetailModal] = useState(false);
 
   function showToast(message: string) {
     setToast(message);
@@ -220,6 +222,28 @@ function AppointmentsPage() {
   }, [day]);
 
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  // Track the mobile breakpoint so we can switch to a modal preview.
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 920);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // Body scroll lock + Escape close for the mobile detail modal.
+  useEffect(() => {
+    if (!showDetailModal) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") { event.preventDefault(); setShowDetailModal(false); return; }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showDetailModal]);
 
   const matches = useMemo(() => {
     const q = query.toLowerCase().trim();
@@ -343,7 +367,7 @@ function AppointmentsPage() {
           left: `calc(${(column * 100) / columns}% + 0.4375em)`,
           width: `calc(${100 / columns}% - 0.625em)`,
         }}
-        onClick={(event) => { event.stopPropagation(); setSelected(a.id); }}
+        onClick={(event) => { event.stopPropagation(); setSelected(a.id); if (isMobile) setShowDetailModal(true); }}
       >
         <strong>{a.customerName ?? "Appointment"}</strong>
         <span>{a.services.map((s) => s.name).join(" + ")}</span>
@@ -508,17 +532,39 @@ function AppointmentsPage() {
             </div>
           </section>
 
-          <aside className="appointments-panel appointments-detail">
-            <div className="appointments-detail-header">
-              <h2>Appointment Details</h2>
-              <button type="button" className="appointments-icon-button" aria-label="Close details" onClick={() => setSelected(null)}>
+          {!isMobile && (
+            <aside className="appointments-panel appointments-detail">
+              <div className="appointments-detail-header">
+                <h2>Appointment Details</h2>
+                <button type="button" className="appointments-icon-button" aria-label="Close details" onClick={() => setSelected(null)}>
+                  <X className="size-5" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="appointments-detail-body">{renderDetail()}</div>
+            </aside>
+          )}
+        </div>
+      </div>
+
+      {isMobile && selected && showDetailModal && (
+        <div
+          className="appointments-modal-backdrop"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setShowDetailModal(false); }}
+        >
+          <div className="appointments-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="appointments-modal-title">
+            <div className="appointments-modal-header">
+              <h2 id="appointments-modal-title">Appointment Details</h2>
+              <button type="button" className="appointments-modal-close" aria-label="Close preview" onClick={() => setShowDetailModal(false)}>
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="appointments-detail-body">{renderDetail()}</div>
-          </aside>
+            <div className="appointments-modal-body">{renderDetail()}</div>
+            <div className="appointments-modal-foot">
+              <button type="button" onClick={() => setShowDetailModal(false)}>Close</button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {formOpen && (
         <AppointmentForm
