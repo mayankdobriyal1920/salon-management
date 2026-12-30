@@ -182,6 +182,82 @@ async function priceLines(salon, input) {
     subtotal += lineSubtotal;
     lines.push({ type: 'product', id: entry.id, name: rows[0].name, price: unit, quantity: entry.quantity, lineSubtotal });
   }
+
+  // Promotional offers (percentage / flat / combo / buy-get).
+  // Flat/combo/buy-get are stored as line items. Percentage is applied below
+  // against the eligible services subtotal.
+  let pctDiscountTotal = 0;
+  for (const entry of input.offers || []) {
+    const { rows } = await query(
+      `SELECT name, offer_code, benefit_type, benefit_value
+         FROM offers WHERE id = $1 AND salon_id = $2 AND status = 'active'`,
+      [entry.id, salon],
+    );
+    if (!rows[0]) {
+      throw new ApiError(400, 'Validation failed', {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: { offers: 'Some selected offers are no longer available.' },
+      });
+    }
+    const offer = rows[0];
+    const bv = num(offer.benefit_value);
+    let unit = 0;
+    if (offer.benefit_type === 'combo') {
+      unit = bv;
+    } else if (offer.benefit_type === 'flat' || offer.benefit_type === 'buy-get') {
+      unit = -bv;
+    }
+    // percentage: computed below against eligible services subtotal.
+    const lineSubtotal = unit * entry.quantity;
+    subtotal += lineSubtotal;
+    discountableSubtotal += lineSubtotal;
+    lines.push({ type: 'offer', id: entry.id, name: `${offer.name} (${offer.offer_code})`, price: unit, quantity: entry.quantity, lineSubtotal, offerType: offer.benefit_type, benefitValue: bv });
+
+    if (offer.benefit_type === 'percentage') {
+      // Compute eligible services subtotal for this offer.
+      let eligibleSubtotal = 0;
+      for (const se of input.services || []) {
+        const { rows: srows } = await query(
+          'SELECT name, price, category_prices FROM services WHERE id = $1 AND salon_id = $2 AND is_active',
+          [se.id, salon],
+        );
+        if (!srows[0]) continue;
+        const cp = srows[0].category_prices || {};
+        const catPrice = cp[input.customerType] || cp.default;
+        const unitPrice = (catPrice !== undefined && !isNaN(Number(catPrice)))
+          ? Number(catPrice) : num(srows[0].price);
+        eligibleSubtotal += unitPrice * se.quantity;
+      }
+      pctDiscountTotal += Math.round(eligibleSubtotal * (bv / 100) * 100) / 100;
+    }
+  }
+
+  // Apply percentage offer discount.
+  if (pctDiscountTotal > 0) {
+    subtotal -= pctDiscountTotal;
+    discount += pctDiscountTotal;
+    lines.push({ type: 'offer', id: 'pct-offer', name: 'Percentage offer discount', price: -pctDiscountTotal, quantity: 1, lineSubtotal: -pctDiscountTotal, offerType: 'percentage' });
+  }
+
+  // Service bundles / packages.
+  for (const entry of input.packages || []) {
+    const { rows } = await query(
+      `SELECT name, package_code, price FROM packages WHERE id = $1 AND salon_id = $2 AND status = 'active'`,
+      [entry.id, salon],
+    );
+    if (!rows[0]) {
+      throw new ApiError(400, 'Validation failed', {
+        code: 'VALIDATION_ERROR',
+        fieldErrors: { packages: 'Some selected packages are no longer available.' },
+      });
+    }
+    const pkg = rows[0];
+    const unit = num(pkg.price);
+    const lineSubtotal = unit * entry.quantity;
+    subtotal += lineSubtotal;
+    discountableSubtotal += lineSubtotal;
+    lines.push({ type: 'package', id: entry.id, name: `${pkg.name} (${pkg.package_code})`, price: unit, quantity: entry.quantity, lineSubtotal });
+  }
   // T16: an excessive discount is rejected, never silently clamped into a
   // 100%-off bill.
   if (input.discount > discountableSubtotal) {

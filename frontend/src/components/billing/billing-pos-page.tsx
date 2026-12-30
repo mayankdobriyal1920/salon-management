@@ -7,11 +7,13 @@ import {
   Clock,
   CreditCard,
   Eye,
+  Gift,
   Package,
   Printer,
   Receipt,
   Scissors,
   Smartphone,
+  Tag,
   Trash2,
   Wallet,
   X,
@@ -28,7 +30,7 @@ type CustomerType = "women" | "men" | "child";
 type PaymentMethod = "cash" | "card" | "upi";
 
 interface BillItem {
-  type: "service" | "addon";
+  type: "service" | "addon" | "offer" | "package";
   itemId: string | null;
   name: string;
   price: number;
@@ -51,6 +53,26 @@ interface ApiBill {
   status: "draft" | "final";
   createdAt: string;
   items: BillItem[];
+}
+
+interface ApiOffer {
+  id: string;
+  code: string;
+  name: string;
+  offerType: string;
+  offerValue: string;
+  benefitType: string;
+  benefitValue: number;
+  serviceCategory: string;
+  applyToAllServices: boolean;
+}
+
+interface ApiPackage {
+  id: string;
+  name: string;
+  packageCode: string;
+  price: number;
+  items: Array<{ serviceId: string; name: string; sessions: number }>;
 }
 
 const CUSTOMER_TYPES: Array<{ value: CustomerType; label: string }> = [
@@ -101,6 +123,10 @@ function heldAt(createdAt: string): string {
 function BillingPosPage() {
   const [bills, setBills] = useState<ApiBill[]>([]);
   const [holds, setHolds] = useState<ApiBill[]>([]);
+  const [offers, setOffers] = useState<ApiOffer[]>([]);
+  const [packages, setPackages] = useState<ApiPackage[]>([]);
+  const [selectedOffers, setSelectedOffers] = useState<Record<string, number>>({});
+  const [selectedPackages, setSelectedPackages] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const services = useServicesStore((store) => store.services);
   const fetchServices = useServicesStore((store) => store.fetchServices);
@@ -151,13 +177,17 @@ function BillingPosPage() {
     async function load() {
       setLoading(true);
       try {
-        const [billsData, holdsData] = await Promise.all([
+        const [billsData, holdsData, offersData, packagesData] = await Promise.all([
           apiFetch<{ bills: ApiBill[] }>("/api/v1/bills"),
           apiFetch<{ holds: ApiBill[] }>("/api/v1/bills/holds"),
+          apiFetch<{ offers: ApiOffer[] }>("/api/v1/offers"),
+          apiFetch<{ packages: ApiPackage[] }>("/api/v1/packages"),
         ]);
         if (active) {
           setBills(billsData.bills);
           setHolds(holdsData.holds);
+          setOffers(offersData.offers);
+          setPackages(packagesData.packages);
         }
       } catch {
         if (active) showToast("Could not load bills.");
@@ -246,14 +276,36 @@ function BillingPosPage() {
     setter((prev) => ({ ...prev, [id]: Math.max(0, Math.min(20, (prev[id] ?? 0) + delta)) }));
   }
 
+  function toggleOffer(id: string) {
+    setSelectedOffers((prev) => {
+      const next = { ...prev };
+      if ((next[id] ?? 0) > 0) delete next[id];
+      else next[id] = 1;
+      return next;
+    });
+  }
+
+  function togglePackage(id: string) {
+    setSelectedPackages((prev) => {
+      const next = { ...prev };
+      if ((next[id] ?? 0) > 0) delete next[id];
+      else next[id] = 1;
+      return next;
+    });
+  }
+
   async function reload() {
     try {
-      const [billsData, holdsData] = await Promise.all([
+      const [billsData, holdsData, offersData, packagesData] = await Promise.all([
         apiFetch<{ bills: ApiBill[] }>("/api/v1/bills"),
         apiFetch<{ holds: ApiBill[] }>("/api/v1/bills/holds"),
+        apiFetch<{ offers: ApiOffer[] }>("/api/v1/offers"),
+        apiFetch<{ packages: ApiPackage[] }>("/api/v1/packages"),
       ]);
       setBills(billsData.bills);
       setHolds(holdsData.holds);
+      setOffers(offersData.offers);
+      setPackages(packagesData.packages);
     } catch {
       // keep the current lists if the refresh fails
     }
@@ -270,6 +322,8 @@ function BillingPosPage() {
       discount: discountAmount,
       services: selectedServices.map((service) => ({ id: service.id, quantity: serviceQtys[service.id] ?? 1 })),
       addons: selectedAddons.map((addon) => ({ id: addon.id, quantity: addonQtys[addon.id] ?? 1 })),
+      offers: Object.entries(selectedOffers).map(([id, qty]) => ({ id, quantity: qty })),
+      packages: Object.entries(selectedPackages).map(([id, qty]) => ({ id, quantity: qty })),
       notes: notes.trim(),
       queueNumber: queueNumber.trim() || undefined,
     };
@@ -505,6 +559,100 @@ function BillingPosPage() {
                           <button type="button" aria-label={`Decrease ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, -1)}>−</button>
                           <span>{qty}</span>
                           <button type="button" aria-label={`Increase ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, 1)}>+</button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Offers --------------------------------------------------------------- */}
+            <div className="bp-items-section">
+              <h3><Tag aria-hidden="true" /> Offers</h3>
+              <div className="bp-items">
+                {offers.length === 0 && <p className="bp-empty">No active offers yet.</p>}
+                {offers.map((offer) => {
+                  const qty = selectedOffers[offer.id] ?? 0;
+                  const selected = qty > 0;
+                  return (
+                    <div key={offer.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                      <label className="bp-item-main">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleOffer(offer.id)}
+                        />
+                        <span>
+                          <strong>{offer.name}</strong>
+                          <small>{offer.code} · {offer.benefitType} {offer.benefitValue}</small>
+                        </span>
+                      </label>
+                      {selected && (
+                        <div className="bp-qty">
+                          <button type="button" aria-label={`Decrease ${offer.name}`} onClick={() => {
+                            setSelectedOffers((prev) => {
+                              const n = { ...prev };
+                              n[offer.id] = Math.max(1, (n[offer.id] ?? 1) - 1);
+                              if (n[offer.id] <= 0) delete n[offer.id];
+                              return n;
+                            });
+                          }}>−</button>
+                          <span>{qty}</span>
+                          <button type="button" aria-label={`Increase ${offer.name}`} onClick={() => {
+                            setSelectedOffers((prev) => {
+                              const n = { ...prev };
+                              n[offer.id] = Math.min(20, (n[offer.id] ?? 0) + 1);
+                              return n;
+                            });
+                          }}>+</button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Service Bundles ---------------------------------------------------- */}
+            <div className="bp-items-section">
+              <h3><Package aria-hidden="true" /> Service Bundles</h3>
+              <div className="bp-items">
+                {packages.length === 0 && <p className="bp-empty">No service bundles yet.</p>}
+                {packages.map((pkg) => {
+                  const qty = selectedPackages[pkg.id] ?? 0;
+                  const selected = qty > 0;
+                  return (
+                    <div key={pkg.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                      <label className="bp-item-main">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => togglePackage(pkg.id)}
+                        />
+                        <span>
+                          <strong>{pkg.name}</strong>
+                          <small>{pkg.packageCode} · {pkg.items.length} services · {money(pkg.price)}</small>
+                        </span>
+                      </label>
+                      {selected && (
+                        <div className="bp-qty">
+                          <button type="button" aria-label={`Decrease ${pkg.name}`} onClick={() => {
+                            setSelectedPackages((prev) => {
+                              const n = { ...prev };
+                              n[pkg.id] = Math.max(1, (n[pkg.id] ?? 1) - 1);
+                              if (n[pkg.id] <= 0) delete n[pkg.id];
+                              return n;
+                            });
+                          }}>−</button>
+                          <span>{qty}</span>
+                          <button type="button" aria-label={`Increase ${pkg.name}`} onClick={() => {
+                            setSelectedPackages((prev) => {
+                              const n = { ...prev };
+                              n[pkg.id] = Math.min(20, (n[pkg.id] ?? 0) + 1);
+                              return n;
+                            });
+                          }}>+</button>
                         </div>
                       )}
                     </div>
