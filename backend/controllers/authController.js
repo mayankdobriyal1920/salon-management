@@ -116,7 +116,7 @@ async function findUserById(userId) {
 // GET /auth — legacy status probe kept for existing integrations.
 async function status(_req, res) {
   res.json({
-    message: 'SalonDesk auth API',
+    message: 'SalonStudio auth API',
     endpoints: [
       'POST /register',
       'POST /verify-otp',
@@ -316,7 +316,7 @@ async function customerRegister(req, res) {
       [name, emailNorm, phoneNorm],
     );
     user = userResult.rows[0];
-    await issueOtp(user.id, user.email, 'SalonDesk', (sql, params) =>
+    await issueOtp(user.id, user.email, 'SalonStudio', (sql, params) =>
       client.query(sql, params),
     );
     await client.query('COMMIT');
