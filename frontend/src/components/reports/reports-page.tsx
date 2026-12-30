@@ -18,6 +18,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { apiFetch } from "@/lib/auth-client";
+import { RevenueVsExpensesChart } from "./revenue-vs-expenses-chart";
 import "../../styles/reports.css";
 
 type KeyRow = { key: string; count?: number; amount?: number };
@@ -149,38 +150,6 @@ function BarList({
         );
       })}
     </div>
-  );
-}
-
-function TrendChart({ daily }: { daily: Array<{ date: string; revenue: number; expenses: number }> }) {
-  if (!daily.length) return <p className="rp-empty">No revenue or expenses in this period.</p>;
-  // Group into up to 14 buckets for a readable chart.
-  const bucketSize = Math.max(1, Math.ceil(daily.length / 14));
-  const buckets: Array<{ date: string; revenue: number; expenses: number }> = [];
-  for (let i = 0; i < daily.length; i += bucketSize) {
-    const slice = daily.slice(i, i + bucketSize);
-    buckets.push({
-      date: slice[0].date.slice(5),
-      revenue: slice.reduce((s, d) => s + d.revenue, 0),
-      expenses: slice.reduce((s, d) => s + d.expenses, 0),
-    });
-  }
-  const max = Math.max(...buckets.flatMap((b) => [b.revenue, b.expenses]), 1);
-  return (
-    <>
-      <div className="rp-legend"><span><i className="rev" />Revenue</span><span><i className="exp" />Expenses</span></div>
-      <div className="rp-trend">
-        {buckets.map((bucket, index) => (
-          <div className="rp-trend-col" key={index} title={`${bucket.date}: ${money(bucket.revenue)} revenue, ${money(bucket.expenses)} expenses`}>
-            <div className="rp-trend-pair">
-              <div className="rp-trend-bar" style={{ height: `${Math.max(2, (bucket.revenue / max) * 100)}%` }} />
-              <div className="rp-trend-bar expense" style={{ height: `${Math.max(2, (bucket.expenses / max) * 100)}%` }} />
-            </div>
-            <span className="rp-trend-label">{bucket.date}</span>
-          </div>
-        ))}
-      </div>
-    </>
   );
 }
 
@@ -319,7 +288,7 @@ function ReportsPage() {
                 <Kpi label="Appointments" value={String(data.overview.appointments)} icon={<CalendarDays />} tone="orange" />
               </div>
               <div className="rp-grid rp-grid-3">
-                <Panel title="Revenue vs Expenses" hint={`${data.range.from} → ${data.range.to}`}><TrendChart daily={data.overview.daily} /></Panel>
+                <Panel title="Revenue vs Expenses" hint={`${data.range.from} → ${data.range.to}`}><RevenueVsExpensesChart daily={data.overview.daily} /></Panel>
                 <Panel title="Quick Health">
                   <BarList
                     items={[
@@ -353,7 +322,7 @@ function ReportsPage() {
                 <Kpi label="Discounts Given" value={money(data.sales.discount)} icon={<CircleAlert />} tone="orange" />
               </div>
               <div className="rp-grid rp-grid-3">
-                <Panel title="Daily Sales Trend"><TrendChart daily={data.sales.daily} /></Panel>
+                <Panel title="Daily Sales Trend"><RevenueVsExpensesChart daily={data.sales.daily} showExpenses={false} /></Panel>
                 <Panel title="By Payment Method">
                   <BarList items={data.sales.byPaymentMethod as unknown as Array<Record<string, unknown>>} tone="green" />
                 </Panel>

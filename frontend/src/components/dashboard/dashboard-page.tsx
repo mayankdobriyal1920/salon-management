@@ -18,6 +18,7 @@ import { apiFetch } from "@/lib/auth-client";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/store/language";
 import { SkeletonLoader } from "@/components/ui/skeleton";
+import { RevenueTrendChart } from "./revenue-trend-chart";
 import "../../styles/dashboard.css";
 
 function CalendarPlus({ ...props }: React.SVGProps<SVGSVGElement>) {
@@ -149,23 +150,6 @@ function DashboardPage() {
   const isOnline = sync.isOnline ?? true;
   const series = data.revenueTrend.slice(-range);
   const rangeTotal = series.reduce((sum, point) => sum + point.revenue, 0);
-  const maxRevenue = Math.max(...series.map((point) => point.revenue), 1);
-
-  // Build a responsive SVG sparkline from the real daily revenue series.
-  const width = 540;
-  const height = 100;
-  const chartPoints = series.length
-    ? series.map((point, index) => ({
-        x: series.length === 1 ? width / 2 : 18 + (index / (series.length - 1)) * (width - 36),
-        y: 77 - (point.revenue / maxRevenue) * 68,
-        label: point.date.slice(5),
-        value: point.revenue,
-      }))
-    : [];
-  const linePath = chartPoints.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
-  const areaPath = chartPoints.length
-    ? `${linePath} L${chartPoints[chartPoints.length - 1].x.toFixed(1)} 77 L${chartPoints[0].x.toFixed(1)} 77 Z`
-    : "";
 
   return (
     <div className="dashboard-page">
@@ -246,30 +230,7 @@ function DashboardPage() {
           </select>
         </div>
         <div className="dashboard-value">{money(rangeTotal)}</div>
-        <div style={{ height: 100, width: "100%" }}>
-          {chartPoints.length ? (
-            <svg viewBox={`0 0 ${width} ${height}`} width="100%" style={{ display: "block" }}>
-              <defs>
-                <linearGradient id="g" x2="0" y2="1">
-                  <stop stopColor="#c47cf0" stopOpacity=".55" />
-                  <stop offset="1" stopColor="#f4e7ff" stopOpacity=".15" />
-                </linearGradient>
-              </defs>
-              <path d={areaPath} fill="url(#g)" />
-              <path d={linePath} fill="none" stroke="#8800df" strokeWidth="2.4" />
-              {chartPoints.map((point) => (
-                <g key={point.label}>
-                  <circle cx={point.x} cy={point.y} r={4} fill="white" stroke="#8800df" strokeWidth="2" />
-                  {(series.length <= 7 || point.value > 0) && (
-                    <text x={point.x} y="96" textAnchor="middle" fontSize="12" fill="#49415c">{point.label}</text>
-                  )}
-                </g>
-              ))}
-            </svg>
-          ) : (
-            <p className="dashboard-link" style={{ textAlign: "center", paddingTop: "2em" }}>No bills in the last {range} days yet.</p>
-          )}
-        </div>
+        <RevenueTrendChart key={range} series={series} range={range} />
       </section>
 
       <div className="dashboard-split">
@@ -283,6 +244,7 @@ function DashboardPage() {
               ＋ Add Appointment
             </button>
           </div>
+          <div className="dashboard-table-wrap">
           <table className="dashboard-table">
             <tbody>
               {data.todayAppointments.length ? data.todayAppointments.map((apt) => (
@@ -298,6 +260,7 @@ function DashboardPage() {
               )}
             </tbody>
           </table>
+          </div>
           <button className="dashboard-link" style={{ marginTop: "0.5em" }} onClick={() => router.push("/appointments")}>
             View All Appointments →
           </button>
@@ -308,6 +271,7 @@ function DashboardPage() {
             <div className="dashboard-section-title"><Receipt width={20} height={20} aria-hidden="true" /> Recent Bills</div>
             <button className="dashboard-link" onClick={() => router.push("/billing/all-bills")}>View All Bills →</button>
           </div>
+          <div className="dashboard-table-wrap">
           <table className="dashboard-table">
             <tbody>
               {data.recentBills.length ? data.recentBills.map((bill) => (
@@ -323,6 +287,7 @@ function DashboardPage() {
               )}
             </tbody>
           </table>
+          </div>
         </section>
       </div>
 
