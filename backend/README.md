@@ -30,6 +30,7 @@ All paths are relative to the API base. The frontend uses
 | ------ | -------------------------- | ---- | -------------------------------------------- |
 | GET    | `/health`                  | no   | API + DB status                              |
 | POST   | `/api/v1/auth/register`    | no   | Create salon + owner, email an OTP (202)     |
+| POST   | `/api/v1/auth/customer-register` | no | Create customer user (no salon), email OTP (202) |
 | POST   | `/api/v1/auth/verify-otp`  | no   | Exchange OTP for the access JWT (200)        |
 | POST   | `/api/v1/auth/resend-otp`  | no   | Send a fresh OTP (60s cooldown)              |
 | POST   | `/api/v1/auth/login`       | no   | Verify password, return JWT (200)            |
