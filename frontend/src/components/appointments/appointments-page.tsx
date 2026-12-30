@@ -517,6 +517,16 @@ function AppointmentsPage() {
             </div>
             <div className="appointments-detail-body">{renderDetail()}</div>
           </aside>
+
+          {/* Mobile detail modal — shown on phones instead of the inline panel. */}
+          <div className={`appointments-detail-modal-backdrop${selected ? " open" : ""}`} onClick={() => setSelected(null)} role="dialog" aria-modal={selected ? "true" : "false"}>
+            <div className="appointments-detail-modal" onClick={(event) => event.stopPropagation()}>
+              <button type="button" className="appointments-detail-modal-close" aria-label="Close details" onClick={() => setSelected(null)}>
+                <X className="size-5" aria-hidden="true" />
+              </button>
+              {renderDetail()}
+            </div>
+          </div>
         </div>
       </div>
 

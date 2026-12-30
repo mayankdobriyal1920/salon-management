@@ -231,6 +231,7 @@
   border-collapse: collapse;
   font-size: 0.8125em;
   background: var(--surface);
+  min-width: 44em; /* force horizontal scroll on narrow screens */
 }
 
 .list-table th,
@@ -878,5 +879,29 @@
     max-width: 90vw;
     white-space: normal;
     text-align: center;
+  }
+
+  .list-table {
+    font-size: 0.75em;
+  }
+  .list-table th,
+  .list-table td {
+    padding: 0.5em 0.4375em;
+  }
+  .list-table .actions-cell > button,
+  .list-table .actions-cell > button svg {
+    padding: 0.3125em;
+    font-size: 0.75em;
+  }
+}
+
+@media (max-width: 640px) {
+  .list-table th,
+  .list-table td {
+    font-size: 0.71875em;
+  }
+  .list-customer-info h3 {
+    font-size: 1em;
+    white-space: normal;
   }
 }
