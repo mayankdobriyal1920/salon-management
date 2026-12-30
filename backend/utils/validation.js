@@ -17,6 +17,14 @@ function validateRegister(body = {}) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const acceptedTerms = body.acceptedTerms === true;
+  const address = typeof body.address === 'string' ? body.address.trim() : '';
+  const city = typeof body.city === 'string' ? body.city.trim() : '';
+  const state = typeof body.state === 'string' ? body.state.trim() : '';
+  const pincode = typeof body.pincode === 'string' ? body.pincode.trim() : '';
+  const latitude =
+    typeof body.latitude === 'number' ? body.latitude : body.latitude ? Number(body.latitude) : null;
+  const longitude =
+    typeof body.longitude === 'number' ? body.longitude : body.longitude ? Number(body.longitude) : null;
 
   if (fullName.length < 2 || fullName.length > 120) {
     fieldErrors.fullName = 'Enter your full name (2–120 characters).';
@@ -35,9 +43,39 @@ function validateRegister(body = {}) {
   if (!acceptedTerms) {
     fieldErrors.terms = 'Please accept the terms to continue.';
   }
+  if (address && address.length > 500) {
+    fieldErrors.address = 'Address is too long.';
+  }
+  if (city && city.length > 100) {
+    fieldErrors.city = 'City is too long.';
+  }
+  if (state && state.length > 100) {
+    fieldErrors.state = 'State is too long.';
+  }
+  if (pincode && pincode.length > 20) {
+    fieldErrors.pincode = 'Pincode is too long.';
+  }
+  if (latitude !== null && (latitude < -90 || latitude > 90)) {
+    fieldErrors.latitude = 'Latitude must be between -90 and 90.';
+  }
+  if (longitude !== null && (longitude < -180 || longitude > 180)) {
+    fieldErrors.longitude = 'Longitude must be between -180 and 180.';
+  }
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
 
-  return { fullName, salonName, email, password, acceptedTerms };
+  return {
+    fullName,
+    salonName,
+    email,
+    password,
+    acceptedTerms,
+    address,
+    city,
+    state,
+    pincode,
+    latitude,
+    longitude,
+  };
 }
 
 function validateLogin(body = {}) {

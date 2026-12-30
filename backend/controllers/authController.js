@@ -138,8 +138,20 @@ async function register(req, res) {
   try {
     await client.query('BEGIN');
     const salonResult = await client.query(
-      'INSERT INTO salons (name) VALUES ($1) RETURNING id',
-      [input.salonName]
+      `INSERT INTO salons
+         (name, address, city, state, pincode, latitude, longitude, location)
+       VALUES ($1, $2, $3, $4, $5, $6, $7,
+          ST_SetSRID(ST_MakePoint($7, $6), 4326))
+       RETURNING id`,
+      [
+        input.salonName,
+        input.address || null,
+        input.city || null,
+        input.state || null,
+        input.pincode || null,
+        input.latitude,
+        input.longitude,
+      ]
     );
     const salonId = salonResult.rows[0].id;
     const userResult = await client.query(
