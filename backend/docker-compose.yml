@@ -2,7 +2,7 @@ name: salon-backend
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgis/postgis:16-3.4
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${SALON_DB_USER:-salon}
