@@ -3,7 +3,7 @@
 .customers-page {
   color: var(--foreground);
   font-family: var(--font-body);
-  font-size: clamp(12px, 1.02vw, 17px);
+  font-size: clamp(14px, 1.02vw, 17px);
   line-height: 1.35;
 }
 
@@ -117,7 +117,7 @@
 
 .customers-table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-control); }
 
-.customers-table { width: 100%; border-collapse: collapse; font-size: 0.8125em; background: var(--surface); }
+.customers-table { width: 100%; border-collapse: collapse; font-size: 0.875em; background: var(--surface); }
 .customers-table th, .customers-table td { padding: 0.75em 0.625em; text-align: left; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
 .customers-table th { background: var(--primary-lavender); color: var(--foreground); font-size: 0.92em; font-weight: 700; }
 .customers-table tbody tr { cursor: pointer; }
@@ -261,4 +261,59 @@
   .customers-filters { width: 100%; }
   .customers-panel { padding: 0.625em; }
   .customers-detail-body { max-width: 37.5em; }
+
+  /* On small screens the inline details panel is replaced by a modal. */
+  .customers-detail { display: none; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Customer detail preview modal (small screens)                      */
+/* ------------------------------------------------------------------ */
+
+.customers-modal-backdrop {
+  position: fixed; inset: 0; z-index: 90;
+  display: grid; place-items: center; padding: 1em;
+  background: var(--surface-overlay, #24163666);
+}
+
+.customers-modal-dialog {
+  display: flex; flex-direction: column;
+  width: min(34em, 100%); max-height: calc(100dvh - 2em);
+  border: 1px solid var(--border); border-radius: var(--radius-card);
+  background: var(--surface); box-shadow: var(--shadow-overlay); overflow: hidden;
+  animation: customers-modal-pop 0.16s ease-out;
+}
+
+@keyframes customers-modal-pop {
+  from { opacity: 0; transform: scale(0.96) translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.customers-modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1em 1.25em; border-bottom: 1px solid var(--border-soft);
+  flex-shrink: 0;
+}
+
+.customers-modal-header h2 { margin: 0; font-size: 1.125em; font-weight: 800; }
+
+.customers-modal-header button {
+  display: grid; place-items: center; width: 2em; height: 2em; padding: 0;
+  border: 0; border-radius: var(--radius-control); background: transparent;
+  color: var(--muted); cursor: pointer;
+}
+.customers-modal-header button:hover { background: var(--surface-muted); color: var(--foreground); }
+.customers-modal-header button svg { width: 1.125em; height: 1.125em; }
+
+.customers-modal-body { flex: 1; overflow-y: auto; padding: 0.875em 1.25em; }
+
+.customers-modal-foot {
+  display: flex; justify-content: flex-end; gap: 0.625em;
+  padding: 0.875em 1.25em; border-top: 1px solid var(--border-soft); flex-shrink: 0;
+}
+.customers-modal-foot button {
+  padding: 0.5em 1.125em; border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--foreground); font: inherit;
+  font-size: 0.875em; font-weight: 700; cursor: pointer;
+}
+.customers-modal-foot button:hover { background: var(--surface-muted); }

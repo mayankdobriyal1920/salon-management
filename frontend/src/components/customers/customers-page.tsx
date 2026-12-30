@@ -109,6 +109,8 @@ function CustomersPage() {
   const [page, setPage] = useState(1);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 920);
+  const [showDetailModal, setShowDetailModal] = useState(false);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const detailRef = useRef<HTMLElement>(null);
@@ -161,6 +163,28 @@ function CustomersPage() {
 
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
+  // Track the mobile breakpoint so we can switch to a modal preview.
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 920);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // Body scroll lock + Escape close for the mobile detail modal.
+  useEffect(() => {
+    if (!showDetailModal) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") { event.preventDefault(); setShowDetailModal(false); return; }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showDetailModal]);
+
   // Close the row menu on Escape.
   useEffect(() => {
     if (menuFor === null) return;
@@ -191,7 +215,9 @@ function CustomersPage() {
   function selectCustomer(id: string) {
     setSelected(id);
     setMenuFor(null);
-    if (window.innerWidth < 920) {
+    if (isMobile) {
+      setShowDetailModal(true);
+    } else {
       detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
@@ -422,14 +448,36 @@ function CustomersPage() {
           </div>
         </section>
 
-        <aside className="customers-detail" ref={detailRef}>
-          <div className="customers-detail-header">
-            <h2>Customer Details</h2>
-            <button type="button" aria-label="Close details" onClick={() => setSelected(null)}><X className="size-5" aria-hidden="true" /></button>
-          </div>
-          <div className="customers-detail-body">{renderDetail()}</div>
-        </aside>
+        {!isMobile && (
+          <aside className="customers-detail" ref={detailRef}>
+            <div className="customers-detail-header">
+              <h2>Customer Details</h2>
+              <button type="button" aria-label="Close details" onClick={() => setSelected(null)}><X className="size-5" aria-hidden="true" /></button>
+            </div>
+            <div className="customers-detail-body">{renderDetail()}</div>
+          </aside>
+        )}
       </div>
+
+      {isMobile && selected && showDetailModal && (
+        <div
+          className="customers-modal-backdrop"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setShowDetailModal(false); }}
+        >
+          <div className="customers-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="customers-modal-title">
+            <div className="customers-modal-header">
+              <h2 id="customers-modal-title">Customer Details</h2>
+              <button type="button" aria-label="Close preview" onClick={() => setShowDetailModal(false)}>
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="customers-modal-body">{renderDetail()}</div>
+            <div className="customers-modal-foot">
+              <button type="button" onClick={() => setShowDetailModal(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && <div className="customers-toast" role="status">{toast}</div>}
     </div>
