@@ -16,7 +16,8 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import { ApiRequestError, apiFetch } from "@/lib/auth-client";
+import { ApiRequestError, apiFetch, type MeResponse } from "@/lib/auth-client";
+import { useAuthStore } from "@/store/authStore";
 import "../../styles/settings.css";
 
 type Section = "profile" | "business" | "billing" | "notifications" | "security";
@@ -272,6 +273,15 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       setRemoveLogo(false);
       if (result.profile.logoUrl) setLogoPreview(result.profile.logoUrl);
       else setLogoPreview("");
+
+      // Refresh the header session (salonLogoUrl / salonName / salonAddress)
+      // so the topbar updates immediately after saving without a reload.
+      try {
+        const me = await apiFetch<MeResponse>("/api/v1/auth/me");
+        useAuthStore.getState().setUser(me.user);
+      } catch {
+        /* header will refresh on next navigation */
+      }
     }, "Salon profile saved.");
   }
 
