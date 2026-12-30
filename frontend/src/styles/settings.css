@@ -169,3 +169,15 @@
 @media (max-width: 640px) {
   .set-grid, .set-toggles { grid-template-columns: 1fr; }
 }
+
+/* Location detect button in profile settings */
+.auth-location-btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.4375rem 0.75rem; border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control); background: var(--surface);
+  color: var(--foreground); font-size: 0.75rem; cursor: pointer;
+}
+.auth-location-btn:hover { background: var(--surface-muted); border-color: var(--primary-lighter); }
+.auth-location-btn:disabled { opacity: 0.6; cursor: wait; border-color: var(--border-soft); }
+.auth-spin { animation: sk-spin 1s linear infinite; }
+@keyframes sk-spin { to { transform: rotate(360deg); } }

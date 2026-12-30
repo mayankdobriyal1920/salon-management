@@ -117,6 +117,16 @@ function validateProfile(body = {}) {
       fieldError(errors, 'timezone', 'Enter a valid timezone.');
     }
   }
+  if (has(body, 'latitude') || has(body, 'longitude')) {
+    patch.latitude = body.latitude ? Number(body.latitude) : null;
+    patch.longitude = body.longitude ? Number(body.longitude) : null;
+    if (patch.latitude !== null && (patch.latitude < -90 || patch.latitude > 90)) {
+      fieldError(errors, 'latitude', 'Latitude must be between -90 and 90.');
+    }
+    if (patch.longitude !== null && (patch.longitude < -180 || patch.longitude > 180)) {
+      fieldError(errors, 'longitude', 'Longitude must be between -180 and 180.');
+    }
+  }
   if (has(body, 'removeLogo')) {
     patch.removeLogo = str(body, 'removeLogo') === 'true';
   }

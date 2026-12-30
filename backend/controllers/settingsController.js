@@ -63,6 +63,8 @@ function serializeProfile(row) {
     openingTime: hhmm(row.opening_time),
     closingTime: hhmm(row.closing_time),
     timezone: row.timezone,
+    latitude: row.latitude != null ? Number(row.latitude) : null,
+    longitude: row.longitude != null ? Number(row.longitude) : null,
     logoUrl: row.logo_url,
     setupComplete: Boolean(row.setup_completed_at),
     onboardingComplete: Boolean(row.onboarding_completed_at),
@@ -158,6 +160,8 @@ const PROFILE_COLUMN_BY_FIELD = {
   phone: 'phone',
   email: 'business_email',
   timezone: 'timezone',
+  latitude: 'latitude',
+  longitude: 'longitude',
 };
 
 // PATCH /api/v1/settings/profile — multipart: profile fields + optional `logo`
@@ -211,6 +215,23 @@ async function updateProfile(req, res) {
       await deleteImageByUrl(existing.logo_url).catch(() => {});
     } else if (input.removeLogo && existing.logo_url) {
       await deleteImageByUrl(existing.logo_url).catch(() => {});
+    }
+  }
+
+  // Update PostGIS location point when latitude/longitude changed.
+  if (input.latitude !== undefined || input.longitude !== undefined) {
+    const { rows: cur } = await query(
+      'SELECT latitude, longitude FROM salons WHERE id = $1',
+      [salon],
+    );
+    const lat = cur[0]?.latitude != null ? Number(cur[0].latitude) : null;
+    const lng = cur[0]?.longitude != null ? Number(cur[0].longitude) : null;
+    if (lat != null && lng != null) {
+      await query(
+        `UPDATE salons SET location = ST_SetSRID(ST_MakePoint($1, $2), 4326),
+          updated_at = now() WHERE id = $3`,
+        [lng, lat, salon],
+      );
     }
   }
 

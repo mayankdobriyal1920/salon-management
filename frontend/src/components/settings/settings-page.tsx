@@ -12,6 +12,7 @@ import {
   CreditCard,
   ImagePlus,
   LockKeyhole,
+  LocateIcon,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
@@ -34,6 +35,7 @@ interface Profile {
   state: string | null; city: string | null; address: string | null;
   pincode: string | null; phone: string | null; email: string | null;
   openingTime: string | null; closingTime: string | null; timezone: string;
+  latitude: number | null; longitude: number | null;
   logoUrl: string | null; setupComplete: boolean; onboardingComplete: boolean;
 }
 interface Business {
@@ -164,6 +166,13 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
   const [phone, setPhone] = useState(initial.profile.phone ?? "");
   const [email, setEmail] = useState(initial.profile.email ?? "");
   const [timezone, setTimezone] = useState(initial.profile.timezone || "Asia/Kolkata");
+  const [latitude, setLatitude] = useState<string | null>(
+    initial.profile.latitude != null ? String(initial.profile.latitude) : null,
+  );
+  const [longitude, setLongitude] = useState<string | null>(
+    initial.profile.longitude != null ? String(initial.profile.longitude) : null,
+  );
+  const [locationFetching, setLocationFetching] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState(initial.profile.logoUrl ?? "");
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -237,6 +246,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       const payload = form({
         name, salonType, category, gstType, gstin, country, state, city,
         address, pincode, phone, email, timezone,
+        latitude, longitude,
         removeLogo: !logoFile && removeLogo ? "true" : undefined,
         logo: logoFile ?? undefined,
       });
@@ -249,6 +259,31 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       if (result.profile.logoUrl) setLogoPreview(result.profile.logoUrl);
       else setLogoPreview("");
     }, "Salon profile saved.");
+  }
+
+  async function useMyLocation() {
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by your browser.");
+      return;
+    }
+    setLocationFetching(true);
+    clearMessages();
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
+        });
+      });
+      setLatitude(String(position.coords.latitude));
+      setLongitude(String(position.coords.longitude));
+      setSuccess("Location detected and saved with profile.");
+    } catch {
+      setError("Unable to detect your location. Please enter address manually.");
+    } finally {
+      setLocationFetching(false);
+    }
   }
 
   function saveBusiness(event: FormEvent<HTMLFormElement>) {
@@ -385,6 +420,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
                 <label className="set-field"><span>State</span><input maxLength={120} value={state} onChange={(event) => setState(event.target.value)} /></label>
                 <label className="set-field"><span>Country</span><input maxLength={120} value={country} onChange={(event) => setCountry(event.target.value)} /></label>
                 <label className="set-field"><span>Pincode</span><input maxLength={12} value={pincode} onChange={(event) => setPincode(event.target.value)} /></label>
+                <label className="set-field"><span>Latitude / Longitude</span><div className="auth-input-wrap"><input maxLength={20} value={latitude ?? ""} onChange={(event) => setLatitude(event.target.value || null)} placeholder="Latitude" /><input maxLength={20} value={longitude ?? ""} onChange={(event) => setLongitude(event.target.value || null)} placeholder="Longitude" /><button type="button" onClick={useMyLocation} disabled={locationFetching} className="auth-location-btn">{locationFetching ? <LocateIcon size={14} className="auth-spin" aria-hidden="true" /> : <LocateIcon size={14} aria-hidden="true" />}</button></div></label>
               </div>
             </div>
             {error && <p className="set-error" role="alert">{error}</p>}
