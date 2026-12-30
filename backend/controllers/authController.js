@@ -263,6 +263,79 @@ async function verifyOtpCode(req, res) {
   res.json(tokenResponse(user));
 }
 
+// POST /api/v1/auth/customer-register
+// Customer-facing registration: creates a user in the users table with
+// role='customer' (no salon ownership), emails an OTP, and returns a
+// short-lived verification token. An access JWT is issued only after
+// verify-otp succeeds.
+async function customerRegister(req, res) {
+  const { fullName, email, phone } = req.body || {};
+  const fieldErrors = {};
+
+  const name = typeof fullName === 'string' ? fullName.trim() : '';
+  const emailNorm = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const phoneNorm = typeof phone === 'string' ? phone.replace(/\D/g, '') : '';
+
+  if (!/^[A-Za-z][A-Za-z\s'\-\.]{1,118}$/.test(name)) {
+    fieldErrors.fullName = 'Enter your full name (2–120 characters).';
+  }
+  if (!emailNorm || emailNorm.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) {
+    fieldErrors.email = 'Enter a valid email address.';
+  }
+  if (!/^[6-9]\d{9}$/.test(phoneNorm)) {
+    fieldErrors.phone = 'Enter a valid 10-digit mobile number.';
+  }
+  if (Object.keys(fieldErrors).length) {
+    throw new ApiError(400, 'Validation failed', {
+      code: 'VALIDATION_ERROR',
+      fieldErrors,
+    });
+  }
+
+  // Check if email already exists (any role).
+  const { rows: existing } = await query(
+    'SELECT id, role FROM users WHERE lower(email) = $1',
+    [emailNorm],
+  );
+  if (existing.length > 0) {
+    throw new ApiError(409, 'An account with this email already exists.', {
+      code: 'EMAIL_IN_USE',
+      fieldErrors: { email: 'This email is already registered.' },
+    });
+  }
+
+  const client = await pool.connect();
+  let user;
+  try {
+    await client.query('BEGIN');
+    const userResult = await client.query(
+      `INSERT INTO users
+         (salon_id, full_name, email, phone, role, accepted_terms_at)
+       VALUES (NULL, $1, $2, $3, 'customer', now())
+       RETURNING id, salon_id, full_name, email, phone, role, email_verified_at`,
+      [name, emailNorm, phoneNorm],
+    );
+    user = userResult.rows[0];
+    await issueOtp(user.id, user.email, 'SalonDesk', (sql, params) =>
+      client.query(sql, params),
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.code === '23505') {
+      throw new ApiError(409, 'An account with this email already exists.', {
+        code: 'EMAIL_IN_USE',
+        fieldErrors: { email: 'This email is already registered.' },
+      });
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  res.status(202).json(verificationResponse(user));
+}
+
 // POST /api/v1/auth/resend-otp
 async function resendCode(req, res) {
   let payload;
@@ -390,6 +463,7 @@ module.exports = {
   register,
   verifyOtp: verifyOtpCode,
   resendOtp: resendCode,
+  customerRegister,
   login,
   me,
   logout,
