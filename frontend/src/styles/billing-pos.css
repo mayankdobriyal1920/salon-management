@@ -56,6 +56,44 @@
 .bp-chip:hover { background: var(--surface-muted); }
 .bp-chip.active { background: var(--primary-strong); color: var(--text-inverse); border-color: transparent; }
 
+/* Item-category tabs ---------------------------------------------------- */
+.bp-item-tabs {
+  display: flex;
+  gap: 0.25em;
+  overflow-x: auto;
+  margin-bottom: 0.875em;
+  padding-bottom: 0.25em;
+  scrollbar-width: none;
+}
+.bp-item-tabs::-webkit-scrollbar {
+  display: none;
+}
+.bp-item-tab {
+  flex: none;
+  white-space: nowrap;
+  padding: 0.5em 0.875em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.875em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bp-item-tab:hover {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+.bp-item-tab.active {
+  background: var(--primary);
+  color: var(--text-inverse);
+  border-color: var(--primary);
+}
+.bp-item-tab svg {
+  width: 1em;
+  height: 1em;
+}
+
 /* Selectable items ------------------------------------------------------ */
 .bp-items-section { min-width: 0; }
 .bp-items-section h3 { display: flex; align-items: center; gap: 0.4375em; margin: 0 0 0.5em; font-size: 0.9375em; font-weight: 700; }

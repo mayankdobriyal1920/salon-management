@@ -162,6 +162,8 @@ function BillingPosPage() {
   const pathname = usePathname();
   const billingTab: "create" | "all" =
     pathname === "/billing/all-bills" ? "all" : "create";
+  // Active item-category tab within the create-bill form.
+  const [itemTab, setItemTab] = useState<"services" | "addons" | "bundles" | "offers">("services");
 
   function showToast(message: string) {
     setToast(message);
@@ -506,165 +508,211 @@ function BillingPosPage() {
                 <small className="bp-hint">Service prices adjust for Women, Men or Child.</small>
               </div>
 
-              <div className="bp-items-section">
-                <h3><Scissors aria-hidden="true" /> Services</h3>
-                <div className="bp-items">
-                  {activeServices.length === 0 && <p className="bp-empty">No services available yet.</p>}
-                  {activeServices.map((service) => {
-                    const qty = serviceQtys[service.id] ?? 0;
-                    const selected = qty > 0;
-                    return (
-                      <div key={service.id} className={`bp-item ${selected ? "selected" : ""}`}>
-                        <label className="bp-item-main">
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            onChange={() => toggleQuantity(setServiceQtys, service.id)}
-                          />
-                          <span>
-                            <strong>{service.name}</strong>
-                            <small>{service.durationMinutes} min · {money(servicePrice(service.price, service.categoryPrices))}</small>
-                          </span>
-                        </label>
-                        {selected && (
-                          <div className="bp-qty">
-                            <button type="button" aria-label={`Decrease ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, -1)}>−</button>
-                            <span>{qty}</span>
-                            <button type="button" aria-label={`Increase ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, 1)}>+</button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+              {/* Item-category tabs --------------------------------------------------------------- */}
+              <div className="bp-item-tabs" role="tablist" aria-label="Item category">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={itemTab === "services"}
+                  className={`bp-item-tab ${itemTab === "services" ? "active" : ""}`}
+                  onClick={() => setItemTab("services")}
+                >
+                  <Scissors aria-hidden="true" /> Services
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={itemTab === "addons"}
+                  className={`bp-item-tab ${itemTab === "addons" ? "active" : ""}`}
+                  onClick={() => setItemTab("addons")}
+                >
+                  <Gift aria-hidden="true" /> Add-ons
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={itemTab === "bundles"}
+                  className={`bp-item-tab ${itemTab === "bundles" ? "active" : ""}`}
+                  onClick={() => setItemTab("bundles")}
+                >
+                  <Package aria-hidden="true" /> Service Bundles
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={itemTab === "offers"}
+                  className={`bp-item-tab ${itemTab === "offers" ? "active" : ""}`}
+                  onClick={() => setItemTab("offers")}
+                >
+                  <Tag aria-hidden="true" /> Offers
+                </button>
               </div>
 
-              <div className="bp-items-section">
-                <h3><Package aria-hidden="true" /> Add-ons</h3>
-                <div className="bp-items">
-                  {activeAddons.length === 0 && <p className="bp-empty">No add-ons available yet.</p>}
-                  {activeAddons.map((addon) => {
-                    const qty = addonQtys[addon.id] ?? 0;
-                    const selected = qty > 0;
-                    return (
-                      <div key={addon.id} className={`bp-item ${selected ? "selected" : ""}`}>
-                        <label className="bp-item-main">
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            onChange={() => toggleQuantity(setAddonQtys, addon.id)}
-                          />
-                          <span>
-                            <strong>{addon.name}</strong>
-                            <small>{addon.durationMinutes} min · {money(addon.price)}</small>
-                          </span>
-                        </label>
-                        {selected && (
-                          <div className="bp-qty">
-                            <button type="button" aria-label={`Decrease ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, -1)}>−</button>
-                            <span>{qty}</span>
-                            <button type="button" aria-label={`Increase ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, 1)}>+</button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+              {itemTab === "services" && (
+                <div className="bp-items-section">
+                  <h3><Scissors aria-hidden="true" /> Services</h3>
+                  <div className="bp-items">
+                    {activeServices.length === 0 && <p className="bp-empty">No services available yet.</p>}
+                    {activeServices.map((service) => {
+                      const qty = serviceQtys[service.id] ?? 0;
+                      const selected = qty > 0;
+                      return (
+                        <div key={service.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                          <label className="bp-item-main">
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={() => toggleQuantity(setServiceQtys, service.id)}
+                            />
+                            <span>
+                              <strong>{service.name}</strong>
+                              <small>{service.durationMinutes} min · {money(servicePrice(service.price, service.categoryPrices))}</small>
+                            </span>
+                          </label>
+                          {selected && (
+                            <div className="bp-qty">
+                              <button type="button" aria-label={`Decrease ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, -1)}>−</button>
+                              <span>{qty}</span>
+                              <button type="button" aria-label={`Increase ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, 1)}>+</button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Offers --------------------------------------------------------------- */}
-              <div className="bp-items-section">
-                <h3><Tag aria-hidden="true" /> Offers</h3>
-                <div className="bp-items">
-                  {offers.length === 0 && <p className="bp-empty">No active offers yet.</p>}
-                  {offers.map((offer) => {
-                    const qty = selectedOffers[offer.id] ?? 0;
-                    const selected = qty > 0;
-                    return (
-                      <div key={offer.id} className={`bp-item ${selected ? "selected" : ""}`}>
-                        <label className="bp-item-main">
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            onChange={() => toggleOffer(offer.id)}
-                          />
-                          <span>
-                            <strong>{offer.name}</strong>
-                            <small>{offer.code} · {offer.benefitType} {offer.benefitValue}</small>
-                          </span>
-                        </label>
-                        {selected && (
-                          <div className="bp-qty">
-                            <button type="button" aria-label={`Decrease ${offer.name}`} onClick={() => {
-                              setSelectedOffers((prev) => {
-                                const n = { ...prev };
-                                n[offer.id] = Math.max(1, (n[offer.id] ?? 1) - 1);
-                                if (n[offer.id] <= 0) delete n[offer.id];
-                                return n;
-                              });
-                            }}>−</button>
-                            <span>{qty}</span>
-                            <button type="button" aria-label={`Increase ${offer.name}`} onClick={() => {
-                              setSelectedOffers((prev) => {
-                                const n = { ...prev };
-                                n[offer.id] = Math.min(20, (n[offer.id] ?? 0) + 1);
-                                return n;
-                              });
-                            }}>+</button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+              {itemTab === "addons" && (
+                <div className="bp-items-section">
+                  <h3><Gift aria-hidden="true" /> Add-ons</h3>
+                  <div className="bp-items">
+                    {activeAddons.length === 0 && <p className="bp-empty">No add-ons available yet.</p>}
+                    {activeAddons.map((addon) => {
+                      const qty = addonQtys[addon.id] ?? 0;
+                      const selected = qty > 0;
+                      return (
+                        <div key={addon.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                          <label className="bp-item-main">
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={() => toggleQuantity(setAddonQtys, addon.id)}
+                            />
+                            <span>
+                              <strong>{addon.name}</strong>
+                              <small>{addon.durationMinutes} min · {money(addon.price)}</small>
+                            </span>
+                          </label>
+                          {selected && (
+                            <div className="bp-qty">
+                              <button type="button" aria-label={`Decrease ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, -1)}>−</button>
+                              <span>{qty}</span>
+                              <button type="button" aria-label={`Increase ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, 1)}>+</button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Service Bundles ---------------------------------------------------- */}
-              <div className="bp-items-section">
-                <h3><Package aria-hidden="true" /> Service Bundles</h3>
-                <div className="bp-items">
-                  {packages.length === 0 && <p className="bp-empty">No service bundles yet.</p>}
-                  {packages.map((pkg) => {
-                    const qty = selectedPackages[pkg.id] ?? 0;
-                    const selected = qty > 0;
-                    return (
-                      <div key={pkg.id} className={`bp-item ${selected ? "selected" : ""}`}>
-                        <label className="bp-item-main">
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            onChange={() => togglePackage(pkg.id)}
-                          />
-                          <span>
-                            <strong>{pkg.name}</strong>
-                            <small>{pkg.packageCode} · {pkg.items.length} services · {money(pkg.price)}</small>
-                          </span>
-                        </label>
-                        {selected && (
-                          <div className="bp-qty">
-                            <button type="button" aria-label={`Decrease ${pkg.name}`} onClick={() => {
-                              setSelectedPackages((prev) => {
-                                const n = { ...prev };
-                                n[pkg.id] = Math.max(1, (n[pkg.id] ?? 1) - 1);
-                                if (n[pkg.id] <= 0) delete n[pkg.id];
-                                return n;
-                              });
-                            }}>−</button>
-                            <span>{qty}</span>
-                            <button type="button" aria-label={`Increase ${pkg.name}`} onClick={() => {
-                              setSelectedPackages((prev) => {
-                                const n = { ...prev };
-                                n[pkg.id] = Math.min(20, (n[pkg.id] ?? 0) + 1);
-                                return n;
-                              });
-                            }}>+</button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+              {itemTab === "bundles" && (
+                <div className="bp-items-section">
+                  <h3><Package aria-hidden="true" /> Service Bundles</h3>
+                  <div className="bp-items">
+                    {packages.length === 0 && <p className="bp-empty">No service bundles yet.</p>}
+                    {packages.map((pkg) => {
+                      const qty = selectedPackages[pkg.id] ?? 0;
+                      const selected = qty > 0;
+                      return (
+                        <div key={pkg.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                          <label className="bp-item-main">
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={() => togglePackage(pkg.id)}
+                            />
+                            <span>
+                              <strong>{pkg.name}</strong>
+                              <small>{pkg.packageCode} · {pkg.items.length} services · {money(pkg.price)}</small>
+                            </span>
+                          </label>
+                          {selected && (
+                            <div className="bp-qty">
+                              <button type="button" aria-label={`Decrease ${pkg.name}`} onClick={() => {
+                                setSelectedPackages((prev) => {
+                                  const n = { ...prev };
+                                  n[pkg.id] = Math.max(1, (n[pkg.id] ?? 1) - 1);
+                                  if (n[pkg.id] <= 0) delete n[pkg.id];
+                                  return n;
+                                });
+                              }}>−</button>
+                              <span>{qty}</span>
+                              <button type="button" aria-label={`Increase ${pkg.name}`} onClick={() => {
+                                setSelectedPackages((prev) => {
+                                  const n = { ...prev };
+                                  n[pkg.id] = Math.min(20, (n[pkg.id] ?? 0) + 1);
+                                  return n;
+                                });
+                              }}>+</button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {itemTab === "offers" && (
+                <div className="bp-items-section">
+                  <h3><Tag aria-hidden="true" /> Offers</h3>
+                  <div className="bp-items">
+                    {offers.length === 0 && <p className="bp-empty">No active offers yet.</p>}
+                    {offers.map((offer) => {
+                      const qty = selectedOffers[offer.id] ?? 0;
+                      const selected = qty > 0;
+                      return (
+                        <div key={offer.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                          <label className="bp-item-main">
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={() => toggleOffer(offer.id)}
+                            />
+                            <span>
+                              <strong>{offer.name}</strong>
+                              <small>{offer.code} · {offer.benefitType} {offer.benefitValue}</small>
+                            </span>
+                          </label>
+                          {selected && (
+                            <div className="bp-qty">
+                              <button type="button" aria-label={`Decrease ${offer.name}`} onClick={() => {
+                                setSelectedOffers((prev) => {
+                                  const n = { ...prev };
+                                  n[offer.id] = Math.max(1, (n[offer.id] ?? 1) - 1);
+                                  if (n[offer.id] <= 0) delete n[offer.id];
+                                  return n;
+                                });
+                              }}>−</button>
+                              <span>{qty}</span>
+                              <button type="button" aria-label={`Increase ${offer.name}`} onClick={() => {
+                                setSelectedOffers((prev) => {
+                                  const n = { ...prev };
+                                  n[offer.id] = Math.min(20, (n[offer.id] ?? 0) + 1);
+                                  return n;
+                                });
+                              }}>+</button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="bp-details-col">
