@@ -170,7 +170,7 @@
 .dashboard-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 0.88em;
+  font-size: 0.95em;
   margin-top: 0.65em;
   overflow-x: auto;
 }
@@ -181,13 +181,13 @@
   text-align: left;
   border-bottom: 1px solid #eeeaf5;
   white-space: nowrap;
-  font-size: 0.88em;
+  font-size: 0.95em;
 }
 
 @media (max-width: 768px) {
   .dashboard-table th,
   .dashboard-table td {
-    font-size: 0.8em;
+    font-size: 0.9em;
     padding: 0.35em 0.25em;
   }
 }
@@ -196,7 +196,7 @@
   .dashboard-table th,
   .dashboard-table td {
     white-space: normal;
-    font-size: 0.75em;
+    font-size: 0.85em;
   }
 }
 
