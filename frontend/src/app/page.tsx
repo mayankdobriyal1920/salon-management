@@ -1,5 +1,10 @@
+"use client";
+
 import type { Metadata } from "next";
+import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { getAuthToken } from "@/store/authStore";
 import { FaqList, JsonLd, MarketingShell } from "@/components/marketing/marketing-shell";
 import {
   FAQS,
@@ -59,6 +64,17 @@ const faqJsonLd = {
 };
 
 export default function HomePage() {
+  const router = useRouter();
+  const token = getAuthToken();
+
+  useEffect(() => {
+    if (token) {
+      router.replace("/dashboard");
+    }
+  }, [router, token]);
+
+  if (token) return null;
+
   return (
     <MarketingShell>
       <JsonLd data={softwareJsonLd} />
