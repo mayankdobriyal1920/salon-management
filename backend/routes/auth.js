@@ -9,6 +9,7 @@ const router = Router();
 router.get('/', asyncHandler(authController.status));
 router.post('/register', asyncHandler(authController.register));
 router.post('/customer-register', asyncHandler(authController.customerRegister));
+router.post('/customer-login', asyncHandler(authController.customerLogin));
 router.post('/verify-otp', asyncHandler(authController.verifyOtp));
 router.post('/resend-otp', asyncHandler(authController.resendOtp));
 router.post('/login', asyncHandler(authController.login));

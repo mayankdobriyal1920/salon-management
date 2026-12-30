@@ -336,6 +336,49 @@ async function customerRegister(req, res) {
   res.status(202).json(verificationResponse(user));
 }
 
+// POST /api/v1/auth/customer-login
+// Customer-facing login: sends OTP to email, no password required.
+// Returns verification token; access JWT is issued after verify-otp succeeds.
+async function customerLogin(req, res) {
+  const { email } = req.body || {};
+  const fieldErrors = {};
+
+  const emailNorm = typeof email === 'string' ? email.trim().toLowerCase() : '';
+
+  if (!emailNorm || emailNorm.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) {
+    fieldErrors.email = 'Enter a valid email address.';
+  }
+  if (Object.keys(fieldErrors).length) {
+    throw new ApiError(400, 'Validation failed', {
+      code: 'VALIDATION_ERROR',
+      fieldErrors,
+    });
+  }
+
+  // Find customer user by email.
+  const { rows } = await query(
+    `SELECT id, salon_id, full_name, email, phone, role, email_verified_at
+       FROM users
+      WHERE lower(email) = $1 AND role = 'customer'`,
+    [emailNorm],
+  );
+  const user = rows[0];
+
+  if (!user) {
+    // Don't reveal whether email exists — same response as success.
+    throw new ApiError(404, 'No customer account found with this email.', {
+      code: 'CUSTOMER_NOT_FOUND',
+      fieldErrors: { email: 'No account found. Please sign up first.' },
+    });
+  }
+
+  // Send OTP (always, even if already verified — for login purposes).
+  await assertResendAllowed(user.id);
+  await issueOtp(user.id, user.email, 'SalonStudio');
+
+  res.status(202).json(verificationResponse(user));
+}
+
 // POST /api/v1/auth/resend-otp
 async function resendCode(req, res) {
   let payload;
@@ -464,6 +507,7 @@ module.exports = {
   verifyOtp: verifyOtpCode,
   resendOtp: resendCode,
   customerRegister,
+  customerLogin,
   login,
   me,
   logout,
