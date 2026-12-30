@@ -149,6 +149,13 @@
   .sp-search { min-width: 100%; order: 3; }
   .sp-detail-head { flex-wrap: wrap; }
 }
+@media (max-width: 480px) {
+  .sp-select { width: auto; flex: 1; min-width: 7em; }
+  .sp-toolbar { gap: 0.375em; }
+  .sp-filter-btn { width: 2em; height: 2em; }
+  .sp-view-toggle button { width: 2em; height: 2em; }
+  .sp-pager button { min-width: 1.75em; height: 1.75em; font-size: 0.8em; }
+}
 
 /* On small screens the inline details panel is replaced by a modal. */
 @media (max-width: 920px) {
@@ -192,7 +199,7 @@
   color: var(--muted); cursor: pointer;
 }
 .sp-modal-head button:hover { background: var(--surface-muted); color: var(--foreground); }
-.sp-modal-head button svg { width: 1.125em; height: 1.125em; }
+.sp-modal-head button svg { width: 1.25em; height: 1.25em; }
 
 .sp-modal-body { flex: 1; overflow-y: auto; padding: 0.875em 1.25em; }
 

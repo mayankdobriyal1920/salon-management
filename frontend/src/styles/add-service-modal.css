@@ -17,6 +17,7 @@
 .as-header {
   display: flex; align-items: center; gap: 0.75em;
   padding: 1em 1.25em; border-bottom: 1px solid var(--border-soft);
+  position: relative;
 }
 .as-header-icon {
   display: grid; place-items: center; flex-shrink: 0;
@@ -25,15 +26,17 @@
 }
 .as-header-icon svg { width: 1.25em; height: 1.25em; }
 .as-heading { min-width: 0; flex: 1; }
-.as-heading h1 { margin: 0; font-size: 1.0625em; font-weight: 800; }
+.as-heading h1 { margin: 0; font-size: 1.0625em; font-weight: 800; overflow-wrap: break-word; }
 .as-heading p { margin: 0.125em 0 0; color: var(--muted); font-size: 0.8125em; }
 .as-close {
+  position: absolute; top: 1em; right: 1em;
   display: grid; place-items: center; width: 2em; height: 2em; padding: 0;
   border: 0; border-radius: var(--radius-control);
   background: transparent; color: var(--muted); cursor: pointer;
+  z-index: 5;
 }
 .as-close:hover { background: var(--surface-muted); color: var(--foreground); }
-.as-close svg { width: 1.125em; height: 1.125em; }
+.as-close svg { width: 1.25em; height: 1.25em; }
 
 .as-body {
   display: flex; flex-direction: column; gap: 1em;
@@ -139,4 +142,10 @@
 
 @media (max-width: 560px) {
   .as-grid { grid-template-columns: 1fr; }
+  .as-cat-row { grid-template-columns: 1fr; }
+  .as-photo-row { flex-direction: column; align-items: flex-start; gap: 0.75em; padding: 0.625em; }
+  .as-photo { width: 4em; height: 4em; }
+  .as-status-row { flex-direction: column; align-items: flex-start; gap: 0.5em; }
+  .as-footer { flex-direction: column-reverse; }
+  .as-cancel, .as-save { width: 100%; }
 }
