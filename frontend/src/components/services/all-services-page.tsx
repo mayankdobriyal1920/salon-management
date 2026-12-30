@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { ServicesPageHeader } from "./services-subnav";
 import AddServiceModal, {
@@ -93,6 +94,8 @@ function AllServicesPage() {
   // null → the modal creates a new service; set → it edits this one.
   const [editing, setEditing] = useState<ApiService | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 920);
+  const [showDetailModal, setShowDetailModal] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Call the API on page load (and again whenever we navigate back here).
@@ -101,6 +104,28 @@ function AllServicesPage() {
   }, [fetchServices]);
 
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  // Track the mobile breakpoint so we can switch to a modal preview.
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 920);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // Body scroll lock + Escape close for the mobile detail modal.
+  useEffect(() => {
+    if (!showDetailModal) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") { event.preventDefault(); setShowDetailModal(false); return; }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showDetailModal]);
 
   // Effective selection: the clicked row, falling back to the first service
   // once data arrives (this also covers "the selected service was deleted").
@@ -241,7 +266,7 @@ function AllServicesPage() {
                 </thead>
                 <tbody>
                   {paged.map((service) => (
-                    <tr key={service.id} className={selected?.id === service.id ? "selected" : ""} onClick={() => setSelectedId(service.id)}>
+                    <tr key={service.id} className={selected?.id === service.id ? "selected" : ""} onClick={() => { setSelectedId(service.id); if (isMobile) setShowDetailModal(true); }}>
                       <td>
                         <div className="sp-person">
                           {service.imageUrl
@@ -295,33 +320,110 @@ function AllServicesPage() {
         </section>
 
         {/* Preview ----------------------------------------------------- */}
-        <section className="sp-detail">
-          {!selected ? (
-            <div className="sp-empty">Select a service to see its pricing preview.</div>
-          ) : (
-            <>
-              <div className="sp-detail-head">
+        {!isMobile && (
+          <section className="sp-detail">
+            {!selected ? (
+              <div className="sp-empty">Select a service to see its pricing preview.</div>
+            ) : (
+              <>
+                <div className="sp-detail-head">
+                  {selected.imageUrl
+                    ? <img src={selected.imageUrl} alt="" />
+                    : <span className="sp-fallback" aria-hidden="true" style={{ backgroundColor: avatarColor(selected.id) }} />}
+                  <div className="sp-detail-title">
+                    <div className="sp-title-row">
+                      <h2>{selected.name}</h2>
+                      <span className={`sp-status ${selected.isActive ? "" : "inactive"}`}>{selected.isActive ? "Active" : "Inactive"}</span>
+                    </div>
+                    <p>Service ID: {selected.id}</p>
+                  </div>
+                  <div className="sp-detail-actions">
+                    <button type="button" className="sp-edit" onClick={() => { setEditing(selected); setModalOpen(true); }}>
+                      <Pencil aria-hidden="true" /> Edit
+                    </button>
+                    <button type="button" className="sp-icon danger" title="Delete service" aria-label="Delete service" onClick={() => remove(selected)}>
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="sp-detail-body">
+                  <div className="sp-box">
+                    <h3>Pricing</h3>
+                    <div className="sp-price-list">
+                      <div className="sp-price-row">
+                        <span className="sp-price-label">Base Price</span>
+                        <span className="sp-price-value">{money(selected.price)}</span>
+                      </div>
+                      {CATEGORY_LABELS.map(({ key, label }) => {
+                        const value = selected.categoryPrices?.[key];
+                        return (
+                          <div className="sp-price-row" key={key}>
+                            <span className="sp-price-label">{label}</span>
+                            {typeof value === "number"
+                              ? <span className="sp-price-value">{money(value)}</span>
+                              : <span className="sp-price-value muted">Uses base price</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="sp-box">
+                    <h3>Details</h3>
+                    <div className="sp-price-list">
+                      <div className="sp-price-row">
+                        <span className="sp-price-label">Duration</span>
+                        <span className="sp-price-value">{selected.durationMinutes} min</span>
+                      </div>
+                      <div className="sp-price-row">
+                        <span className="sp-price-label">Status</span>
+                        <span className={`sp-status ${selected.isActive ? "" : "inactive"}`}>{selected.isActive ? "Active" : "Inactive"}</span>
+                      </div>
+                    </div>
+                    {selected.description && <p className="sp-desc">{selected.description}</p>}
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+      </div>
+
+      {modalOpen && (
+        <AddServiceModal
+          initial={editing ? toInitialValues(editing) : undefined}
+          onClose={() => { setModalOpen(false); setEditing(null); }}
+          onSave={saveService}
+        />
+      )}
+      {isMobile && selectedId && showDetailModal && selected && (
+        <div
+          className="sp-modal-backdrop"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setShowDetailModal(false); }}
+        >
+          <div className="sp-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="sp-modal-title">
+            <div className="sp-modal-head">
+              <h2 id="sp-modal-title">{selected.name}</h2>
+              <button type="button" aria-label="Close preview" onClick={() => setShowDetailModal(false)}>
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="sp-modal-body">
+              <div className="sp-detail-head" style={{ gap: "0.75em" }}>
                 {selected.imageUrl
-                  ? <img src={selected.imageUrl} alt="" />
-                  : <span className="sp-fallback" aria-hidden="true" style={{ backgroundColor: avatarColor(selected.id) }} />}
-                <div className="sp-detail-title">
+                  ? <img src={selected.imageUrl} alt="" style={{ width: "4em", height: "4em", borderRadius: "0.625em", objectFit: "cover" }} />
+                  : <span className="sp-fallback" aria-hidden="true" style={{ backgroundColor: avatarColor(selected.id), width: "4em", height: "4em", borderRadius: "0.625em" }} />}
+                <div className="sp-detail-title" style={{ minWidth: 0, flex: 1 }}>
                   <div className="sp-title-row">
-                    <h2>{selected.name}</h2>
+                    <h2 style={{ margin: 0, fontSize: "1.125em", fontWeight: 800 }}>{selected.name}</h2>
                     <span className={`sp-status ${selected.isActive ? "" : "inactive"}`}>{selected.isActive ? "Active" : "Inactive"}</span>
                   </div>
-                  <p>Service ID: {selected.id}</p>
-                </div>
-                <div className="sp-detail-actions">
-                  <button type="button" className="sp-edit" onClick={() => { setEditing(selected); setModalOpen(true); }}>
-                    <Pencil aria-hidden="true" /> Edit
-                  </button>
-                  <button type="button" className="sp-icon danger" title="Delete service" aria-label="Delete service" onClick={() => remove(selected)}>
-                    <Trash2 aria-hidden="true" />
-                  </button>
+                  <p style={{ margin: "0.3125em 0 0", color: "var(--muted)", fontSize: "0.8125em" }}>Service ID: {selected.id}</p>
                 </div>
               </div>
 
-              <div className="sp-detail-body">
+              <div className="sp-detail-body" style={{ padding: "0.25em 0 0" }}>
                 <div className="sp-box">
                   <h3>Pricing</h3>
                   <div className="sp-price-list">
@@ -358,18 +460,14 @@ function AllServicesPage() {
                   {selected.description && <p className="sp-desc">{selected.description}</p>}
                 </div>
               </div>
-            </>
-          )}
-        </section>
-      </div>
-
-      {modalOpen && (
-        <AddServiceModal
-          initial={editing ? toInitialValues(editing) : undefined}
-          onClose={() => { setModalOpen(false); setEditing(null); }}
-          onSave={saveService}
-        />
+            </div>
+            <div className="sp-modal-foot">
+              <button type="button" onClick={() => setShowDetailModal(false)}>Close</button>
+            </div>
+          </div>
+        </div>
       )}
+
       {toast && <div className="sp-toast" role="status">{toast}</div>}
     </div>
   );
