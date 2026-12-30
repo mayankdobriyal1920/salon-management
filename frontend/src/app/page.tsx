@@ -158,17 +158,7 @@ export default function HomePage() {
                 <p className="mk-period">per {plan.period}</p>
                 <p>{plan.description}</p>
                 <ul>
-                  {plan.includesAll ? (
-                    <li>All 9 SalonDesk modules unlocked</li>
-                  ) : (
-                    <>
-                      <li>Appointments, Billing &amp; GST</li>
-                      <li>Customers, Services &amp; Staff</li>
-                      <li className="mk-excluded">No Inventory</li>
-                      <li className="mk-excluded">No Reports &amp; Analytics</li>
-                      <li className="mk-excluded">No Marketing Dashboard</li>
-                    </>
-                  )}
+                  <li>All 9 SalonDesk modules unlocked</li>
                 </ul>
                 <Link
                   href="/signup"

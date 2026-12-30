@@ -61,12 +61,10 @@ CREATE TRIGGER subscriptions_set_updated_at
   FOR EACH ROW EXECUTE FUNCTION salondesk_set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- Seed catalog. Feature keys mirror the app modules; the three gated features
--- (inventory, reports_analytics, marketing_dashboard) are only unlocked on
--- plans that include them.
---   free   — 1 month, everything unlocked
---   monthly— 1 month, ₹1999, excludes inventory / reports & analytics / marketing
---   yearly — 12 months, ₹2999, everything unlocked
+-- Seed catalog. All plans include every feature unlocked.
+--   free    — 1 month, ₹0, all features unlocked
+--   monthly — 1 month, ₹999, all features unlocked
+--   yearly  — 12 months, ₹9,999, all features unlocked
 -- ---------------------------------------------------------------------------
 INSERT INTO plans (code, name, price, currency, billing_cycle, duration_months, features, sort_order)
 VALUES
@@ -81,18 +79,18 @@ VALUES
      "reports_analytics": true,
      "marketing_dashboard": true
    }'::jsonb, 1),
-  ('monthly', 'Monthly', 1999.00, 'INR', 'monthly', 1, '{
+  ('monthly', 'Monthly', 999.00, 'INR', 'monthly', 1, '{
      "appointments": true,
      "billing": true,
      "customers": true,
      "dashboard": true,
      "services": true,
      "staff": true,
-     "inventory": false,
-     "reports_analytics": false,
-     "marketing_dashboard": false
+     "inventory": true,
+     "reports_analytics": true,
+     "marketing_dashboard": true
    }'::jsonb, 2),
-  ('yearly', 'Yearly', 2999.00, 'INR', 'yearly', 12, '{
+  ('yearly', 'Yearly', 9999.00, 'INR', 'yearly', 12, '{
      "appointments": true,
      "billing": true,
      "customers": true,

@@ -48,12 +48,6 @@ const breadcrumbJsonLd = {
   ],
 };
 
-const EXCLUDED_ON_MONTHLY = new Set([
-  "inventory",
-  "reportsAnalytics",
-  "marketingDashboard",
-]);
-
 export default function PricingPage() {
   return (
     <MarketingShell>
@@ -97,17 +91,7 @@ export default function PricingPage() {
                 <p className="mk-period">per {plan.period}</p>
                 <p>{plan.description}</p>
                 <ul>
-                  {plan.includesAll ? (
-                    <li>All 9 SalonDesk modules unlocked</li>
-                  ) : (
-                    <>
-                      <li>Appointments, Billing &amp; GST</li>
-                      <li>Customers, Services &amp; Staff</li>
-                      <li className="mk-excluded">No Inventory</li>
-                      <li className="mk-excluded">No Reports &amp; Analytics</li>
-                      <li className="mk-excluded">No Marketing Dashboard</li>
-                    </>
-                  )}
+                  <li>All 9 SalonDesk modules unlocked</li>
                 </ul>
                 <Link
                   href="/signup"
@@ -126,9 +110,10 @@ export default function PricingPage() {
           <div className="mk-section-head">
             <h2>Compare features by plan</h2>
             <p>
-              Every plan includes core salon operations. Inventory, Reports
-              &amp; Analytics, and the Marketing Dashboard are available on the
-              Free trial and Yearly plans.
+                  Every SalonDesk plan — Free, Monthly and Yearly — includes all
+                  9 modules unlocked: appointments, billing & GST, customers,
+                  services, staff, dashboard, inventory, reports & analytics, and
+                  marketing dashboard.
             </p>
           </div>
           <div style={{ overflowX: "auto" }}>
@@ -161,14 +146,11 @@ export default function PricingPage() {
                     <th scope="row" style={{ textAlign: "left", padding: "12px 16px", fontWeight: 600 }}>
                       {feature.name}
                     </th>
-                    {PLANS.map((plan) => {
-                      const included = plan.includesAll || !EXCLUDED_ON_MONTHLY.has(feature.gate);
-                      return (
-                        <td key={plan.code} style={{ textAlign: "center", padding: "12px 16px" }}>
-                          {included ? "Included" : "Not included"}
-                        </td>
-                      );
-                    })}
+                    {PLANS.map(() => (
+                      <td key={feature.gate} style={{ textAlign: "center", padding: "12px 16px" }}>
+                        Included
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
