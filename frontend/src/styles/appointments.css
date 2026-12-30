@@ -6,7 +6,7 @@
 .appointments-page {
   color: #100d20;
   font-family: var(--font-body);
-  font-size: clamp(14px, 1.02vw, 17px);
+  font-size: clamp(14px, 1.02vw, 17px); /* was 12px — never too small to read */
   line-height: 1.35;
 }
 
@@ -27,6 +27,7 @@
   padding: 0.625em 0.875em;
   font-weight: 600;
   box-shadow: 0 0.125em 0.25em #3a155609;
+  min-height: 2.625em; /* 42px touch target */
 }
 
 .appointments-page button:hover:not(:disabled) {
@@ -53,15 +54,28 @@
   box-shadow: 0 0.1875em 0.3125em #6820aa20;
 }
 
+/* Prevent iOS Safari from zooming into inputs on tap. */
+.appointments-page input,
+.appointments-page select {
+  font-size: 1rem;
+}
+
 /* ------------------------------------------------------------------ */
 /* Workspace: calendar panel + details panel                           */
 /* ------------------------------------------------------------------ */
 
 .appointments-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22.4375em;
+  grid-template-columns: minmax(0, 1fr); /* stack by default */
   gap: 0.9375em;
   align-items: stretch;
+}
+
+/* Desktop: side-by-side calendar + detail panel. */
+@media (min-width: 1025px) {
+  .appointments-workspace {
+    grid-template-columns: minmax(0, 1fr) 26em;
+  }
 }
 
 .appointments-panel {
@@ -70,10 +84,12 @@
   background: rgba(255, 255, 255, 0.58);
   box-shadow: 0 0.3125em 0.75em #57338e10;
   min-width: 0;
+  overflow: hidden;
 }
 
 .appointments-calendar-panel {
   padding: 0.75em 0.625em 1.25em;
+  min-width: 0;
 }
 
 .appointments-toolbar {
@@ -141,6 +157,7 @@
   background: #fcfbff;
   padding: 0 0.5625em;
   height: 2.25em;
+  min-width: 12em;
 }
 
 .appointments-inline-search svg {
@@ -160,6 +177,7 @@
   color: inherit;
   font-family: inherit;
   padding: 0;
+  min-width: 0;
 }
 
 .appointments-filter {
@@ -172,6 +190,7 @@
   background: #fcfbff;
   padding: 0 0.5625em;
   height: 2.25em;
+  min-width: 9em;
 }
 
 .appointments-filter svg {
@@ -192,6 +211,7 @@
   outline: none;
   color: inherit;
   cursor: pointer;
+  min-width: 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -203,10 +223,12 @@
   border: 0.08125em solid #d8cfee;
   border-radius: 0.5625em;
   background: #fcfbff;
+  min-width: 0;
 }
 
 .appointments-calendar {
-  min-width: 40em;
+  /* No fixed min-width — scroll container handles narrow screens. */
+  min-width: 24em;
   position: relative;
   display: grid;
   grid-template-columns: 5.4375em minmax(0, 1fr);
@@ -222,6 +244,7 @@
   padding: 0.25em 0.8125em;
   font-size: 0.875em;
   font-weight: 700;
+  min-width: 0;
 }
 
 .appointments-col-head:nth-child(2) {
@@ -239,6 +262,7 @@
   border-right: 1px solid #d9d1ec;
   display: grid;
   grid-template-rows: repeat(19, 1fr);
+  min-width: 5.4375em;
 }
 
 .appointments-time-col div {
@@ -248,6 +272,7 @@
   display: flex;
   align-items: center;
   color: #100d20;
+  white-space: nowrap;
 }
 
 .appointments-lane {
@@ -260,6 +285,7 @@
     #ddd7ec calc(100% / 19)
   );
   border-right: 1px solid #d9d1ec;
+  min-width: 0;
 }
 
 .appointments-lane:last-child {
@@ -284,6 +310,7 @@
   font-weight: 400;
   cursor: pointer;
   z-index: 2;
+  min-width: 0;
 }
 
 .appointments-event strong {
@@ -372,11 +399,20 @@
   overflow: auto;
 }
 
+/* Table scroll wrapper — horizontal scroll on small screens. */
+.appointments-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
 .appointments-list table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875em;
   background: #fcfaff;
+  min-width: 44em; /* force horizontal scroll on narrow screens */
 }
 
 .appointments-list th,
@@ -389,6 +425,9 @@
 
 .appointments-list th {
   background: #f0e8fb;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .appointments-list tr[data-appointment-id] {
@@ -412,7 +451,7 @@
 .appointments-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(7em, 1fr));
-  min-width: 53.125em;
+  min-width: 44em; /* scroll on narrow screens */
   min-height: 39.125em;
 }
 
@@ -448,10 +487,17 @@
 /* ------------------------------------------------------------------ */
 
 .appointments-detail {
-  min-height: 44.625em;
+  min-height: auto;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+/* Desktop: fixed minimum height for the side panel. */
+@media (min-width: 1025px) {
+  .appointments-detail {
+    min-height: 44.625em;
+  }
 }
 
 .appointments-detail-header {
@@ -507,7 +553,6 @@
 .appointments-customer h3 {
   font-size: 1.125em;
   font-weight: 800;
-  white-space: nowrap;
   margin: 0;
 }
 
@@ -706,6 +751,78 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* Detail modal — used on mobile instead of the inline side panel     */
+/* ------------------------------------------------------------------ */
+
+.appointments-detail-modal-backdrop {
+  display: none; /* hidden by default; shown via .open class on mobile */
+  position: fixed;
+  inset: 0;
+  background: #17092d66;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  padding: 1em;
+}
+
+.appointments-detail-modal-backdrop.open {
+  display: grid;
+}
+
+/* Desktop: keep the inline side panel; never show the mobile modal. */
+@media (min-width: 769px) {
+  .appointments-detail-modal-backdrop {
+    display: none !important;
+  }
+}
+
+.appointments-detail-modal {
+  width: min(32em, 92vw);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 1.5em;
+  border: 1px solid #ddd1ee;
+  border-radius: 1em;
+  background: #fff;
+  color: #100d20;
+  box-shadow: 0 1.25em 3.75em #25133844;
+  text-align: left;
+  position: relative;
+}
+
+.appointments-detail-modal h2 {
+  font-size: 1.4375em;
+  margin: 0 0 0.75em;
+  font-weight: 800;
+}
+
+.appointments-detail-modal-close {
+  position: absolute;
+  top: 0.75em;
+  right: 0.75em;
+  padding: 0.25em;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.appointments-detail-modal .appointments-customer {
+  margin-bottom: 0.75em;
+}
+
+.appointments-detail-modal .appointments-customer h3 {
+  white-space: normal;
+}
+
+.appointments-detail-modal .appointments-details-list {
+  padding: 0 0 1em;
+}
+
+.appointments-detail-modal .appointments-detail-actions {
+  margin-top: 0.5em;
+}
+
+/* ------------------------------------------------------------------ */
 /* Dialogs & toast                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -806,101 +923,230 @@
 /* Responsive                                                          */
 /* ------------------------------------------------------------------ */
 
-@media (max-width: 1250px) {
+@media (max-width: 1024px) {
   .appointments-workspace {
-    grid-template-columns: minmax(0, 1fr) 21.25em;
-  }
-}
-
-@media (max-width: 1100px) {
-  .appointments-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr; /* stack calendar above detail */
   }
 
-  .appointments-detail {
-    min-height: 0;
-  }
-}
-
-@media (max-width: 920px) {
   .appointments-calendar-panel {
     padding: 0.625em;
   }
 
-  /* Hide the inline details panel on small screens — replaced by modal. */
-  .appointments-detail { display: none; }
+  .appointments-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75em;
+  }
+
+  .appointments-date-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.375em;
+    width: 100%;
+  }
+
+  .appointments-date-controls button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .appointments-date-controls .appointments-date-label {
+    min-width: auto;
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+    display: flex;
+    align-items: center;
+    gap: 0.375em;
+  }
+
+  .appointments-filters {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 0.5em;
+  }
+
+  .appointments-inline-search,
+  .appointments-filter {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .appointments-inline-search input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .appointments-filter select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Calendar adapts to narrow containers — time column shrinks. */
+  .appointments-calendar {
+    min-width: 20em;
+  }
+
+  .appointments-time-col {
+    min-width: 4.5em;
+  }
+
+  .appointments-time-col div {
+    font-size: 0.78125em;
+    padding-left: 0.5em;
+  }
+
+  .appointments-event {
+    font-size: 0.75em;
+    padding: 0.3125em 0.5em 0.25em 0.625em;
+  }
+
+  .appointments-event strong {
+    font-size: 0.8125em;
+  }
+
+  /* Detail panel stacks below calendar on tablet/small desktop. */
+  .appointments-detail {
+    min-height: auto;
+    max-height: none;
+  }
+
+  .appointments-detail-header {
+    height: auto;
+    padding: 0.75em 0.9375em;
+    flex-direction: row;
+  }
+
+  .appointments-detail-header h2 {
+    font-size: 1em;
+  }
 
   .appointments-detail-body {
-    max-width: 37.5em;
+    padding: 0.75em 0.9375em 1em;
   }
 
   .appointments-customer h3 {
     white-space: normal;
   }
 
-  .appointments-toast {
-    width: max-content;
-    max-width: 90vw;
-    white-space: normal;
-    text-align: center;
+  .appointments-details-list > div {
+    flex-wrap: wrap;
+    gap: 0.625em;
+    font-size: 0.8125em;
   }
 
-  .appointments-toolbar { flex-wrap: wrap; }
-  .appointments-filters { width: 100%; }
-  .appointments-inline-search { min-width: 0; flex: 1; }
-  .appointments-inline-search input { width: 100%; max-width: none; }
-  .appointments-filter { flex: 1; min-width: 10em; }
-  .appointments-filter select { max-width: none; }
+  .appointments-details-list svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  .appointments-detail-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .appointments-detail-actions button {
+    font-size: 0.8125em;
+    padding: 0.625em 0.5em;
+  }
 }
 
-/* ------------------------------------------------------------------ */
-/* Appointment detail preview modal (small screens)                   */
-/* ------------------------------------------------------------------ */
+@media (max-width: 768px) {
+  .appointments-page {
+    font-size: 13px; /* minimum readable on phones */
+  }
 
-.appointments-modal-backdrop {
-  position: fixed; inset: 0; z-index: 90;
-  display: grid; place-items: center; padding: 1em;
-  background: #17092d66;
+  .appointments-page :where(button) {
+    min-height: 2.75em; /* 44px touch target */
+    padding: 0.6875em 0.9375em;
+    font-size: 0.875em;
+  }
+
+  .appointments-calendar {
+    min-width: 18em;
+  }
+
+  .appointments-time-col {
+    min-width: 4em;
+  }
+
+  .appointments-time-col div {
+    font-size: 0.75rem;
+    padding-left: 0.4375em;
+  }
+
+  .appointments-event {
+    font-size: 0.71875em;
+    padding: 0.25em 0.4375em 0.1875em 0.5em;
+  }
+
+  .appointments-event strong {
+    font-size: 0.78125em;
+  }
+
+  /* Hide inline detail panel on phones — use the modal instead. */
+  .appointments-detail {
+    display: none;
+  }
+
+  /* Detail modal takes over on phones. */
+  .appointments-detail-modal-backdrop {
+    padding: 0.5em;
+  }
+
+  .appointments-detail-modal {
+    width: min(28em, 96vw);
+    max-height: 90vh;
+    padding: 1.25em;
+  }
+
+  .appointments-detail-modal h2 {
+    font-size: 1.25em;
+  }
+
+  .appointments-detail-modal .appointments-details-list > div {
+    font-size: 0.8125em;
+    gap: 0.5em;
+  }
+
+  .appointments-detail-modal .appointments-detail-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .appointments-detail-modal .appointments-detail-actions button {
+    font-size: 0.875em;
+    padding: 0.75em;
+  }
+
+  .appointments-toast {
+    width: auto;
+    max-width: 92vw;
+    white-space: normal;
+    text-align: center;
+    font-size: 0.8125em;
+  }
 }
 
-.appointments-modal-dialog {
-  display: flex; flex-direction: column;
-  width: min(34em, 100%); max-height: calc(100dvh - 2em);
-  border: 1px solid #ddd1ee; border-radius: 1em;
-  background: #fff; box-shadow: 0 1.25em 3.75em #25133844; overflow: hidden;
-  animation: appointments-modal-pop 0.16s ease-out;
-}
+@media (max-width: 480px) {
+  .appointments-calendar {
+    min-width: 16em;
+  }
 
-@keyframes appointments-modal-pop {
-  from { opacity: 0; transform: scale(0.96) translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
+  .appointments-time-col div {
+    font-size: 0.6875rem;
+  }
 
-.appointments-modal-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 1em 1.25em; border-bottom: 1px solid #e3d9f0;
-  background: #f7f2fc; flex-shrink: 0;
-}
+  .appointments-event {
+    font-size: 0.6875rem;
+  }
 
-.appointments-modal-header h2 { margin: 0; font-size: 1.125em; font-weight: 800; }
+  .appointments-detail-modal {
+    width: 94vw;
+    padding: 1em;
+  }
 
-.appointments-modal-close {
-  display: grid; place-items: center; width: 2em; height: 2em; padding: 0;
-  border: 0; border-radius: 0.625em; background: transparent;
-  color: #514767; cursor: pointer;
+  .appointments-detail-modal h2 {
+    font-size: 1.125em;
+  }
 }
-.appointments-modal-close:hover { background: #e7dcf8; color: #100d20; }
-.appointments-modal-close svg { width: 1.25em; height: 1.25em; }
-
-.appointments-modal-body { flex: 1; overflow-y: auto; padding: 0.875em 1.25em; }
-
-.appointments-modal-foot {
-  display: flex; justify-content: flex-end; gap: 0.625em;
-  padding: 0.875em 1.25em; border-top: 1px solid #e3d9f0; flex-shrink: 0;
-}
-.appointments-modal-foot button {
-  padding: 0.5em 1.125em; border: 1px solid #dcd3ee; border-radius: 0.625em;
-  background: #fcfbff; color: #100d20; font: inherit;
-  font-size: 0.875em; font-weight: 700; cursor: pointer;
-}
-.appointments-modal-foot button:hover { background: #f2e5ff; }
+
