@@ -127,10 +127,10 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
             <img
               src={user.salonLogoUrl}
               alt={salonName}
-              className="size-8 rounded-8 object-cover border border-border"
+              className="size-8 rounded-[12px] object-cover border border-border"
             />
           ) : (
-            <span className="flex size-8 items-center justify-center rounded-8 bg-black text-white font-bold text-xs leading-none select-none">
+            <span className="flex size-8 items-center justify-center rounded-[12px] bg-black text-white font-bold text-xs leading-none select-none">
               {initialsOf(salonName)}
             </span>
           )}
