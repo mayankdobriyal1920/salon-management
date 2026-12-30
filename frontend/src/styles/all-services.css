@@ -83,7 +83,7 @@
 .sp-person img { width: 2.125em; height: 2.125em; border-radius: 0.375em; object-fit: cover; }
 .sp-person strong { font-weight: 700; }
 /* Service names render bold + ALL CAPS (same as the Service List). */
-.sp-service-name { text-transform: uppercase; }
+.sp-service-name { text-transform: uppercase; display: block; width: 100%; overflow-wrap: anywhere; word-break: normal; line-height: 1.25; margin-bottom: 0.25em; }
 /* Solid colour fallback tile for services without a photo (colour from
    avatarColor()); sized per context below. */
 .sp-fallback { flex-shrink: 0; }
@@ -91,12 +91,12 @@
 .sp-price { font-weight: 700; }
 .sp-status { display: inline-block; padding: 0.1875em 0.5em; border-radius: 1.25em; background: var(--success-soft); color: var(--success-text); font-size: 0.75em; font-weight: 700; }
 .sp-status.inactive { background: var(--surface-muted); color: var(--muted); }
-.sp-grid-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: 0.625em; }
+.sp-grid-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(14em, 1fr)); gap: 0.625em; }
 .sp-grid-view button { flex-direction: column; padding: 0.625em; text-align: center; }
 .sp-grid-view button.selected { border-color: var(--primary); background: var(--primary-soft); }
 .sp-grid-view img { width: 100%; height: 3.75em; border-radius: 0.375em; object-fit: cover; }
 .sp-grid-view .sp-fallback { width: 100%; height: 3.75em; border-radius: 0.375em; }
-.sp-grid-view small, .sp-grid-view span { color: var(--muted); font-size: 0.75em; font-weight: 400; }
+.sp-grid-view small, .sp-grid-view span { color: var(--muted); font-size: 0.75em; font-weight: 400; display: block; width: 100%; margin-top: 0.125em; overflow-wrap: anywhere; }
 .sp-empty { padding: 2.5em; text-align: center; color: var(--muted); }
 .sp-empty p { margin: 0 0 0.5em; }
 
