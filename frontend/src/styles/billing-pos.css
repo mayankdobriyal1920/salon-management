@@ -230,3 +230,30 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Billing tab bar */
+.bp-tab-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.bp-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.bp-tab:hover { background: var(--surface-muted); }
+.bp-tab.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+.bp-tab svg { width: 1rem; height: 1rem; }

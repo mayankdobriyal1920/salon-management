@@ -156,6 +156,7 @@ function BillingPosPage() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const BILLS_PER_PAGE = 10;
   const [billsPage, setBillsPage] = useState(1);
+  const [billingTab, setBillingTab] = useState<"create" | "all">("create");
 
   function showToast(message: string) {
     setToast(message);
@@ -163,15 +164,13 @@ function BillingPosPage() {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }
 
-  // Services + add-ons catalogs load once (named function + direct call —
-  // inline `void (async …)()` effects are dropped from client bundles).
+  // Services + add-ons catalogs load once
   useEffect(() => {
     void fetchServices();
     void fetchAddons();
   }, [fetchServices, fetchAddons]);
 
-  // Final bills (newest first) + held bills (FIFO). Both live on the server,
-  // so a refresh or another device restores exactly the same state (T02).
+  // Final bills + held bills + offers + packages
   useEffect(() => {
     let active = true;
     async function load() {
@@ -199,7 +198,6 @@ function BillingPosPage() {
     return () => { active = false; };
   }, []);
 
-  // Close the view modal / toasts.
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
   useEffect(() => {
     if (!viewing) return;
@@ -213,7 +211,6 @@ function BillingPosPage() {
   const activeServices = useMemo(() => services.filter((service) => service.isActive), [services]);
   const activeAddons = useMemo(() => addons.filter((addon) => addon.isActive), [addons]);
 
-  /** Price of one service for the chosen customer type (category, else base). */
   function servicePrice(price: number, categoryPrices: Record<string, number>): number {
     const category = categoryPrices?.[customerType];
     return typeof category === "number" && category >= 0 ? category : price;
@@ -229,7 +226,6 @@ function BillingPosPage() {
   );
 
   const subtotal = useMemo(() => {
-    // Inline so the memo depends only on customerType, not the closure.
     const priceFor = (base: number, categoryPrices: Record<string, number>) => {
       const category = categoryPrices?.[customerType];
       return typeof category === "number" && category >= 0 ? category : base;
@@ -341,7 +337,7 @@ function BillingPosPage() {
     setEditingHoldId(null);
   }
 
-  /** Hold the current form (or update the hold being edited) on the server. */
+  /** Hold the current form on the server. */
   async function holdBill() {
     if (!canSave || holding) return;
     setHolding(true);
@@ -373,9 +369,6 @@ function BillingPosPage() {
     setSaving(true);
     try {
       if (editingHoldId) {
-        // Resume-edit-save: the server updates and finalizes the held bill
-        // in one transaction. A 409 means it was already saved (double tap
-        // or second device) — never create a second sale.
         await apiFetch(`/api/v1/bills/${editingHoldId}/finalize`, {
           method: "POST",
           body: JSON.stringify(buildPayload()),
@@ -386,7 +379,6 @@ function BillingPosPage() {
           body: JSON.stringify(buildPayload()),
         });
       }
-      // Reset the form for the next bill.
       resetForm();
       await reload();
       showToast("Bill saved. Payment is collected at the salon.");
@@ -404,8 +396,7 @@ function BillingPosPage() {
   }
 
   /**
-   * Load a held bill into the form. Every field is replaced from the stored
-   * draft, so a second customer can never inherit the previous bill's state.
+   * Load a held bill into the form.
    */
   function resumeHold(hold: ApiBill) {
     const serviceQtysNext: Record<string, number> = {};
@@ -457,9 +448,6 @@ function BillingPosPage() {
     }
   }
 
-  // T21: final bills are no longer deletable from the UI — the backend
-  // rejects it (BILL_FINAL_USE_REFUNDS) and refunds are the correction path.
-
   return (
     <div className="billing-page">
       <section className="billing-page-head">
@@ -467,285 +455,300 @@ function BillingPosPage() {
           <h1>Billing</h1>
           <p>Create bills and keep a record of every sale. Payments are collected at the salon — nothing is charged here.</p>
         </div>
+        <div className="bp-tab-bar">
+          <button
+            type="button"
+            className={`bp-tab ${billingTab === "create" ? "active" : ""}`}
+            onClick={() => setBillingTab("create")}
+          >
+            <Receipt aria-hidden="true" /> Create New Bill
+          </button>
+          <button
+            type="button"
+            className={`bp-tab ${billingTab === "all" ? "active" : ""}`}
+            onClick={() => setBillingTab("all")}
+          >
+            <Eye aria-hidden="true" /> All Bills
+          </button>
+        </div>
       </section>
 
       {/* --------------------------------------------------------------- */}
       {/* Create new bill                                                   */}
       {/* --------------------------------------------------------------- */}
-      <section className="bp-card">
-        <header className="bp-card-head">
-          <h2>
-            <Receipt aria-hidden="true" />
-            {editingHoldId ? `Held Bill #${editingHoldId}` : "Create New Bill"}
-          </h2>
-        </header>
+      {billingTab === "create" && (
+        <section className="bp-card">
+          <header className="bp-card-head">
+            <h2>{editingHoldId ? `Held Bill #${editingHoldId}` : "Create New Bill"}</h2>
+          </header>
 
-        <div className="bp-form-grid">
-          <div className="bp-items-col">
-            <div className="bp-field">
-              <span>Customer type</span>
-              <div className="bp-chips" role="radiogroup" aria-label="Customer type">
-                {CUSTOMER_TYPES.map((type) => (
-                  <button
-                    key={type.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={customerType === type.value}
-                    className={`bp-chip ${customerType === type.value ? "active" : ""}`}
-                    onClick={() => setCustomerType(type.value)}
-                  >
-                    {type.label}
-                  </button>
-                ))}
+          <div className="bp-form-grid">
+            <div className="bp-items-col">
+              <div className="bp-field">
+                <span>Customer type</span>
+                <div className="bp-chips" role="radiogroup" aria-label="Customer type">
+                  {CUSTOMER_TYPES.map((type) => (
+                    <button
+                      key={type.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={customerType === type.value}
+                      className={`bp-chip ${customerType === type.value ? "active" : ""}`}
+                      onClick={() => setCustomerType(type.value)}
+                    >
+                      {type.label}
+                    </button>
+                  ))}
+                </div>
+                <small className="bp-hint">Service prices adjust for Women, Men or Child.</small>
               </div>
-              <small className="bp-hint">Service prices adjust for Women, Men or Child.</small>
+
+              <div className="bp-items-section">
+                <h3><Scissors aria-hidden="true" /> Services</h3>
+                <div className="bp-items">
+                  {activeServices.length === 0 && <p className="bp-empty">No services available yet.</p>}
+                  {activeServices.map((service) => {
+                    const qty = serviceQtys[service.id] ?? 0;
+                    const selected = qty > 0;
+                    return (
+                      <div key={service.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                        <label className="bp-item-main">
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() => toggleQuantity(setServiceQtys, service.id)}
+                          />
+                          <span>
+                            <strong>{service.name}</strong>
+                            <small>{service.durationMinutes} min · {money(servicePrice(service.price, service.categoryPrices))}</small>
+                          </span>
+                        </label>
+                        {selected && (
+                          <div className="bp-qty">
+                            <button type="button" aria-label={`Decrease ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, -1)}>−</button>
+                            <span>{qty}</span>
+                            <button type="button" aria-label={`Increase ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, 1)}>+</button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bp-items-section">
+                <h3><Package aria-hidden="true" /> Add-ons</h3>
+                <div className="bp-items">
+                  {activeAddons.length === 0 && <p className="bp-empty">No add-ons available yet.</p>}
+                  {activeAddons.map((addon) => {
+                    const qty = addonQtys[addon.id] ?? 0;
+                    const selected = qty > 0;
+                    return (
+                      <div key={addon.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                        <label className="bp-item-main">
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() => toggleQuantity(setAddonQtys, addon.id)}
+                          />
+                          <span>
+                            <strong>{addon.name}</strong>
+                            <small>{addon.durationMinutes} min · {money(addon.price)}</small>
+                          </span>
+                        </label>
+                        {selected && (
+                          <div className="bp-qty">
+                            <button type="button" aria-label={`Decrease ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, -1)}>−</button>
+                            <span>{qty}</span>
+                            <button type="button" aria-label={`Increase ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, 1)}>+</button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Offers --------------------------------------------------------------- */}
+              <div className="bp-items-section">
+                <h3><Tag aria-hidden="true" /> Offers</h3>
+                <div className="bp-items">
+                  {offers.length === 0 && <p className="bp-empty">No active offers yet.</p>}
+                  {offers.map((offer) => {
+                    const qty = selectedOffers[offer.id] ?? 0;
+                    const selected = qty > 0;
+                    return (
+                      <div key={offer.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                        <label className="bp-item-main">
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() => toggleOffer(offer.id)}
+                          />
+                          <span>
+                            <strong>{offer.name}</strong>
+                            <small>{offer.code} · {offer.benefitType} {offer.benefitValue}</small>
+                          </span>
+                        </label>
+                        {selected && (
+                          <div className="bp-qty">
+                            <button type="button" aria-label={`Decrease ${offer.name}`} onClick={() => {
+                              setSelectedOffers((prev) => {
+                                const n = { ...prev };
+                                n[offer.id] = Math.max(1, (n[offer.id] ?? 1) - 1);
+                                if (n[offer.id] <= 0) delete n[offer.id];
+                                return n;
+                              });
+                            }}>−</button>
+                            <span>{qty}</span>
+                            <button type="button" aria-label={`Increase ${offer.name}`} onClick={() => {
+                              setSelectedOffers((prev) => {
+                                const n = { ...prev };
+                                n[offer.id] = Math.min(20, (n[offer.id] ?? 0) + 1);
+                                return n;
+                              });
+                            }}>+</button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Service Bundles ---------------------------------------------------- */}
+              <div className="bp-items-section">
+                <h3><Package aria-hidden="true" /> Service Bundles</h3>
+                <div className="bp-items">
+                  {packages.length === 0 && <p className="bp-empty">No service bundles yet.</p>}
+                  {packages.map((pkg) => {
+                    const qty = selectedPackages[pkg.id] ?? 0;
+                    const selected = qty > 0;
+                    return (
+                      <div key={pkg.id} className={`bp-item ${selected ? "selected" : ""}`}>
+                        <label className="bp-item-main">
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() => togglePackage(pkg.id)}
+                          />
+                          <span>
+                            <strong>{pkg.name}</strong>
+                            <small>{pkg.packageCode} · {pkg.items.length} services · {money(pkg.price)}</small>
+                          </span>
+                        </label>
+                        {selected && (
+                          <div className="bp-qty">
+                            <button type="button" aria-label={`Decrease ${pkg.name}`} onClick={() => {
+                              setSelectedPackages((prev) => {
+                                const n = { ...prev };
+                                n[pkg.id] = Math.max(1, (n[pkg.id] ?? 1) - 1);
+                                if (n[pkg.id] <= 0) delete n[pkg.id];
+                                return n;
+                              });
+                            }}>−</button>
+                            <span>{qty}</span>
+                            <button type="button" aria-label={`Increase ${pkg.name}`} onClick={() => {
+                              setSelectedPackages((prev) => {
+                                const n = { ...prev };
+                                n[pkg.id] = Math.min(20, (n[pkg.id] ?? 0) + 1);
+                                return n;
+                              });
+                            }}>+</button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            <div className="bp-items-section">
-              <h3><Scissors aria-hidden="true" /> Services</h3>
-              <div className="bp-items">
-                {activeServices.length === 0 && <p className="bp-empty">No services available yet.</p>}
-                {activeServices.map((service) => {
-                  const qty = serviceQtys[service.id] ?? 0;
-                  const selected = qty > 0;
-                  return (
-                    <div key={service.id} className={`bp-item ${selected ? "selected" : ""}`}>
-                      <label className="bp-item-main">
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          onChange={() => toggleQuantity(setServiceQtys, service.id)}
-                        />
-                        <span>
-                          <strong>{service.name}</strong>
-                          <small>{service.durationMinutes} min · {money(servicePrice(service.price, service.categoryPrices))}</small>
-                        </span>
-                      </label>
-                      {selected && (
-                        <div className="bp-qty">
-                          <button type="button" aria-label={`Decrease ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, -1)}>−</button>
-                          <span>{qty}</span>
-                          <button type="button" aria-label={`Increase ${service.name}`} onClick={() => stepQuantity(setServiceQtys, service.id, 1)}>+</button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+            <div className="bp-details-col">
+              {editingHoldId && (
+                <div className="bp-edit-banner" role="status">
+                  <span>Editing held bill #{editingHoldId}. Save Bill finishes it; Hold updates the hold.</span>
+                  <button type="button" onClick={resetForm}>New bill</button>
+                </div>
+              )}
+              <div className="bp-grid">
+                <label className="bp-field">
+                  <span>Customer name (optional)</span>
+                  <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Walk-in customer" />
+                </label>
+                <label className="bp-field">
+                  <span>Phone (optional)</span>
+                  <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+91 98765 43210" />
+                </label>
+                <label className="bp-field">
+                  <span>Queue number (optional)</span>
+                  <input type="number" min="1" value={queueNumber} onChange={(e) => setQueueNumber(e.target.value)} placeholder="1" />
+                </label>
               </div>
-            </div>
-
-            <div className="bp-items-section">
-              <h3><Package aria-hidden="true" /> Add-ons</h3>
-              <div className="bp-items">
-                {activeAddons.length === 0 && <p className="bp-empty">No add-ons available yet.</p>}
-                {activeAddons.map((addon) => {
-                  const qty = addonQtys[addon.id] ?? 0;
-                  const selected = qty > 0;
-                  return (
-                    <div key={addon.id} className={`bp-item ${selected ? "selected" : ""}`}>
-                      <label className="bp-item-main">
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          onChange={() => toggleQuantity(setAddonQtys, addon.id)}
-                        />
-                        <span>
-                          <strong>{addon.name}</strong>
-                          <small>{addon.durationMinutes} min · {money(addon.price)}</small>
-                        </span>
-                      </label>
-                      {selected && (
-                        <div className="bp-qty">
-                          <button type="button" aria-label={`Decrease ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, -1)}>−</button>
-                          <span>{qty}</span>
-                          <button type="button" aria-label={`Increase ${addon.name}`} onClick={() => stepQuantity(setAddonQtys, addon.id, 1)}>+</button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="bp-grid">
+                <label className="bp-field">
+                  <span>Bill date</span>
+                  <input type="date" value={billDate} onChange={(e) => e.target.value && setBillDate(e.target.value)} />
+                </label>
+                <label className="bp-field">
+                  <span>Discount (₹)</span>
+                  <input type="number" min="0" step="1" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
+                </label>
               </div>
-            </div>
 
-            {/* Offers --------------------------------------------------------------- */}
-            <div className="bp-items-section">
-              <h3><Tag aria-hidden="true" /> Offers</h3>
-              <div className="bp-items">
-                {offers.length === 0 && <p className="bp-empty">No active offers yet.</p>}
-                {offers.map((offer) => {
-                  const qty = selectedOffers[offer.id] ?? 0;
-                  const selected = qty > 0;
-                  return (
-                    <div key={offer.id} className={`bp-item ${selected ? "selected" : ""}`}>
-                      <label className="bp-item-main">
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          onChange={() => toggleOffer(offer.id)}
-                        />
-                        <span>
-                          <strong>{offer.name}</strong>
-                          <small>{offer.code} · {offer.benefitType} {offer.benefitValue}</small>
-                        </span>
-                      </label>
-                      {selected && (
-                        <div className="bp-qty">
-                          <button type="button" aria-label={`Decrease ${offer.name}`} onClick={() => {
-                            setSelectedOffers((prev) => {
-                              const n = { ...prev };
-                              n[offer.id] = Math.max(1, (n[offer.id] ?? 1) - 1);
-                              if (n[offer.id] <= 0) delete n[offer.id];
-                              return n;
-                            });
-                          }}>−</button>
-                          <span>{qty}</span>
-                          <button type="button" aria-label={`Increase ${offer.name}`} onClick={() => {
-                            setSelectedOffers((prev) => {
-                              const n = { ...prev };
-                              n[offer.id] = Math.min(20, (n[offer.id] ?? 0) + 1);
-                              return n;
-                            });
-                          }}>+</button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="bp-field">
+                <span>Payment method</span>
+                <div className="bp-chips" role="radiogroup" aria-label="Payment method">
+                  {PAYMENT_METHODS.map(({ value, label, icon: Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={paymentMethod === value}
+                      className={`bp-chip ${paymentMethod === value ? "active" : ""}`}
+                      onClick={() => setPaymentMethod(value)}
+                    >
+                      <Icon aria-hidden="true" /> {label}
+                    </button>
+                  ))}
+                </div>
+                <small className="bp-hint">Record only — no payment is processed on the platform.</small>
               </div>
-            </div>
 
-            {/* Service Bundles ---------------------------------------------------- */}
-            <div className="bp-items-section">
-              <h3><Package aria-hidden="true" /> Service Bundles</h3>
-              <div className="bp-items">
-                {packages.length === 0 && <p className="bp-empty">No service bundles yet.</p>}
-                {packages.map((pkg) => {
-                  const qty = selectedPackages[pkg.id] ?? 0;
-                  const selected = qty > 0;
-                  return (
-                    <div key={pkg.id} className={`bp-item ${selected ? "selected" : ""}`}>
-                      <label className="bp-item-main">
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          onChange={() => togglePackage(pkg.id)}
-                        />
-                        <span>
-                          <strong>{pkg.name}</strong>
-                          <small>{pkg.packageCode} · {pkg.items.length} services · {money(pkg.price)}</small>
-                        </span>
-                      </label>
-                      {selected && (
-                        <div className="bp-qty">
-                          <button type="button" aria-label={`Decrease ${pkg.name}`} onClick={() => {
-                            setSelectedPackages((prev) => {
-                              const n = { ...prev };
-                              n[pkg.id] = Math.max(1, (n[pkg.id] ?? 1) - 1);
-                              if (n[pkg.id] <= 0) delete n[pkg.id];
-                              return n;
-                            });
-                          }}>−</button>
-                          <span>{qty}</span>
-                          <button type="button" aria-label={`Increase ${pkg.name}`} onClick={() => {
-                            setSelectedPackages((prev) => {
-                              const n = { ...prev };
-                              n[pkg.id] = Math.min(20, (n[pkg.id] ?? 0) + 1);
-                              return n;
-                            });
-                          }}>+</button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+              <label className="bp-field">
+                <span>Notes (optional)</span>
+                <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Any remarks about this bill…" />
+              </label>
+
+              <div className="bp-totals">
+                <div className="bp-total-row"><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
+                <div className="bp-total-row"><span>Discount</span><strong>−{money(discountAmount)}</strong></div>
+                <div className="bp-total-row bp-grand"><span>Total</span><strong>{money(total)}</strong></div>
+              </div>
+
+              <div className="bp-save-row">
+                <button
+                  type="button"
+                  className="bp-hold"
+                  onClick={holdBill}
+                  disabled={!canSave || holding}
+                >
+                  <Clock aria-hidden="true" />{" "}
+                  {holding ? "Holding…" : editingHoldId ? "Update Hold" : "Hold Bill"}
+                </button>
+                <button type="button" className="bp-save" onClick={saveBill} disabled={!canSave}>
+                  <Receipt aria-hidden="true" /> {saving ? "Saving…" : "Save Bill"}
+                </button>
               </div>
             </div>
           </div>
-
-          <div className="bp-details-col">
-            {editingHoldId && (
-              <div className="bp-edit-banner" role="status">
-                <span>Editing held bill #{editingHoldId}. Save Bill finishes it; Hold updates the hold.</span>
-                <button type="button" onClick={resetForm}>New bill</button>
-              </div>
-            )}
-            <div className="bp-grid">
-              <label className="bp-field">
-                <span>Customer name (optional)</span>
-                <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Walk-in customer" />
-              </label>
-              <label className="bp-field">
-                <span>Phone (optional)</span>
-                <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+91 98765 43210" />
-              </label>
-              <label className="bp-field">
-                <span>Queue number (optional)</span>
-                <input type="number" min="1" value={queueNumber} onChange={(e) => setQueueNumber(e.target.value)} placeholder="1" />
-              </label>
-            </div>
-            <div className="bp-grid">
-              <label className="bp-field">
-                <span>Bill date</span>
-                <input type="date" value={billDate} onChange={(e) => e.target.value && setBillDate(e.target.value)} />
-              </label>
-              <label className="bp-field">
-                <span>Discount (₹)</span>
-                <input type="number" min="0" step="1" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
-              </label>
-            </div>
-
-            <div className="bp-field">
-              <span>Payment method</span>
-              <div className="bp-chips" role="radiogroup" aria-label="Payment method">
-                {PAYMENT_METHODS.map(({ value, label, icon: Icon }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={paymentMethod === value}
-                    className={`bp-chip ${paymentMethod === value ? "active" : ""}`}
-                    onClick={() => setPaymentMethod(value)}
-                  >
-                    <Icon aria-hidden="true" /> {label}
-                  </button>
-                ))}
-              </div>
-              <small className="bp-hint">Record only — no payment is processed on the platform.</small>
-            </div>
-
-            <label className="bp-field">
-              <span>Notes (optional)</span>
-              <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Any remarks about this bill…" />
-            </label>
-
-            <div className="bp-totals">
-              <div className="bp-total-row"><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
-              <div className="bp-total-row"><span>Discount</span><strong>−{money(discountAmount)}</strong></div>
-              <div className="bp-total-row bp-grand"><span>Total</span><strong>{money(total)}</strong></div>
-            </div>
-
-            <div className="bp-save-row">
-              <button
-                type="button"
-                className="bp-hold"
-                onClick={holdBill}
-                disabled={!canSave || holding}
-              >
-                <Clock aria-hidden="true" />{" "}
-                {holding ? "Holding…" : editingHoldId ? "Update Hold" : "Hold Bill"}
-              </button>
-              <button type="button" className="bp-save" onClick={saveBill} disabled={!canSave}>
-                <Receipt aria-hidden="true" /> {saving ? "Saving…" : "Save Bill"}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* --------------------------------------------------------------- */}
       {/* Held bills (drafts) — resume or discard                           */}
       {/* --------------------------------------------------------------- */}
-      {holds.length > 0 && (
+      {billingTab === "create" && holds.length > 0 && (
         <section className="bp-card">
           <header className="bp-card-head">
             <h2><Clock aria-hidden="true" /> Held Bills <small>({holds.length})</small></h2>
@@ -809,80 +812,80 @@ function BillingPosPage() {
       {/* --------------------------------------------------------------- */}
       {/* All bills                                                        */}
       {/* --------------------------------------------------------------- */}
-      <section className="bp-card">
-        <header className="bp-card-head">
-          <h2>All Bills <small>({bills.length})</small></h2>
-        </header>
-        <div className="bp-table-wrap">
-          <table className="bp-table">
-            <thead>
-              <tr>
-                <th>Bill</th>
-                <th>Date</th>
-                <th>Customer</th>
-                <th>Type</th>
-                <th>Items</th>
-                <th>Payment</th>
-                <th>Total</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedBills.map((bill) => (
-                <tr key={bill.id} onClick={() => setViewing(bill)}>
-                  <td className="bp-bill-no">#{bill.id}</td>
-                  <td>{shortDate(bill.date)}</td>
-                  <td>
-                    {bill.customerName || bill.customerPhone ? (
-                      <span className="bp-customer">
-                        <b>{bill.customerName || "—"}</b>
-                        {bill.customerPhone && <small>{bill.customerPhone}</small>}
-                      </span>
-                    ) : "—"}
-                  </td>
-                  <td className="bp-capitalize">{bill.customerType}</td>
-                  <td className="bp-items-cell" title={itemsSummary(bill.items)}>{itemsSummary(bill.items)}</td>
-                  <td><span className={`bp-pay ${bill.paymentMethod}`}>{PAYMENT_LABELS[bill.paymentMethod]}</span></td>
-                  <td className="bp-amount">
-                    {money(bill.total)}
-                    {bill.discount > 0 && <small> (−{money(bill.discount)})</small>}
-                  </td>
-                  <td className="bp-actions" onClick={(e) => e.stopPropagation()}>
-                    <button type="button" aria-label={`View bill #${bill.id}`} onClick={() => setViewing(bill)}><Eye aria-hidden="true" /></button>
-                    {/* T21: issued sales are never deleted — corrections go
-                        through refunds (bill modal → refund flow, follow-up). */}
-                  </td>
+      {billingTab === "all" && (
+        <section className="bp-card">
+          <header className="bp-card-head">
+            <h2>All Bills <small>({bills.length})</small></h2>
+          </header>
+          <div className="bp-table-wrap">
+            <table className="bp-table">
+              <thead>
+                <tr>
+                  <th>Bill</th>
+                  <th>Date</th>
+                  <th>Customer</th>
+                  <th>Type</th>
+                  <th>Items</th>
+                  <th>Payment</th>
+                  <th>Total</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {loading && <SkeletonLoader variant="table" label="Loading bills" rows={5} />}
-          {!loading && bills.length === 0 && <div className="bp-empty-block">No bills yet. Create the first one above.</div>}
-          {bills.length > BILLS_PER_PAGE && (
-            <div className="bp-pagination">
-              <button
-                type="button"
-                onClick={() => setBillsPage(p => Math.max(1, p - 1))}
-                disabled={billsPage === 1}
-                className="bp-pagination-btn"
-              >
-                ← Prev
-              </button>
-              <span className="bp-pagination-info">
-                Page {billsPage} of {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setBillsPage(p => Math.min(totalPages, p + 1))}
-                disabled={billsPage === totalPages}
-                className="bp-pagination-btn"
-              >
-                Next →
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {paginatedBills.map((bill) => (
+                  <tr key={bill.id} onClick={() => setViewing(bill)}>
+                    <td className="bp-bill-no">#{bill.id}</td>
+                    <td>{shortDate(bill.date)}</td>
+                    <td>
+                      {bill.customerName || bill.customerPhone ? (
+                        <span className="bp-customer">
+                          <b>{bill.customerName || "—"}</b>
+                          {bill.customerPhone && <small>{bill.customerPhone}</small>}
+                        </span>
+                      ) : "—"}
+                    </td>
+                    <td className="bp-capitalize">{bill.customerType}</td>
+                    <td className="bp-items-cell" title={itemsSummary(bill.items)}>{itemsSummary(bill.items)}</td>
+                    <td><span className={`bp-pay ${bill.paymentMethod}`}>{PAYMENT_LABELS[bill.paymentMethod]}</span></td>
+                    <td className="bp-amount">
+                      {money(bill.total)}
+                      {bill.discount > 0 && <small> (−{money(bill.discount)})</small>}
+                    </td>
+                    <td className="bp-actions" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" aria-label={`View bill #${bill.id}`} onClick={() => setViewing(bill)}><Eye aria-hidden="true" /></button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {loading && <SkeletonLoader variant="table" label="Loading bills" rows={5} />}
+            {!loading && bills.length === 0 && <div className="bp-empty-block">No bills yet. Create the first one above.</div>}
+            {bills.length > BILLS_PER_PAGE && (
+              <div className="bp-pagination">
+                <button
+                  type="button"
+                  onClick={() => setBillsPage(p => Math.max(1, p - 1))}
+                  disabled={billsPage === 1}
+                  className="bp-pagination-btn"
+                >
+                  ← Prev
+                </button>
+                <span className="bp-pagination-info">
+                  Page {billsPage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setBillsPage(p => Math.min(totalPages, p + 1))}
+                  disabled={billsPage === totalPages}
+                  className="bp-pagination-btn"
+                >
+                  Next →
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* --------------------------------------------------------------- */}
       {/* View bill modal                                                  */}
