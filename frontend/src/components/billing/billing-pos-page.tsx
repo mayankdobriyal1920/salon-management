@@ -120,7 +120,11 @@ function heldAt(createdAt: string): string {
   });
 }
 
-function BillingPosPage() {
+interface BillingPosPageProps {
+  initialTab?: "create" | "all";
+}
+
+function BillingPosPage({ initialTab = "create" }: BillingPosPageProps) {
   const [bills, setBills] = useState<ApiBill[]>([]);
   const [holds, setHolds] = useState<ApiBill[]>([]);
   const [offers, setOffers] = useState<ApiOffer[]>([]);
@@ -156,7 +160,7 @@ function BillingPosPage() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const BILLS_PER_PAGE = 10;
   const [billsPage, setBillsPage] = useState(1);
-  const [billingTab, setBillingTab] = useState<"create" | "all">("create");
+  const [billingTab, setBillingTab] = useState<"create" | "all">(initialTab);
 
   function showToast(message: string) {
     setToast(message);
