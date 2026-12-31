@@ -228,6 +228,42 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     expect(login.user.role).toBe('owner');
   });
 
+  test('same email switches role: salon-app login -> customer, salon login -> owner', async ({ request }) => {
+    // 1. Existing owner signs in from salon-app (OTP only, no password)
+    const customerLoginRes = await post(request, '/api/v1/auth/customer-login', {
+      email: OWNER_EMAIL,
+    });
+    expect(customerLoginRes.status(), await customerLoginRes.text()).toBe(202);
+    const customerLogin = await customerLoginRes.json();
+    expect(customerLogin.verificationToken).toBeTruthy();
+
+    expect(await setKnownOtp(OWNER_EMAIL, '123456')).toBeGreaterThan(0);
+    const customerAuth = await verifyOtp(request, customerLogin.verificationToken);
+    expect(customerAuth.user.role).toBe('customer');
+    // Salon association is preserved so switching back to owner works
+    expect(customerAuth.user.salonId).toBeTruthy();
+
+    const { rows: asCustomer } = await queryDb('SELECT role FROM users WHERE lower(email) = $1', [OWNER_EMAIL]);
+    expect(asCustomer[0].role).toBe('customer');
+
+    // 2. Same email signs in to the salon management app with password -> owner again
+    const ownerLoginRes = await post(request, '/api/v1/auth/login', {
+      email: OWNER_EMAIL,
+      password: OWNER_REGISTER.password,
+    });
+    expect(ownerLoginRes.status(), await ownerLoginRes.text()).toBe(200);
+    const ownerAuth = await ownerLoginRes.json();
+    expect(ownerAuth.user.role).toBe('owner');
+    expect(ownerAuth.user.salonId).toBeTruthy();
+
+    const { rows: asOwner } = await queryDb('SELECT role FROM users WHERE lower(email) = $1', [OWNER_EMAIL]);
+    expect(asOwner[0].role).toBe('owner');
+
+    // Owner dashboard access works again
+    const dash = await get(request, '/api/v1/dashboard', ownerAuth.token);
+    expect(dash.status(), await dash.text()).toBe(200);
+  });
+
   test('invalid login returns 401, not 500', async ({ request }) => {
     const res = await post(request, '/api/v1/auth/login', {
       email: OWNER_EMAIL,

@@ -14,6 +14,7 @@ function signVerificationToken(user, options = {}) {
       email: user.email,
       purpose: 'verify_email',
       ...(options.pending ? { pending: true } : {}),
+      ...(options.app ? { app: options.app } : {}),
     },
     config.jwt.secret,
     {

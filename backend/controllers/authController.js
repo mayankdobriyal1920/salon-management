@@ -48,9 +48,9 @@ function tokenResponse(user) {
   };
 }
 
-function verificationResponse(user) {
+function verificationResponse(user, options = {}) {
   return {
-    verificationToken: signVerificationToken(user),
+    verificationToken: signVerificationToken(user, options),
     email: user.email,
     expiresIn: config.otp.expiresInMinutes,
     message: `Verification code sent to ${user.email}.`,
@@ -279,6 +279,15 @@ async function findUserById(userId) {
   return rows[0];
 }
 
+// The same email can sign in to either app: salon-app activates the
+// 'customer' role, the salon management app activates the 'owner' role.
+async function activateRole(userId, role) {
+  await query(
+    'UPDATE users SET role = $1, last_login_at = now() WHERE id = $2',
+    [role, userId]
+  );
+}
+
 // GET /auth — legacy status probe kept for existing integrations.
 async function status(_req, res) {
   res.json({
@@ -359,6 +368,10 @@ async function verifyOtpCode(req, res) {
   }
   // Idempotent: a verified user can exchange the token for an access JWT.
   if (user.email_verified_at) {
+    if (payload.app === 'customer') {
+      await activateRole(userId, 'customer');
+      user.role = 'customer';
+    }
     return res.json(tokenResponse(user));
   }
 
@@ -397,6 +410,12 @@ async function verifyOtpCode(req, res) {
       'UPDATE users SET email_verified_at = now() WHERE id = $1 AND email_verified_at IS NULL',
       [userId]
     );
+    if (payload.app === 'customer') {
+      await client.query(
+        'UPDATE users SET role = $1, last_login_at = now() WHERE id = $2',
+        ['customer', userId]
+      );
+    }
     await client.query('DELETE FROM email_otps WHERE user_id = $1', [userId]);
     await client.query('COMMIT');
   } catch (err) {
@@ -407,6 +426,7 @@ async function verifyOtpCode(req, res) {
   }
 
   user.email_verified_at = new Date();
+  if (payload.app === 'customer') user.role = 'customer';
   res.json(tokenResponse(user));
 }
 
@@ -503,22 +523,12 @@ async function customerLogin(req, res) {
     });
   }
 
-  // Email exists - check if it's a customer account.
-  const existingRole = allUsers[0].role;
-  if (existingRole !== 'customer') {
-    throw new ApiError(403, `This email is registered as ${existingRole}.`, {
-      code: 'WRONG_ACCOUNT_TYPE',
-      fieldErrors: {
-        email: `This email is registered as a ${existingRole}. Please use the staff login or contact support.`,
-      },
-    });
-  }
-
-  // Now fetch the full customer user data.
+  // Any existing account with this email can sign in from salon-app.
+  // The role is switched to 'customer' when the OTP is verified.
   const { rows } = await query(
     `SELECT id, salon_id, full_name, email, phone, role, email_verified_at
        FROM users
-      WHERE lower(email) = $1 AND role = 'customer'`,
+      WHERE lower(email) = $1`,
     [emailNorm],
   );
   const user = rows[0];
@@ -527,7 +537,7 @@ async function customerLogin(req, res) {
   await assertResendAllowed(user.id);
   await issueOtp(user.id, user.email, 'SalonStudio');
 
-  res.status(202).json(verificationResponse(user));
+  res.status(202).json(verificationResponse(user, { app: 'customer' }));
 }
 
 // POST /api/v1/auth/resend-otp
@@ -589,7 +599,7 @@ async function resendCode(req, res) {
   if (!user) {
     throw new ApiError(404, 'Account not found.', { code: 'ACCOUNT_NOT_FOUND' });
   }
-  if (user.email_verified_at) {
+  if (user.email_verified_at && payload.app !== 'customer') {
     throw new ApiError(400, 'This email is already verified.', {
       code: 'ALREADY_VERIFIED',
     });
@@ -610,14 +620,14 @@ async function login(req, res) {
     `SELECT u.id, u.salon_id, u.full_name, u.email, u.password_hash, u.role,
             u.email_verified_at, s.name AS salon_name
        FROM users u
-       JOIN salons s ON s.id = u.salon_id
+       LEFT JOIN salons s ON s.id = u.salon_id
       WHERE lower(u.email) = $1`,
     [email]
   );
   const user = rows[0];
   const passwordMatches = await bcrypt.compare(
     password,
-    user ? user.password_hash : DUMMY_HASH
+    user && user.password_hash ? user.password_hash : DUMMY_HASH
   );
   if (!user || !passwordMatches) {
     throw new ApiError(401, 'Invalid email or password.', {
@@ -634,8 +644,9 @@ async function login(req, res) {
     });
   }
 
-  await query('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]);
-  res.json(tokenResponse(user));
+  // Signing in from the salon management app activates the owner role.
+  await activateRole(user.id, 'owner');
+  res.json(tokenResponse({ ...user, role: 'owner' }));
 }
 
 // GET /api/v1/auth/me — requires Bearer JWT.
