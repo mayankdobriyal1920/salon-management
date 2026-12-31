@@ -118,6 +118,17 @@
 .ss-footer button:hover { filter: brightness(0.96); }
 .ss-status { color: #7020b4; font-size: 13px; }
 .ss-error { color: #b91c1c; font-size: 13px; }
+.ss-location-detect { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-left: 1vw; }
+.ss-location-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  font: inherit; font-weight: 650; font-size: 14px;
+  min-height: 40px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid #d8c8ea; background: #f8f3fd; color: #7020b4;
+  cursor: pointer;
+}
+.ss-location-btn:hover:not(:disabled) { background: #f0e6fa; }
+.ss-location-btn:disabled { opacity: 0.6; cursor: wait; }
+.ss-location-hint { font-size: 13px; color: #596579; }
 
 @media (max-width: 900px) {
   .ss-layout { display: block; }

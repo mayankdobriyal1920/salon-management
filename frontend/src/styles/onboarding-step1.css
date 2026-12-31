@@ -126,6 +126,17 @@
   margin: 0 0 1.4vh;
   padding-left: 1vw;
 }
+.os-location-detect { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-left: 1vw; margin-bottom: 12px; }
+.os-location-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  font: inherit; font-weight: 650; font-size: 14px;
+  min-height: 40px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid #d8c8ea; background: #f8f3fd; color: #7020b4;
+  cursor: pointer;
+}
+.os-location-btn:hover:not(:disabled) { background: #f0e6fa; }
+.os-location-btn:disabled { opacity: 0.6; cursor: wait; }
+.os-location-hint { font-size: 13px; color: #596579; }
 .os-label {
   display: block;
   font-weight: 650;

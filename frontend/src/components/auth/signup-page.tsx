@@ -11,8 +11,6 @@ import {
   EyeOff,
   Lock,
   Mail,
-  LocateIcon,
-  Store,
   User,
   Users,
 } from "lucide-react";
@@ -27,14 +25,9 @@ import {
 
 type FieldErrors = {
   fullName?: string;
-  salonName?: string;
   email?: string;
   password?: string;
   terms?: string;
-  address?: string;
-  city?: string;
-  state?: string;
-  pincode?: string;
 };
 
 const features = [
@@ -47,18 +40,10 @@ const features = [
 export function SignupPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
-  const [salonName, setSalonName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [terms, setTerms] = useState(false);
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
-  const [pincode, setPincode] = useState("");
-  const [latitude, setLatitude] = useState<string | null>(null);
-  const [longitude, setLongitude] = useState<string | null>(null);
-  const [locationFetching, setLocationFetching] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -72,7 +57,6 @@ export function SignupPage() {
     if (submitting) return;
     const nextErrors: FieldErrors = {};
     if (!fullName.trim()) nextErrors.fullName = "Full name is required.";
-    if (!salonName.trim()) nextErrors.salonName = "Salon name is required.";
     if (!email.trim()) nextErrors.email = "Email address is required.";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
       nextErrors.email = "Enter a valid email address.";
@@ -92,16 +76,9 @@ export function SignupPage() {
           method: "POST",
           body: JSON.stringify({
             fullName: fullName.trim(),
-            salonName: salonName.trim(),
             email: email.trim(),
             password,
             acceptedTerms: terms,
-            address: address.trim() || undefined,
-            city: city.trim() || undefined,
-            state: state.trim() || undefined,
-            pincode: pincode.trim() || undefined,
-            latitude,
-            longitude,
           }),
         }
       );
@@ -122,31 +99,6 @@ export function SignupPage() {
     }
   }
 
-  async function useMyLocation() {
-    if (!navigator.geolocation) {
-      setMessage("Geolocation is not supported by your browser.");
-      return;
-    }
-    setLocationFetching(true);
-    setMessage("");
-    try {
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0,
-        });
-      });
-      setLatitude(String(position.coords.latitude));
-      setLongitude(String(position.coords.longitude));
-      setMessage("Location detected automatically.");
-    } catch {
-      setMessage("Unable to detect your location. Please enter address manually.");
-    } finally {
-      setLocationFetching(false);
-    }
-  }
-
   return (
     <>
     <AuthShell
@@ -157,7 +109,7 @@ export function SignupPage() {
     >
       <h2>Create your account</h2>
       <p className="auth-subtitle">
-        Get started with SalonStudio and run your salon business digitally in minutes.
+        Get started with SalonStudio and set up your salon in minutes.
       </p>
 
       {message && (
@@ -186,24 +138,6 @@ export function SignupPage() {
         </label>
 
         <label className="auth-field">
-          <span>Salon name</span>
-          <div className="auth-input-wrap">
-            <Store size={19} aria-hidden="true" />
-            <input
-              name="salonName"
-              autoComplete="organization"
-              value={salonName}
-              onChange={(event) => setSalonName(event.target.value)}
-              placeholder="Enter your salon name"
-              aria-invalid={Boolean(errors.salonName)}
-            />
-          </div>
-          {errors.salonName && (
-            <p className="auth-error">{errors.salonName}</p>
-          )}
-        </label>
-
-        <label className="auth-field">
           <span>Email address</span>
           <div className="auth-input-wrap">
             <Mail size={19} aria-hidden="true" />
@@ -218,81 +152,6 @@ export function SignupPage() {
             />
           </div>
           {errors.email && <p className="auth-error">{errors.email}</p>}
-        </label>
-
-        <label className="auth-field">
-          <span>Salon address</span>
-          <div className="auth-input-wrap">
-            <LocateIcon size={19} aria-hidden="true" />
-            <input
-              name="address"
-              autoComplete="street-address"
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              placeholder="Enter your salon address"
-              aria-invalid={Boolean(errors.address)}
-            />
-          </div>
-          {errors.address && (
-            <p className="auth-error">{errors.address}</p>
-          )}
-        </label>
-
-        <div className="auth-field">
-          <span>City / State / Pincode</span>
-          <div className="auth-input-wrap auth-input-row">
-            <input
-              name="city"
-              autoComplete="address-level2"
-              value={city}
-              onChange={(event) => setCity(event.target.value)}
-              placeholder="City"
-              aria-invalid={Boolean(errors.city)}
-            />
-            <input
-              name="state"
-              autoComplete="address-level1"
-              value={state}
-              onChange={(event) => setState(event.target.value)}
-              placeholder="State"
-              aria-invalid={Boolean(errors.state)}
-            />
-            <input
-              name="pincode"
-              autoComplete="postal-code"
-              value={pincode}
-              onChange={(event) => setPincode(event.target.value)}
-              placeholder="Pincode"
-              aria-invalid={Boolean(errors.pincode)}
-            />
-          </div>
-          {errors.city && <p className="auth-error">{errors.city}</p>}
-          {errors.state && <p className="auth-error">{errors.state}</p>}
-          {errors.pincode && <p className="auth-error">{errors.pincode}</p>}
-        </div>
-
-        <label className="auth-field">
-          <span>Location</span>
-          <div className="auth-input-wrap">
-            <button
-              type="button"
-              onClick={useMyLocation}
-              disabled={locationFetching}
-              className="auth-location-btn"
-            >
-              {locationFetching ? (
-                <LocateIcon size={16} className="auth-spin" aria-hidden="true" />
-              ) : (
-                <LocateIcon size={16} aria-hidden="true" />
-              )}
-              {locationFetching ? "Detecting…" : "Use my location"}
-            </button>
-            {latitude && longitude && (
-              <span className="auth-location-hint">
-                {latitude.slice(0, 7)}, {longitude.slice(0, 7)}
-              </span>
-            )}
-          </div>
         </label>
 
         <label className="auth-field">

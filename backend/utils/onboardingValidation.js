@@ -90,6 +90,13 @@ function integerField(value, min, max) {
   return value >= min && value <= max ? value : null;
 }
 
+/** Optional coordinate from browser geolocation; ignores invalid values. */
+function normalizeCoordinate(value, min, max) {
+  if (value === undefined || value === null || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) && num >= min && num <= max ? num : null;
+}
+
 // `variant` selects which time keys the page sends.
 function validateSalonSetup(body = {}, variant = 'salon') {
   const fieldErrors = {};
@@ -145,6 +152,8 @@ function validateSalonSetup(body = {}, variant = 'salon') {
     salonName, salonType, category, gstType: gstType || null,
     country, state, city, address, pincode, phone, email,
     staff, chairs, workingDays, openingTime, closingTime, timezone,
+    latitude: normalizeCoordinate(body.latitude, -90, 90),
+    longitude: normalizeCoordinate(body.longitude, -180, 180),
   };
 }
 
@@ -200,4 +209,5 @@ module.exports = {
   normalizeServices,
   validateSalonSetup,
   validateBusinessSetup,
+  normalizeCoordinate,
 };

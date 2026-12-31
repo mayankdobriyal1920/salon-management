@@ -147,13 +147,13 @@ async function register(req, res) {
             ELSE NULL END)
        RETURNING id`,
       [
-        input.salonName,
+        input.salonName || `${input.fullName}'s Salon`,
         input.address || null,
         input.city || null,
         input.state || null,
         input.pincode || null,
-        input.latitude,
-        input.longitude,
+        input.latitude ?? null,
+        input.longitude ?? null,
       ]
     );
     const salonId = salonResult.rows[0].id;

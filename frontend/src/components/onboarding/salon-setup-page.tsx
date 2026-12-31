@@ -9,6 +9,7 @@ import {
   Clock,
   FileText,
   Grid2x2,
+  LocateFixed,
   Mail,
   MapPin,
   Phone,
@@ -70,9 +71,61 @@ export function SalonSetupPage() {
   });
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [latitude, setLatitude] = useState<string | null>(null);
+  const [longitude, setLongitude] = useState<string | null>(null);
+  const [locationFetching, setLocationFetching] = useState(false);
 
   function set(key: keyof typeof form, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function detectLocation() {
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by your browser. Enter your address manually.");
+      return;
+    }
+    setLocationFetching(true);
+    setError("");
+    setStatus("Detecting your location…");
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 60000,
+        });
+      });
+      const lat = String(position.coords.latitude);
+      const lng = String(position.coords.longitude);
+      setLatitude(lat);
+      setLongitude(lng);
+      setStatus("Location detected. You can edit the address below.");
+      // Best-effort reverse geocoding to prefill city/state/pincode.
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
+          { headers: { Accept: "application/json" } }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const addr = data.address || {};
+          setForm((current) => ({
+            ...current,
+            city: addr.city || addr.town || addr.village || current.city,
+            state: addr.state || current.state,
+            pincode: addr.postcode || current.pincode,
+            address: addr.road || addr.suburb || current.address,
+          }));
+        }
+      } catch {
+        // Reverse geocoding is optional; detected coordinates still save.
+      }
+    } catch {
+      setError("Unable to detect your location. Please enter your address manually.");
+      setStatus("");
+    } finally {
+      setLocationFetching(false);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -114,7 +167,12 @@ export function SalonSetupPage() {
         setStatus("Saving salon details…");
         await apiFetch("/api/v1/onboarding/salon", {
           method: "POST",
-          body: JSON.stringify({ ...form, timezone: "Asia/Kolkata" }),
+          body: JSON.stringify({
+            ...form,
+            timezone: "Asia/Kolkata",
+            latitude: latitude ? Number(latitude) : undefined,
+            longitude: longitude ? Number(longitude) : undefined,
+          }),
         });
         router.push(`/onboarding/business-setup?salonType=${encodeURIComponent(form.salonType)}`);
       } catch (cause) {
@@ -224,6 +282,24 @@ export function SalonSetupPage() {
           <h2>
             <i>2</i>Location &amp; Contact
           </h2>
+          <div className="ss-fields" style={{ "--cols": 1 } as CSSProperties}>
+            <div className="ss-location-detect">
+              <button
+                type="button"
+                onClick={detectLocation}
+                disabled={locationFetching}
+                className="ss-location-btn"
+              >
+                <LocateFixed size={17} aria-hidden="true" />
+                {locationFetching ? "Detecting location…" : "Detect my location"}
+              </button>
+              {latitude && longitude && (
+                <span className="ss-location-hint">
+                  Detected: {Number(latitude).toFixed(4)}, {Number(longitude).toFixed(4)}
+                </span>
+              )}
+            </div>
+          </div>
           <div className="ss-fields" style={{ "--cols": 3 } as CSSProperties}>
             <Field label="Country" icon={MapPin} required>
               <select

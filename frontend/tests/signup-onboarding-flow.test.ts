@@ -17,14 +17,9 @@ const CUSTOMER_EMAIL = `${PREFIX}-customer@salonstudio.space`;
 
 const OWNER_REGISTER = {
   fullName: 'Playwright Owner',
-  salonName: 'Playwright Salon',
   email: OWNER_EMAIL,
   password: 'Password123!',
   acceptedTerms: true,
-  address: '123 Test Road',
-  city: 'Pune',
-  state: 'Maharashtra',
-  pincode: '411001',
 };
 
 const SALON_SETUP = {
@@ -45,6 +40,8 @@ const SALON_SETUP = {
   opening: '10:00 AM',
   closing: '09:00 PM',
   timezone: 'Asia/Kolkata',
+  latitude: 18.5204,
+  longitude: 73.8567,
 };
 
 const BUSINESS_SETUP = {
@@ -104,28 +101,25 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     expect(body.db.status).toBe('connected');
   });
 
-  test('owner signup with coordinates -> OTP -> JWT -> onboarding -> dashboard data', async ({ request }) => {
-    // 1. Register with latitude/longitude (previously caused 42P08 internal server error)
-    const regRes = await post(request, '/api/v1/auth/register', {
-      ...OWNER_REGISTER,
-      latitude: 18.5204,
-      longitude: 73.8567,
-    });
+  test('owner signup (no salon/address/location) -> OTP -> JWT -> onboarding with location -> dashboard data', async ({ request }) => {
+    // 1. Register with only fullName/email/password/acceptedTerms
+    const regRes = await post(request, '/api/v1/auth/register', OWNER_REGISTER);
     expect(regRes.status(), await regRes.text()).toBe(202);
     const reg = await regRes.json();
     expect(reg.verificationToken).toBeTruthy();
     expect(reg.email).toBe(OWNER_EMAIL);
 
-    // Verify salon + PostGIS location were persisted
+    // Salon placeholder created with no address/location yet
     const { rows: createdSalons } = await queryDb(
-      `SELECT id, latitude, longitude, location FROM salons WHERE id = (
+      `SELECT id, name, address, latitude, longitude, location FROM salons WHERE id = (
          SELECT salon_id FROM users WHERE lower(email) = $1
        )`,
       [OWNER_EMAIL]
     );
     expect(createdSalons).toHaveLength(1);
-    expect(Number(createdSalons[0].latitude)).toBeCloseTo(18.5204, 4);
-    expect(createdSalons[0].location).toBeTruthy();
+    expect(createdSalons[0].name).toBeTruthy();
+    expect(createdSalons[0].address).toBeNull();
+    expect(createdSalons[0].location).toBeNull();
 
     // 2. OTP verification issues an access JWT
     expect(await setKnownOtp(OWNER_EMAIL, '123456')).toBeGreaterThan(0);
@@ -147,6 +141,15 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     const step1Body = await step1.json();
     expect(step1Body.salon.setupComplete).toBe(true);
     expect(step1Body.salon.name).toBe(SALON_SETUP.salonName);
+    expect(step1Body.salon.latitude).toBeCloseTo(SALON_SETUP.latitude, 4);
+    expect(step1Body.salon.longitude).toBeCloseTo(SALON_SETUP.longitude, 4);
+
+    // Verify PostGIS location persisted from onboarding
+    const { rows: locatedSalons } = await queryDb(
+      'SELECT location FROM salons WHERE id = $1',
+      [Number(step1Body.salon.id)]
+    );
+    expect(locatedSalons[0].location).toBeTruthy();
 
     // 5. Onboarding step 2: business setup
     const step2 = await post(request, '/api/v1/onboarding/business-setup', BUSINESS_SETUP, token);
@@ -174,25 +177,35 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     expect(services.status(), await services.text()).toBe(200);
   });
 
-  test('owner registration without coordinates succeeds (no 500)', async ({ request }) => {
-    const email = `${PREFIX}-nocoords@salonstudio.space`;
+  test('registration ignores legacy salon/address fields and alternate onboarding saves location', async ({ request }) => {
+    const email = `${PREFIX}-alt@salonstudio.space`;
+    // Old clients that still send salonName/address/coords must not break.
     const reg = await post(request, '/api/v1/auth/register', {
       ...OWNER_REGISTER,
       email,
-      latitude: undefined,
-      longitude: undefined,
-      address: undefined,
-      city: undefined,
-      state: undefined,
-      pincode: undefined,
+      salonName: 'Legacy Salon Name',
+      address: 'Legacy Address',
+      latitude: 18.5204,
+      longitude: 73.8567,
     });
     expect(reg.status(), await reg.text()).toBe(202);
     const body = await reg.json();
     expect(body.verificationToken).toBeTruthy();
 
-    const { rows } = await queryDb('SELECT location FROM salons WHERE id = (SELECT salon_id FROM users WHERE lower(email) = $1)', [email]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].location).toBeNull();
+    expect(await setKnownOtp(email, '123456')).toBeGreaterThan(0);
+    const auth = await verifyOtp(request, body.verificationToken);
+    const token: string = auth.token;
+
+    // Alternate onboarding endpoint (/onboarding/salon-setup) also persists detected location
+    const res = await post(request, '/api/v1/onboarding/salon-setup', {
+      ...SALON_SETUP,
+      openingTime: '10:00 AM',
+      closingTime: '09:00 PM',
+    }, token);
+    expect(res.status(), await res.text()).toBe(200);
+    const json = await res.json();
+    expect(json.salon.latitude).toBeCloseTo(SALON_SETUP.latitude, 4);
+    expect(json.salon.longitude).toBeCloseTo(SALON_SETUP.longitude, 4);
   });
 
   test('owner login works after registration + verification', async ({ request }) => {

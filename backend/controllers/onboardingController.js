@@ -27,6 +27,8 @@ function serializeSalon(row) {
     openingTime: row.opening_time,
     closingTime: row.closing_time,
     timezone: row.timezone,
+    latitude: row.latitude != null ? Number(row.latitude) : null,
+    longitude: row.longitude != null ? Number(row.longitude) : null,
     setupComplete: Boolean(row.setup_completed_at),
     onboardingComplete: Boolean(row.onboarding_completed_at),
   };
@@ -57,6 +59,10 @@ async function updateSalon(req, res, variant) {
             country = $6, state = $7, city = $8, address = $9,
             pincode = $10, phone = $11, business_email = $12,
             opening_time = $13, closing_time = $14, timezone = $15,
+            latitude = $16::numeric, longitude = $17::numeric,
+            location = CASE WHEN $16::numeric IS NOT NULL AND $17::numeric IS NOT NULL
+              THEN ST_SetSRID(ST_MakePoint($17::numeric::double precision, $16::numeric::double precision), 4326)
+              ELSE location END,
             setup_completed_at = now(), updated_at = now()
       WHERE id = $1
       RETURNING *`,
@@ -64,7 +70,7 @@ async function updateSalon(req, res, variant) {
       salonId(req), input.salonName, input.salonType, input.category,
       input.gstType, input.country, input.state, input.city, input.address,
       input.pincode, input.phone, input.email, input.openingTime,
-      input.closingTime, input.timezone,
+      input.closingTime, input.timezone, input.latitude, input.longitude,
     ]
   );
   if (!rows[0]) {

@@ -29,8 +29,9 @@ function validateRegister(body = {}) {
   if (fullName.length < 2 || fullName.length > 120) {
     fieldErrors.fullName = 'Enter your full name (2–120 characters).';
   }
-  if (salonName.length < 2 || salonName.length > 200) {
-    fieldErrors.salonName = 'Enter your salon name (2–200 characters).';
+  // Salon name is set later during onboarding; old clients may still send it.
+  if (salonName && (salonName.length < 2 || salonName.length > 200)) {
+    fieldErrors.salonName = 'Salon name must be 2–200 characters.';
   }
   if (!email) {
     fieldErrors.email = 'Email address is required.';

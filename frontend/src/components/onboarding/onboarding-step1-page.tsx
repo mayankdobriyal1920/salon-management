@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Calendar, MapPin, Phone, Mail, Scissors } from "lucide-react";
+import { Calendar, LocateFixed, MapPin, Phone, Mail, Scissors } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { ApiRequestError, apiFetch } from "@/lib/auth-client";
 import "../../styles/onboarding-step1.css";
@@ -55,6 +55,54 @@ export function OnboardingStep1Page() {
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [latitude, setLatitude] = useState<string | null>(null);
+  const [longitude, setLongitude] = useState<string | null>(null);
+  const [locationFetching, setLocationFetching] = useState(false);
+
+  async function detectLocation() {
+    if (!navigator.geolocation) {
+      setMessage("Geolocation is not supported by your browser. Enter your address manually.");
+      return;
+    }
+    setLocationFetching(true);
+    setMessage("");
+    setStatus("Detecting your location…");
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 60000,
+        });
+      });
+      const lat = String(position.coords.latitude);
+      const lng = String(position.coords.longitude);
+      setLatitude(lat);
+      setLongitude(lng);
+      setStatus("Location detected.");
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
+          { headers: { Accept: "application/json" } }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const addr = data.address || {};
+          setCity(addr.city || addr.town || addr.village || city);
+          setState(addr.state || state);
+          setPincode(addr.postcode || pincode);
+          setAddress(addr.road || addr.suburb || address);
+        }
+      } catch {
+        // Reverse geocoding optional
+      }
+    } catch {
+      setMessage("Unable to detect your location. Please enter your address manually.");
+      setStatus("");
+    } finally {
+      setLocationFetching(false);
+    }
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,6 +152,8 @@ export function OnboardingStep1Page() {
             workingDays,
             openingTime: openTime,
             closingTime: closeTime,
+            latitude: latitude ? Number(latitude) : undefined,
+            longitude: longitude ? Number(longitude) : undefined,
           }),
         });
         router.push("/onboarding/business-setup");
@@ -222,6 +272,22 @@ export function OnboardingStep1Page() {
           <h2 className="os-section-title">
             <i>2</i>Location &amp; Contact
           </h2>
+          <div className="os-location-detect">
+            <button
+              type="button"
+              onClick={detectLocation}
+              disabled={locationFetching}
+              className="os-location-btn"
+            >
+              <LocateFixed size={17} aria-hidden="true" />
+              {locationFetching ? "Detecting location…" : "Detect my location"}
+            </button>
+            {latitude && longitude && (
+              <span className="os-location-hint">
+                Detected: {Number(latitude).toFixed(4)}, {Number(longitude).toFixed(4)}
+              </span>
+            )}
+          </div>
           <div className="os-fields" style={{ "--cols": "3" } as React.CSSProperties}>
             <label>
               Country <span className="os-req">*</span>
