@@ -57,6 +57,172 @@ function verificationResponse(user) {
   };
 }
 
+// Store registration data in a pending row (no salons/users row yet) and send an OTP.
+async function createPendingRegistration({
+  role,
+  fullName,
+  salonName = null,
+  email,
+  phone = null,
+  passwordHash = null,
+  acceptedTerms = false,
+  address = null,
+  city = null,
+  state = null,
+  pincode = null,
+  latitude = null,
+  longitude = null,
+}) {
+  const otp = generateOtp();
+  const otpHash = await hashOtp(otp);
+  const expiresAt = new Date(Date.now() + config.otp.expiresInMinutes * 60_000);
+
+  const { rows } = await query(
+    `INSERT INTO pending_registrations
+       (role, full_name, salon_name, email, phone, password_hash, accepted_terms_at,
+        address, city, state, pincode, latitude, longitude, otp_hash, otp_expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+     ON CONFLICT (lower(email)) DO UPDATE SET
+       role = EXCLUDED.role, full_name = EXCLUDED.full_name,
+       salon_name = EXCLUDED.salon_name, phone = EXCLUDED.phone,
+       password_hash = EXCLUDED.password_hash, accepted_terms_at = EXCLUDED.accepted_terms_at,
+       address = EXCLUDED.address, city = EXCLUDED.city, state = EXCLUDED.state,
+       pincode = EXCLUDED.pincode, latitude = EXCLUDED.latitude,
+       longitude = EXCLUDED.longitude, otp_hash = EXCLUDED.otp_hash,
+       otp_expires_at = EXCLUDED.otp_expires_at, attempts = 0,
+       last_otp_at = now(), created_at = now()
+     RETURNING id, email`,
+    [
+      role, fullName, salonName, email, phone, passwordHash,
+      acceptedTerms ? new Date() : null,
+      address, city, state, pincode, latitude, longitude, otpHash, expiresAt,
+    ]
+  );
+  const pending = rows[0];
+  try {
+    await sendOtpEmail({
+      to: pending.email,
+      otp,
+      salonName: salonName || 'SalonStudio',
+      expiresInMinutes: config.otp.expiresInMinutes,
+    });
+  } catch (_err) {
+    await query('DELETE FROM pending_registrations WHERE id = $1', [pending.id]);
+    throw new ApiError(502, 'Unable to send the verification email.', {
+      code: 'MAIL_DELIVERY_FAILED',
+    });
+  }
+  return {
+    verificationToken: signVerificationToken(pending, { pending: true }),
+    email: pending.email,
+    expiresIn: config.otp.expiresInMinutes,
+    message: `Verification code sent to ${pending.email}.`,
+  };
+}
+
+// Verify OTP for a pending registration and create the real account atomically.
+async function verifyPendingRegistration(payload, otp, res) {
+  const pendingId = Number(payload.sub);
+  if (!Number.isInteger(pendingId)) {
+    throw new ApiError(400, 'Your verification session expired. Please sign up again.', {
+      code: 'INVALID_VERIFICATION_TOKEN',
+    });
+  }
+  const { rows } = await query(
+    'SELECT * FROM pending_registrations WHERE id = $1',
+    [pendingId]
+  );
+  const pending = rows[0];
+  if (!pending) {
+    throw new ApiError(400, 'Your verification session expired. Please sign up again.', {
+      code: 'INVALID_VERIFICATION_TOKEN',
+    });
+  }
+  const { rows: existing } = await query(
+    'SELECT id, role FROM users WHERE lower(email) = $1',
+    [pending.email]
+  );
+  if (existing.length) {
+    await query('DELETE FROM pending_registrations WHERE id = $1', [pendingId]);
+    throw new ApiError(409, 'An account with this email already exists.', {
+      code: 'EMAIL_IN_USE',
+    });
+  }
+  if (new Date(pending.otp_expires_at).getTime() < Date.now()) {
+    throw new ApiError(400, 'This code has expired. Request a new one.', {
+      code: 'OTP_EXPIRED',
+      fieldErrors: { otp: 'This code has expired. Request a new one.' },
+    });
+  }
+  if (pending.attempts >= config.otp.maxAttempts) {
+    throw new ApiError(429, 'Too many attempts. Request a new code.', {
+      code: 'OTP_ATTEMPTS_EXCEEDED',
+    });
+  }
+  if (!(await verifyOtp(otp, pending.otp_hash))) {
+    await query(
+      'UPDATE pending_registrations SET attempts = attempts + 1 WHERE id = $1',
+      [pendingId]
+    );
+    throw new ApiError(400, 'Incorrect verification code.', {
+      code: 'OTP_MISMATCH',
+      fieldErrors: { otp: 'Incorrect verification code.' },
+    });
+  }
+
+  const client = await pool.connect();
+  let user;
+  try {
+    await client.query('BEGIN');
+    let salonId = null;
+    let salonName = null;
+    if (pending.role === 'owner') {
+      const lat = pending.latitude != null ? Number(pending.latitude) : null;
+      const lng = pending.longitude != null ? Number(pending.longitude) : null;
+      const salonResult = await client.query(
+        `INSERT INTO salons
+           (name, address, city, state, pincode, latitude, longitude, location)
+         VALUES ($1,$2,$3,$4,$5,$6::numeric,$7::numeric,
+           CASE WHEN $6::numeric IS NOT NULL AND $7::numeric IS NOT NULL
+             THEN ST_SetSRID(ST_MakePoint($7::numeric::double precision, $6::numeric::double precision), 4326)
+             ELSE NULL END)
+         RETURNING id, name`,
+        [
+          pending.salon_name || `${pending.full_name}'s Salon`,
+          pending.address, pending.city, pending.state, pending.pincode,
+          lat, lng,
+        ]
+      );
+      salonId = salonResult.rows[0].id;
+      salonName = salonResult.rows[0].name;
+    }
+    const userResult = await client.query(
+      `INSERT INTO users
+         (salon_id, full_name, email, password_hash, phone, role, accepted_terms_at, email_verified_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,now())
+       RETURNING id, salon_id, full_name, email, phone, role, email_verified_at`,
+      [
+        salonId, pending.full_name, pending.email, pending.password_hash,
+        pending.phone, pending.role, pending.accepted_terms_at,
+      ]
+    );
+    user = { ...userResult.rows[0], salon_name: salonName };
+    await client.query('DELETE FROM pending_registrations WHERE id = $1', [pendingId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.code === '23505') {
+      throw new ApiError(409, 'An account with this email already exists.', {
+        code: 'EMAIL_IN_USE',
+      });
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+  res.json(tokenResponse(user));
+}
+
 // Generate, store (hashed) and email a fresh code. `executor` is a pg client
 // during registration and the shared pool for login/resend.
 async function issueOtp(userId, email, salonName, executor = query) {
@@ -128,68 +294,43 @@ async function status(_req, res) {
 }
 
 // POST /api/v1/auth/register
-// Creates the salon + owner atomically, emails an OTP, and returns a short-lived
-// verification token. An access JWT is issued only after verify-otp succeeds.
+// Stores registration data in pending_registrations only; salon + owner are
+// created only after verify-otp confirms the email code.
 async function register(req, res) {
   const input = validateRegister(req.body);
-  const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
-
-  const client = await pool.connect();
-  let user;
-  try {
-    await client.query('BEGIN');
-    const salonResult = await client.query(
-      `INSERT INTO salons
-         (name, address, city, state, pincode, latitude, longitude, location)
-       VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric,
-          CASE WHEN $6 IS NOT NULL AND $7 IS NOT NULL
-            THEN ST_SetSRID(ST_MakePoint($7::double precision, $6::double precision), 4326)
-            ELSE NULL END)
-       RETURNING id`,
-      [
-        input.salonName || `${input.fullName}'s Salon`,
-        input.address || null,
-        input.city || null,
-        input.state || null,
-        input.pincode || null,
-        input.latitude ?? null,
-        input.longitude ?? null,
-      ]
-    );
-    const salonId = salonResult.rows[0].id;
-    const userResult = await client.query(
-      `INSERT INTO users
-         (salon_id, full_name, email, password_hash, role, accepted_terms_at)
-       VALUES ($1, $2, $3, $4, 'owner', now())
-       RETURNING id, salon_id, full_name, email, role, email_verified_at`,
-      [salonId, input.fullName, input.email, passwordHash]
-    );
-    user = { ...userResult.rows[0], salon_name: input.salonName };
-    await issueOtp(user.id, user.email, input.salonName, (sql, params) =>
-      client.query(sql, params)
-    );
-    await client.query('COMMIT');
-  } catch (err) {
-    await client.query('ROLLBACK');
-    if (err.code === '23505') {
-      // Unique violation on lower(email): roll back also removes the salon.
-      throw new ApiError(409, 'An account with this email already exists.', {
-        code: 'EMAIL_IN_USE',
-        fieldErrors: { email: 'This email is already registered.' },
-      });
-    }
-    throw err;
-  } finally {
-    client.release();
+  const { rows: existing } = await query(
+    'SELECT id, role FROM users WHERE lower(email) = $1',
+    [input.email]
+  );
+  if (existing.length) {
+    throw new ApiError(409, 'An account with this email already exists.', {
+      code: 'EMAIL_IN_USE',
+      fieldErrors: { email: 'This email is already registered.' },
+    });
   }
-
-  res.status(202).json(verificationResponse(user));
+  const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+  const verification = await createPendingRegistration({
+    role: 'owner',
+    fullName: input.fullName,
+    salonName: input.salonName || `${input.fullName}'s Salon`,
+    email: input.email,
+    passwordHash,
+    acceptedTerms: input.acceptedTerms,
+    address: input.address,
+    city: input.city,
+    state: input.state,
+    pincode: input.pincode,
+    latitude: input.latitude,
+    longitude: input.longitude,
+  });
+  res.status(202).json(verification);
 }
 
 // POST /api/v1/auth/verify-otp
 async function verifyOtpCode(req, res) {
-  const { verificationToken, otp } = req.body || {};
-  if (!isValidOtp(otp)) {
+  const { verificationToken, otp, code } = req.body || {};
+  const otpValue = otp ?? code;
+  if (!isValidOtp(otpValue)) {
     throw new ApiError(400, 'Enter the 6-digit verification code.', {
       code: 'INVALID_OTP_FORMAT',
       fieldErrors: { otp: 'Enter the 6-digit verification code.' },
@@ -205,6 +346,10 @@ async function verifyOtpCode(req, res) {
     throw new ApiError(400, 'Your verification session expired. Please sign up again.', {
       code: 'INVALID_VERIFICATION_TOKEN',
     });
+  }
+
+  if (payload.pending) {
+    return verifyPendingRegistration(payload, otpValue, res);
   }
 
   const userId = Number(payload.sub);
@@ -235,7 +380,7 @@ async function verifyOtpCode(req, res) {
       code: 'OTP_ATTEMPTS_EXCEEDED',
     });
   }
-  if (!(await verifyOtp(otp, record.otp_hash))) {
+  if (!(await verifyOtp(otpValue, record.otp_hash))) {
     await query('UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1', [
       record.id,
     ]);
@@ -315,36 +460,14 @@ async function customerRegister(req, res) {
     });
   }
 
-  const client = await pool.connect();
-  let user;
-  try {
-    await client.query('BEGIN');
-    const userResult = await client.query(
-      `INSERT INTO users
-         (salon_id, full_name, email, phone, role, accepted_terms_at)
-       VALUES (NULL, $1, $2, $3, 'customer', now())
-       RETURNING id, salon_id, full_name, email, phone, role, email_verified_at`,
-      [name, emailNorm, phoneNorm],
-    );
-    user = userResult.rows[0];
-    await issueOtp(user.id, user.email, 'SalonStudio', (sql, params) =>
-      client.query(sql, params),
-    );
-    await client.query('COMMIT');
-  } catch (err) {
-    await client.query('ROLLBACK');
-    if (err.code === '23505') {
-      throw new ApiError(409, 'An account with this email already exists.', {
-        code: 'EMAIL_IN_USE',
-        fieldErrors: { email: 'This email is already registered.' },
-      });
-    }
-    throw err;
-  } finally {
-    client.release();
-  }
-
-  res.status(202).json(verificationResponse(user));
+  const verification = await createPendingRegistration({
+    role: 'customer',
+    fullName: name,
+    email: emailNorm,
+    phone: phoneNorm,
+    acceptedTerms: true,
+  });
+  res.status(202).json(verification);
 }
 
 // POST /api/v1/auth/customer-login
@@ -415,6 +538,50 @@ async function resendCode(req, res) {
   } catch (_err) {
     throw new ApiError(400, 'Your verification session expired. Please sign up again.', {
       code: 'INVALID_VERIFICATION_TOKEN',
+    });
+  }
+  if (payload.pending) {
+    const pendingId = Number(payload.sub);
+    const { rows } = await query(
+      'SELECT id, email, salon_name, last_otp_at FROM pending_registrations WHERE id = $1',
+      [pendingId]
+    );
+    const pending = rows[0];
+    if (!pending) {
+      throw new ApiError(400, 'Your verification session expired. Please sign up again.', {
+        code: 'INVALID_VERIFICATION_TOKEN',
+      });
+    }
+    if (Date.now() - new Date(pending.last_otp_at).getTime() <
+        config.otp.resendCooldownSeconds * 1000) {
+      throw new ApiError(429, 'Please wait before requesting another code.', {
+        code: 'OTP_TOO_SOON',
+      });
+    }
+    const otp = generateOtp();
+    const otpHash = await hashOtp(otp);
+    const expiresAt = new Date(Date.now() + config.otp.expiresInMinutes * 60_000);
+    await query(
+      `UPDATE pending_registrations
+          SET otp_hash = $1, otp_expires_at = $2, attempts = 0, last_otp_at = now()
+        WHERE id = $3`,
+      [otpHash, expiresAt, pendingId]
+    );
+    try {
+      await sendOtpEmail({
+        to: pending.email,
+        otp,
+        salonName: pending.salon_name || 'SalonStudio',
+        expiresInMinutes: config.otp.expiresInMinutes,
+      });
+    } catch (_err) {
+      throw new ApiError(502, 'Unable to send the verification email.', {
+        code: 'MAIL_DELIVERY_FAILED',
+      });
+    }
+    return res.json({
+      message: `A new code was sent to ${pending.email}.`,
+      expiresIn: config.otp.expiresInMinutes,
     });
   }
   const userId = Number(payload.sub);

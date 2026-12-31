@@ -34,6 +34,7 @@ export async function queryDb(sql: string, params: unknown[] = []) {
 
 /** Delete any test accounts/salons created by a test run, by email prefix. */
 export async function cleanupTestAccounts(emailPrefix: string) {
+  await queryDb(`DELETE FROM pending_registrations WHERE lower(email) LIKE $1`, [`${emailPrefix}%`]);
   const { rows } = await queryDb(
     `DELETE FROM users WHERE lower(email) LIKE $1 RETURNING salon_id`,
     [`${emailPrefix}%`]
@@ -54,13 +55,19 @@ export async function cleanupTestAccounts(emailPrefix: string) {
 export async function setKnownOtp(email: string, code = '123456') {
   const bcrypt = backendRequire('bcryptjs');
   const hash = await bcrypt.hash(code, 10);
-  const { rowCount } = await queryDb(
+  const lowerEmail = email.toLowerCase();
+  const pending = await queryDb(
+    `UPDATE pending_registrations SET otp_hash = $1, attempts = 0
+      WHERE lower(email) = $2`,
+    [hash, lowerEmail]
+  );
+  if (pending.rowCount > 0) return pending.rowCount;
+  return queryDb(
     `UPDATE email_otps SET otp_hash = $1, attempts = 0, consumed_at = NULL
       WHERE lower(email) = $2 AND id = (
         SELECT id FROM email_otps WHERE lower(email) = $2
          ORDER BY created_at DESC LIMIT 1
       )`,
-    [hash, email.toLowerCase()]
-  );
-  return rowCount;
+    [hash, lowerEmail]
+  ).then((r: any) => r.rowCount);
 }

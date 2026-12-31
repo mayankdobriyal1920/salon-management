@@ -109,7 +109,19 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     expect(reg.verificationToken).toBeTruthy();
     expect(reg.email).toBe(OWNER_EMAIL);
 
-    // Salon placeholder created with no address/location yet
+    // No users/salons saved before email OTP is verified
+    const { rows: preUsers } = await queryDb('SELECT id FROM users WHERE lower(email) = $1', [OWNER_EMAIL]);
+    expect(preUsers).toHaveLength(0);
+    const { rows: prePending } = await queryDb('SELECT id FROM pending_registrations WHERE lower(email) = $1', [OWNER_EMAIL]);
+    expect(prePending).toHaveLength(1);
+
+    // 2. OTP verification issues an access JWT and creates the real accounts
+    expect(await setKnownOtp(OWNER_EMAIL, '123456')).toBeGreaterThan(0);
+    const auth = await verifyOtp(request, reg.verificationToken);
+    expect(auth.token).toBeTruthy();
+    expect(auth.user.role).toBe('owner');
+    const token: string = auth.token;
+
     const { rows: createdSalons } = await queryDb(
       `SELECT id, name, address, latitude, longitude, location FROM salons WHERE id = (
          SELECT salon_id FROM users WHERE lower(email) = $1
@@ -118,15 +130,10 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     );
     expect(createdSalons).toHaveLength(1);
     expect(createdSalons[0].name).toBeTruthy();
-    expect(createdSalons[0].address).toBeNull();
+    expect(createdSalons[0].address || '').toBe('');
     expect(createdSalons[0].location).toBeNull();
-
-    // 2. OTP verification issues an access JWT
-    expect(await setKnownOtp(OWNER_EMAIL, '123456')).toBeGreaterThan(0);
-    const auth = await verifyOtp(request, reg.verificationToken);
-    expect(auth.token).toBeTruthy();
-    expect(auth.user.role).toBe('owner');
-    const token: string = auth.token;
+    const { rows: postPending } = await queryDb('SELECT id FROM pending_registrations WHERE lower(email) = $1', [OWNER_EMAIL]);
+    expect(postPending).toHaveLength(0);
 
     // 3. /auth/me works with the JWT
     const meRes = await get(request, '/api/v1/auth/me', token);
@@ -191,6 +198,8 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     expect(reg.status(), await reg.text()).toBe(202);
     const body = await reg.json();
     expect(body.verificationToken).toBeTruthy();
+    const { rows: preUsers } = await queryDb('SELECT id FROM users WHERE lower(email) = $1', [email]);
+    expect(preUsers).toHaveLength(0);
 
     expect(await setKnownOtp(email, '123456')).toBeGreaterThan(0);
     const auth = await verifyOtp(request, body.verificationToken);
@@ -244,6 +253,20 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     const reg = await regRes.json();
     expect(reg.verificationToken).toBeTruthy();
 
+    // No user row before OTP verified
+    const { rows: preRows } = await queryDb('SELECT id FROM users WHERE lower(email) = $1', [CUSTOMER_EMAIL]);
+    expect(preRows).toHaveLength(0);
+    const { rows: pendingRows } = await queryDb('SELECT phone FROM pending_registrations WHERE lower(email) = $1', [CUSTOMER_EMAIL]);
+    expect(pendingRows).toHaveLength(1);
+    expect(pendingRows[0].phone).toBe('9876543210');
+
+    // Verify OTP creates customer user (LEFT JOIN fix)
+    expect(await setKnownOtp(CUSTOMER_EMAIL, '123456')).toBeGreaterThan(0);
+    const auth = await verifyOtp(request, reg.verificationToken);
+    expect(auth.token).toBeTruthy();
+    expect(auth.user.role).toBe('customer');
+    expect(auth.user.salonId).toBeUndefined();
+
     const { rows } = await queryDb(
       `SELECT id, role, salon_id, phone, email_verified_at FROM users WHERE lower(email) = $1`,
       [CUSTOMER_EMAIL]
@@ -252,13 +275,6 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     expect(rows[0].role).toBe('customer');
     expect(rows[0].salon_id).toBeNull();
     expect(rows[0].phone).toBe('9876543210');
-
-    // Verify OTP for customer (LEFT JOIN fix)
-    expect(await setKnownOtp(CUSTOMER_EMAIL, '123456')).toBeGreaterThan(0);
-    const auth = await verifyOtp(request, reg.verificationToken);
-    expect(auth.token).toBeTruthy();
-    expect(auth.user.role).toBe('customer');
-    expect(auth.user.salonId).toBeUndefined();
 
     // Customer /auth/me does not 500 with null salon_id
     const meRes = await get(request, '/api/v1/auth/me', auth.token);

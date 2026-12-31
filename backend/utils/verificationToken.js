@@ -7,12 +7,13 @@ const OPTIONS = {
   audience: 'salondesk-otp',
 };
 
-function signVerificationToken(user) {
+function signVerificationToken(user, options = {}) {
   return jwt.sign(
     {
       sub: String(user.id),
       email: user.email,
       purpose: 'verify_email',
+      ...(options.pending ? { pending: true } : {}),
     },
     config.jwt.secret,
     {
