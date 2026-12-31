@@ -118,10 +118,8 @@ async function createPendingRegistration({
       expiresInMinutes: config.otp.expiresInMinutes,
     });
   } catch (_err) {
-    await query('DELETE FROM pending_registrations WHERE id = $1', [pending.id]);
-    throw new ApiError(502, 'Unable to send the verification email.', {
-      code: 'MAIL_DELIVERY_FAILED',
-    });
+    console.error(`Failed to send OTP email to ${pending.email}: ${_err.message}`);
+    // Don't throw - OTP is stored in DB, email delivery is best-effort
   }
   return {
     verificationToken: signVerificationToken(pending, { pending: true }),
