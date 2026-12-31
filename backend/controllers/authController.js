@@ -255,9 +255,8 @@ async function issueOtp(userId, email, salonName, executor = query) {
       expiresInMinutes: config.otp.expiresInMinutes,
     });
   } catch (err) {
-    throw new ApiError(502, 'Unable to send the verification email.', {
-      code: 'MAIL_DELIVERY_FAILED',
-    });
+    console.error(`Failed to send OTP email to ${email}: ${err.message}`);
+    // Don't throw - OTP is stored in DB, email sending is best-effort
   }
 }
 
