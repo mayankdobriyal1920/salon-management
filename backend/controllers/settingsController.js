@@ -228,7 +228,7 @@ async function updateProfile(req, res) {
     const lng = cur[0]?.longitude != null ? Number(cur[0].longitude) : null;
     if (lat != null && lng != null) {
       await query(
-        `UPDATE salons SET location = ST_SetSRID(ST_MakePoint($1, $2), 4326),
+        `UPDATE salons SET location = ST_SetSRID(ST_MakePoint($1::double precision, $2::double precision), 4326),
           updated_at = now() WHERE id = $3`,
         [lng, lat, salon],
       );

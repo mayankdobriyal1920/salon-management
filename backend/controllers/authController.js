@@ -28,7 +28,7 @@ function publicUser(user) {
   const salonAddress = parts.filter(Boolean).join(', ');
   return {
     id: String(user.id),
-    salonId: String(user.salon_id),
+    salonId: user.salon_id != null ? String(user.salon_id) : undefined,
     salonName: user.salon_name,
     salonLogoUrl: user.salon_logo_url || user.logo_url || undefined,
     salonAddress: salonAddress || undefined,
@@ -106,7 +106,7 @@ async function assertResendAllowed(userId) {
 async function findUserById(userId) {
   const { rows } = await query(
     `SELECT u.*, s.name AS salon_name
-       FROM users u JOIN salons s ON s.id = u.salon_id
+       FROM users u LEFT JOIN salons s ON s.id = u.salon_id
       WHERE u.id = $1`,
     [userId]
   );
@@ -141,8 +141,10 @@ async function register(req, res) {
     const salonResult = await client.query(
       `INSERT INTO salons
          (name, address, city, state, pincode, latitude, longitude, location)
-       VALUES ($1, $2, $3, $4, $5, $6, $7,
-          ST_SetSRID(ST_MakePoint($7, $6), 4326))
+       VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric,
+          CASE WHEN $6 IS NOT NULL AND $7 IS NOT NULL
+            THEN ST_SetSRID(ST_MakePoint($7::double precision, $6::double precision), 4326)
+            ELSE NULL END)
        RETURNING id`,
       [
         input.salonName,
@@ -473,11 +475,13 @@ async function login(req, res) {
 // Includes onboarding completion so the client can gate the onboarding flow:
 // a salon must finish onboarding before reaching the dashboard or subscription.
 async function me(req, res) {
-  const { rows } = await query(
-    `SELECT s.onboarding_completed_at IS NOT NULL AS onboarding_complete
-       FROM salons s WHERE s.id = $1`,
-    [req.user.salon_id]
-  );
+  const { rows } = req.user.salon_id != null
+    ? await query(
+        `SELECT s.onboarding_completed_at IS NOT NULL AS onboarding_complete
+           FROM salons s WHERE s.id = $1`,
+        [req.user.salon_id]
+      )
+    : { rows: [] };
   res.json({
     user: publicUser(req.user),
     onboardingComplete: Boolean(rows[0]?.onboarding_complete),

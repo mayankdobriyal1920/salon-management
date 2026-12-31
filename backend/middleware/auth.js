@@ -38,7 +38,7 @@ async function requireAuth(req, _res, next) {
               s.logo_url AS salon_logo_url,
               s.address AS salon_address, s.city AS salon_city, s.state AS salon_state
          FROM users u
-         JOIN salons s ON s.id = u.salon_id
+         LEFT JOIN salons s ON s.id = u.salon_id
         WHERE u.id = $1`,
       [userId]
     );
