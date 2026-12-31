@@ -186,7 +186,8 @@ async function updateProfile(req, res) {
       buffer: req.file.buffer,
       mimeType: req.file.mimetype,
     });
-    logoUrl = uploaded.url;
+    // uploadImage() returns the public URL string directly (not {url, key}).
+    logoUrl = uploaded;
   }
 
   const sets = [];

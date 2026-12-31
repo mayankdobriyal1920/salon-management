@@ -19,17 +19,30 @@ app.use('/api', (_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   next();
 });
+// Body parsers must skip multipart/form-data requests so multer (image upload)
+// can parse the body itself. Express 5 body-parser reads the stream eagerly,
+// which would leave nothing for multer to consume on file-upload routes.
+function skipMultipart(handler) {
+  return (req, res, next) => {
+    const ct = req.headers['content-type'] || '';
+    if (ct.startsWith('multipart/')) return next();
+    handler(req, res, next);
+  };
+}
+
 // Keep the exact bytes of every JSON body so the Paddle webhook can verify
 // its HMAC signature. req.rawBody is only used by that one endpoint.
 app.use(
-  express.json({
-    limit: '1mb',
-    verify: (req, _res, buf) => {
-      req.rawBody = Buffer.from(buf);
-    },
-  })
+  skipMultipart(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        req.rawBody = Buffer.from(buf);
+      },
+    })
+  )
 );
-app.use(express.urlencoded({ extended: true }));
+app.use(skipMultipart(express.urlencoded({ extended: true })));
 app.use(requestLogger);
 
 // --- Routes ---

@@ -273,6 +273,11 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       setRemoveLogo(false);
       if (result.profile.logoUrl) setLogoPreview(result.profile.logoUrl);
       else setLogoPreview("");
+
+      // After a successful image upload, refresh all settings so the salon name
+      // (and any other changed fields) are reloaded from the API.
+      const refreshed = await apiFetch<SettingsData>("/api/v1/settings");
+      setData((current) => ({ ...current, profile: refreshed.profile }));
     }, "Salon profile saved.");
   }
 
