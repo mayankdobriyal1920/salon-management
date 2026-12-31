@@ -21,6 +21,7 @@ type OtpModalProps = {
   verificationToken: string;
   onVerified: (session: AuthResponse) => void;
   onClose: () => void;
+  backLabel?: string;
 };
 
 const RESEND_SECONDS = 60;
@@ -31,6 +32,7 @@ export function OtpModal({
   verificationToken,
   onVerified,
   onClose,
+  backLabel = "← Back",
 }: OtpModalProps) {
   const [digits, setDigits] = useState<string[]>(emptyDigits);
   const [error, setError] = useState("");
@@ -187,7 +189,7 @@ export function OtpModal({
         </div>
 
         <button className="otp-close" type="button" onClick={onClose}>
-          ← Back to sign up
+          {backLabel}
         </button>
       </div>
     </div>

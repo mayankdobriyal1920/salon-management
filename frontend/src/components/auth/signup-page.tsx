@@ -211,6 +211,7 @@ export function SignupPage() {
         email={otp.email}
         verificationToken={otp.verificationToken}
         onClose={() => setOtp(null)}
+        backLabel="← Back to sign up"
         onVerified={(session) => {
           saveSession(session);
           router.push("/onboarding");

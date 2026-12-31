@@ -173,6 +173,7 @@ export function LoginPage() {
         email={otp.email}
         verificationToken={otp.verificationToken}
         onClose={() => setOtp(null)}
+        backLabel="← Back to login"
         onVerified={(session) => {
           saveSession(session);
           router.push("/dashboard");
