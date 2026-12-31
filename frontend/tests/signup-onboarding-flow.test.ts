@@ -32,7 +32,7 @@ const SALON_SETUP = {
   city: 'Pune',
   address: '123 Test Road, Kothrud',
   pincode: '411038',
-  phone: '+91 98765 43210',
+  phone: '9876543210',
   email: 'hello@playwrightsalon.in',
   staff: '5 – 10',
   chairs: '4',

@@ -27,12 +27,14 @@ function Field({
   icon: Icon,
   required,
   cols,
+  error,
   children,
 }: {
   label: string;
   icon: LucideIcon;
   required?: boolean;
   cols?: number;
+  error?: string;
   children: ReactNode;
 }) {
   return (
@@ -41,42 +43,113 @@ function Field({
       style={cols ? ({ "--cols": cols } as CSSProperties) : undefined}
     >
       {label} {required && <b>*</b>}
-      <span className="ss-control">
+      <span className="ss-control" style={error ? { borderColor: "#b91c1c" } : undefined}>
         <Icon aria-hidden="true" />
         {children}
       </span>
+      {error && <span className="ss-error" style={{ display: "block", marginTop: 4 }}>{error}</span>}
     </label>
   );
 }
 
+type FormState = {
+  salonName: string;
+  salonType: string;
+  category: string;
+  gstType: string;
+  country: string;
+  state: string;
+  city: string;
+  address: string;
+  pincode: string;
+  phone: string;
+  email: string;
+  staff: string;
+  chairs: string;
+  workingDays: string;
+  opening: string;
+  closing: string;
+};
+
+const EMPTY_FORM: FormState = {
+  salonName: "",
+  salonType: "",
+  category: "",
+  gstType: "",
+  country: "",
+  state: "",
+  city: "",
+  address: "",
+  pincode: "",
+  phone: "",
+  email: "",
+  staff: "",
+  chairs: "",
+  workingDays: "",
+  opening: "",
+  closing: "",
+};
+
+type FormErrors = Partial<Record<keyof FormState, string>>;
+
+const SALON_TYPES = ["Unisex Salon", "Men's Salon", "Women's Salon", "Spa"];
+const CATEGORIES = ["Hair, Beauty & Grooming", "Hair", "Beauty", "Spa"];
+const GST_TYPES = ["Registered (with GST)", "Unregistered"];
+const COUNTRIES = ["India", "Singapore", "United States"];
+const STATES = ["Maharashtra", "Delhi", "Karnataka", "Uttar Pradesh"];
+const CITIES = ["Pune", "Mumbai", "Delhi", "Bengaluru"];
+const STAFF_OPTIONS = ["1 – 4", "5 – 10", "11 – 20", "21+"];
+const CHAIR_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+const WORKING_DAY_OPTIONS = ["Mon – Sun", "Mon – Fri", "Mon – Sat"];
+const OPEN_OPTIONS = ["08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM"];
+const CLOSE_OPTIONS = ["06:00 PM", "07:00 PM", "08:00 PM", "09:00 PM", "10:00 PM"];
+
+function to24h(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(value.trim());
+  if (!match) return null;
+  const h = Number(match[1]) % 12;
+  return (h + (match[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(match[2]);
+}
+
+function validate(form: FormState): FormErrors {
+  const errors: FormErrors = {};
+  if (form.salonName.trim().length < 2) errors.salonName = "Enter your salon name.";
+  if (!SALON_TYPES.includes(form.salonType)) errors.salonType = "Select a salon type.";
+  if (!CATEGORIES.includes(form.category)) errors.category = "Select a business category.";
+  if (form.gstType && !GST_TYPES.includes(form.gstType)) errors.gstType = "Select a valid GST type.";
+  if (!form.country) errors.country = "Select a country.";
+  if (!form.state) errors.state = "Select a state.";
+  if (!form.city) errors.city = "Select a city.";
+  if (form.address.trim().length < 5) errors.address = "Enter your full salon address.";
+  if (!/^\d{6}$/.test(form.pincode.trim())) errors.pincode = "Enter a valid 6-digit pincode.";
+  if (!/^\d{10}$/.test(form.phone.trim())) errors.phone = "Enter a valid 10-digit mobile number.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errors.email = "Enter a valid business email.";
+  if (!form.staff) errors.staff = "Select number of staff.";
+  if (!form.chairs) errors.chairs = "Select number of service chairs.";
+  if (!form.workingDays) errors.workingDays = "Select working days.";
+  const open = to24h(form.opening);
+  const close = to24h(form.closing);
+  if (open === null) errors.opening = "Select an opening time.";
+  if (close === null) errors.closing = "Select a closing time.";
+  if (open !== null && close !== null && close <= open) errors.closing = "Closing time must be after opening time.";
+  return errors;
+}
+
 export function SalonSetupPage() {
   const router = useRouter();
-  const [form, setForm] = useState({
-    salonName: "Elite Unisex Salon",
-    salonType: "Unisex Salon",
-    category: "Hair, Beauty & Grooming",
-    gstType: "Registered (with GST)",
-    country: "India",
-    state: "Maharashtra",
-    city: "Pune",
-    address: "Shop No. 12, phoenix Market, Kothrud, Pune – 411038",
-    pincode: "411038",
-    phone: "+91 98765 43210",
-    email: "hello@eliteunisexsalon.in",
-    staff: "5 – 10",
-    chairs: "4",
-    workingDays: "Mon – Sun",
-    opening: "10:00 AM",
-    closing: "09:00 PM",
-  });
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [errors, setErrors] = useState<FormErrors>({});
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [latitude, setLatitude] = useState<string | null>(null);
   const [longitude, setLongitude] = useState<string | null>(null);
   const [locationFetching, setLocationFetching] = useState(false);
 
-  function set(key: keyof typeof form, value: string) {
-    setForm((current) => ({ ...current, [key]: value }));
+  function set(key: keyof FormState, value: string) {
+    const next = value;
+    setForm((current) => ({ ...current, [key]: next }));
+    setErrors((current) => ({ ...current, [key]: undefined }));
+    setError("");
   }
 
   async function detectLocation() {
@@ -100,7 +173,7 @@ export function SalonSetupPage() {
       setLatitude(lat);
       setLongitude(lng);
       setStatus("Location detected. You can edit the address below.");
-      // Best-effort reverse geocoding to prefill city/state/pincode.
+      // Best-effort reverse geocoding to fill city/state/pincode.
       try {
         const res = await fetch(
           `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
@@ -132,33 +205,10 @@ export function SalonSetupPage() {
     event.preventDefault();
     setError("");
     setStatus("");
-    const requiredKeys: (keyof typeof form)[] = [
-      "salonName",
-      "salonType",
-      "category",
-      "country",
-      "state",
-      "city",
-      "address",
-      "pincode",
-      "phone",
-      "email",
-      "staff",
-      "chairs",
-      "workingDays",
-      "opening",
-    ];
-    const missing = requiredKeys.filter((key) => !form[key].trim());
-    if (missing.length > 0) {
-      setError("Please complete all required fields.");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      setError("Enter a valid business email address.");
-      return;
-    }
-    if (!/^\d{6}$/.test(form.pincode)) {
-      setError("Pincode must be 6 digits.");
+    const nextErrors = validate(form);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setError("Please fix the highlighted fields.");
       return;
     }
 
@@ -169,6 +219,11 @@ export function SalonSetupPage() {
           method: "POST",
           body: JSON.stringify({
             ...form,
+            salonName: form.salonName.trim(),
+            address: form.address.trim(),
+            pincode: form.pincode.trim(),
+            phone: form.phone.trim(),
+            email: form.email.trim(),
             timezone: "Asia/Kolkata",
             latitude: latitude ? Number(latitude) : undefined,
             longitude: longitude ? Number(longitude) : undefined,
@@ -236,43 +291,43 @@ export function SalonSetupPage() {
             <i>1</i>Salon Information
           </h2>
           <div className="ss-fields" style={{ "--cols": 2 } as CSSProperties}>
-            <Field label="Salon Name" icon={Store} required>
+            <Field label="Salon Name" icon={Store} required error={errors.salonName}>
               <input
                 value={form.salonName}
                 onChange={(event) => set("salonName", event.target.value)}
+                placeholder="e.g. Elite Unisex Salon"
+                aria-invalid={Boolean(errors.salonName)}
               />
             </Field>
-            <Field label="Salon Type" icon={Scissors} required>
+            <Field label="Salon Type" icon={Scissors} required error={errors.salonType}>
               <select
                 value={form.salonType}
                 onChange={(event) => set("salonType", event.target.value)}
+                aria-invalid={Boolean(errors.salonType)}
               >
-                <option>Unisex Salon</option>
-                <option>Men’s Salon</option>
-                <option>Women’s Salon</option>
-                <option>Spa</option>
+                <option value="">Select salon type</option>
+                {SALON_TYPES.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
           </div>
           <div className="ss-fields" style={{ "--cols": 2 } as CSSProperties}>
-            <Field label="Business Category" icon={Grid2x2} required>
+            <Field label="Business Category" icon={Grid2x2} required error={errors.category}>
               <select
                 value={form.category}
                 onChange={(event) => set("category", event.target.value)}
+                aria-invalid={Boolean(errors.category)}
               >
-                <option>Hair, Beauty &amp; Grooming</option>
-                <option>Hair</option>
-                <option>Beauty</option>
-                <option>Spa</option>
+                <option value="">Select category</option>
+                {CATEGORIES.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="GST Type" icon={FileText}>
+            <Field label="GST Type" icon={FileText} error={errors.gstType}>
               <select
                 value={form.gstType}
                 onChange={(event) => set("gstType", event.target.value)}
               >
-                <option>Registered (with GST)</option>
-                <option>Unregistered</option>
+                <option value="">Select GST type</option>
+                {GST_TYPES.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
           </div>
@@ -301,66 +356,76 @@ export function SalonSetupPage() {
             </div>
           </div>
           <div className="ss-fields" style={{ "--cols": 3 } as CSSProperties}>
-            <Field label="Country" icon={MapPin} required>
+            <Field label="Country" icon={MapPin} required error={errors.country}>
               <select
                 value={form.country}
                 onChange={(event) => set("country", event.target.value)}
+                aria-invalid={Boolean(errors.country)}
               >
-                <option>India</option>
-                <option>Singapore</option>
-                <option>United States</option>
+                <option value="">Select country</option>
+                {COUNTRIES.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="State" icon={MapPin} required>
+            <Field label="State" icon={MapPin} required error={errors.state}>
               <select
                 value={form.state}
                 onChange={(event) => set("state", event.target.value)}
+                aria-invalid={Boolean(errors.state)}
               >
-                <option>Maharashtra</option>
-                <option>Delhi</option>
-                <option>Karnataka</option>
-                <option>Uttar Pradesh</option>
+                <option value="">Select state</option>
+                {STATES.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="City" icon={Building2} required>
+            <Field label="City" icon={Building2} required error={errors.city}>
               <select
                 value={form.city}
                 onChange={(event) => set("city", event.target.value)}
+                aria-invalid={Boolean(errors.city)}
               >
-                <option>Pune</option>
-                <option>Mumbai</option>
-                <option>Delhi</option>
-                <option>Bengaluru</option>
+                <option value="">Select city</option>
+                {CITIES.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
           </div>
           <div className="ss-fields" style={{ "--cols": 1 } as CSSProperties}>
-            <Field label="Full Address" icon={MapPin} required>
+            <Field label="Full Address" icon={MapPin} required error={errors.address}>
               <input
                 value={form.address}
                 onChange={(event) => set("address", event.target.value)}
+                placeholder="Enter full salon address"
+                aria-invalid={Boolean(errors.address)}
               />
             </Field>
           </div>
           <div className="ss-fields" style={{ "--cols": 3 } as CSSProperties}>
-            <Field label="Pincode" icon={FileText} required>
+            <Field label="Pincode" icon={FileText} required error={errors.pincode}>
               <input
                 value={form.pincode}
-                onChange={(event) => set("pincode", event.target.value)}
+                onChange={(event) => set("pincode", event.target.value.replace(/\D/g, "").slice(0, 6))}
+                maxLength={6}
+                inputMode="numeric"
+                placeholder="6-digit pincode"
+                aria-invalid={Boolean(errors.pincode)}
               />
             </Field>
-            <Field label="Business Phone / Mobile" icon={Phone} required>
+            <Field label="Business Phone / Mobile" icon={Phone} required error={errors.phone}>
               <input
                 type="tel"
                 value={form.phone}
-                onChange={(event) => set("phone", event.target.value)}
+                onChange={(event) => set("phone", event.target.value.replace(/\D/g, "").slice(0, 10))}
+                maxLength={10}
+                inputMode="numeric"
+                placeholder="10-digit mobile number"
+                aria-invalid={Boolean(errors.phone)}
               />
             </Field>
-            <Field label="Business Email" icon={Mail} required>
+            <Field label="Business Email" icon={Mail} required error={errors.email}>
               <input
                 type="email"
                 value={form.email}
                 onChange={(event) => set("email", event.target.value)}
+                placeholder="salon@example.com"
+                aria-invalid={Boolean(errors.email)}
               />
             </Field>
           </div>
@@ -371,71 +436,68 @@ export function SalonSetupPage() {
             <i>3</i>Business Setup
           </h2>
           <div className="ss-fields" style={{ "--cols": 3 } as CSSProperties}>
-            <Field label="Number of Staff" icon={Users} required>
+            <Field label="Number of Staff" icon={Users} required error={errors.staff}>
               <select
                 value={form.staff}
                 onChange={(event) => set("staff", event.target.value)}
+                aria-invalid={Boolean(errors.staff)}
               >
-                <option>5 – 10</option>
-                <option>1 – 4</option>
-                <option>11 – 20</option>
-                <option>21+</option>
+                <option value="">Select staff count</option>
+                {STAFF_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="Number of Service Chairs" icon={Armchair} required>
+            <Field label="Number of Service Chairs" icon={Armchair} required error={errors.chairs}>
               <select
                 value={form.chairs}
                 onChange={(event) => set("chairs", event.target.value)}
+                aria-invalid={Boolean(errors.chairs)}
               >
-                {["4", "1", "2", "3", "5", "6", "7", "8", "9", "10"].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
+                <option value="">Select chairs</option>
+                {CHAIR_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="Working Days" icon={CalendarDays} required>
+            <Field label="Working Days" icon={CalendarDays} required error={errors.workingDays}>
               <select
                 value={form.workingDays}
                 onChange={(event) => set("workingDays", event.target.value)}
+                aria-invalid={Boolean(errors.workingDays)}
               >
-                <option>Mon – Sun</option>
-                <option>Mon – Fri</option>
-                <option>Mon – Sat</option>
+                <option value="">Select working days</option>
+                {WORKING_DAY_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
           </div>
           <div className="ss-hours">
             <label className="ss-field">
               Business Hours <b>*</b>
-              <span className="ss-control">
+              <span className="ss-control" style={errors.opening ? { borderColor: "#b91c1c" } : undefined}>
                 <Clock aria-hidden="true" />
                 <select
                   value={form.opening}
                   onChange={(event) => set("opening", event.target.value)}
+                  aria-invalid={Boolean(errors.opening)}
                 >
-                  {["10:00 AM", "08:00 AM", "09:00 AM", "11:00 AM", "12:00 PM"].map(
-                    (time) => (
-                      <option key={time}>{time}</option>
-                    ),
-                  )}
+                  <option value="">Opening time</option>
+                  {OPEN_OPTIONS.map((time) => <option key={time}>{time}</option>)}
                 </select>
               </span>
+              {errors.opening && <span className="ss-error" style={{ display: "block", marginTop: 4 }}>{errors.opening}</span>}
             </label>
             <span className="ss-dash">–</span>
             <label className="ss-field">
               &nbsp;
-              <span className="ss-control">
+              <span className="ss-control" style={errors.closing ? { borderColor: "#b91c1c" } : undefined}>
                 <Clock aria-hidden="true" />
                 <select
                   value={form.closing}
                   onChange={(event) => set("closing", event.target.value)}
+                  aria-invalid={Boolean(errors.closing)}
                 >
-                  {["09:00 PM", "06:00 PM", "07:00 PM", "08:00 PM", "10:00 PM"].map(
-                    (time) => (
-                      <option key={time}>{time}</option>
-                    ),
-                  )}
+                  <option value="">Closing time</option>
+                  {CLOSE_OPTIONS.map((time) => <option key={time}>{time}</option>)}
                 </select>
               </span>
+              {errors.closing && <span className="ss-error" style={{ display: "block", marginTop: 4 }}>{errors.closing}</span>}
             </label>
           </div>
         </section>

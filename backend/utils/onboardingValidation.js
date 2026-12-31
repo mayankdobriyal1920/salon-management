@@ -131,9 +131,8 @@ function validateSalonSetup(body = {}, variant = 'salon') {
   if (!address || address.length > 500) fieldErrors.address = 'Full address is required.';
   if (!/^[A-Za-z0-9][A-Za-z0-9 -]{2,11}$/.test(pincode))
     fieldErrors.pincode = 'Enter a valid pincode.';
-  const phoneDigits = phone.replace(/\D/g, '');
-  if (!/^\+?[0-9() -]+$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15)
-    fieldErrors.phone = 'Enter a valid phone number.';
+  if (!/^\d{10}$/.test(phone))
+    fieldErrors.phone = 'Enter a valid 10-digit mobile number.';
   if (!EMAIL_RE.test(email) || email.length > 254)
     fieldErrors.email = 'Enter a valid business email.';
   if (!staff || staff.length > 40) fieldErrors.staff = 'Number of staff is required.';

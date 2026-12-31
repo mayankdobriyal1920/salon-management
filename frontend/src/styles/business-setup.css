@@ -164,7 +164,8 @@
 .bs-back { border-color: #dcd9ea; font-size: 20px; padding: 13px 26px; }
 .bs-icon { width: 40px; height: 40px; flex: none; vertical-align: middle; }
 .bs-status { font-size: 14px; color: #7020b7; min-height: 18px; }
-.bs-error { color: #b91c1c; font-size: 14px; }
+.bs-error { color: #b91c1c; font-size: 14px; margin: 4px 0; }
+.bs-note { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #596579; }
 
 @media (min-width: 1400px) {
   .bs-layout { min-height: 100vh; }

@@ -9,85 +9,39 @@ import {
   DoorOpen,
   FileText,
   Info,
-  Plus,
   Rocket,
-  Scissors,
   Settings2,
   Tag,
   Users,
-  X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { ApiRequestError, apiFetch } from "@/lib/auth-client";
 import "../../styles/business-setup.css";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const CURRENCIES = ["INR (₹)", "USD ($)", "SGD ($)", "EUR (€)"] as const;
 
-// Starter service lists by salon type, each with an editable price in INR.
-// These are suggestions only — the owner can edit, add or remove before saving.
-// No sales are created during onboarding.
-const STARTER_SERVICES_BY_TYPE: Record<string, Array<{ name: string; price: number }>> = {
-  "Men's Salon": [
-    { name: "Hair Cut", price: 150 },
-    { name: "Beard Trim", price: 100 },
-    { name: "Hair Colour", price: 300 },
-    { name: "Head Massage", price: 200 },
-  ],
-  "Women's Salon": [
-    { name: "Haircut", price: 250 },
-    { name: "Facial", price: 500 },
-    { name: "Hair Spa", price: 800 },
-    { name: "Hair Colour", price: 400 },
-    { name: "Waxing", price: 300 },
-  ],
-  Spa: [
-    { name: "Massage", price: 1000 },
-    { name: "Facial", price: 800 },
-    { name: "Body Scrub", price: 1200 },
-    { name: "Hair Spa", price: 900 },
-  ],
-  // Default: Unisex Salon
-  "Unisex Salon": [
-    { name: "Hair Cut (Men)", price: 150 },
-    { name: "Hair Cut (Women)", price: 300 },
-    { name: "Beard Trim", price: 100 },
-    { name: "Facial", price: 500 },
-    { name: "Hair Spa", price: 800 },
-  ],
-};
-
-function starterServicesFor(salonType: string): Array<{ name: string; price: number }> {
-  return STARTER_SERVICES_BY_TYPE[salonType] ?? STARTER_SERVICES_BY_TYPE["Unisex Salon"];
-}
+type FormErrors = Record<string, string>;
 
 export function BusinessSetupPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const salonTypeFromUrl = searchParams.get("salonType") ?? "Unisex Salon";
-  const starter = starterServicesFor(salonTypeFromUrl);
+  useSearchParams();
 
-  const [days, setDays] = useState<Set<string>>(
-    () => new Set(["Mon", "Tue", "Wed", "Thu", "Fri"]),
-  );
-  const [opening, setOpening] = useState("10:00");
-  const [closing, setClosing] = useState("21:00");
-  const [totalStaff, setTotalStaff] = useState("8");
-  const [chairs, setChairs] = useState("4");
-  const [washStations, setWashStations] = useState("2");
-  const [rooms, setRooms] = useState("1");
-  // Each service has an editable name and price (₹).
-  const [services, setServices] = useState<{ name: string; price: number }[]>(
-    starter.map((s) => ({ name: s.name, price: s.price })),
-  );
-  const [newService, setNewService] = useState("");
-  const [newServicePrice, setNewServicePrice] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [currency, setCurrency] = useState("INR (₹)");
-  const [prefix, setPrefix] = useState("SD");
-  const [gst, setGst] = useState(true);
+  const [days, setDays] = useState<Set<string>>(() => new Set());
+  const [opening, setOpening] = useState("");
+  const [closing, setClosing] = useState("");
+  const [totalStaff, setTotalStaff] = useState("");
+  const [chairs, setChairs] = useState("");
+  const [washStations, setWashStations] = useState("");
+  const [rooms, setRooms] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [prefix, setPrefix] = useState("");
+  const [gst, setGst] = useState(false);
   const [inventory, setInventory] = useState(false);
+  const [errors, setErrors] = useState<FormErrors>({});
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   function toggleDay(day: string) {
     setDays((current) => {
@@ -96,34 +50,45 @@ export function BusinessSetupPage() {
       else next.add(day);
       return next;
     });
+    setErrors((current) => ({ ...current, workingDays: "" }));
   }
 
-  function addService() {
-    const name = newService.trim();
-    const price = Number(newServicePrice);
-    if (!name) return;
-    if (!services.some((s) => s.name === name)) {
-      setServices((current) => [...current, { name, price: Number.isFinite(price) ? price : 0 }]);
-    }
-    setNewService("");
-    setNewServicePrice("");
-    setAdding(false);
+  function clearError(key: string) {
+    setErrors((current) => ({ ...current, [key]: "" }));
+    setError("");
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setStatus("");
-    if (days.size === 0) {
-      setError("Please select at least one working day.");
+    const next: FormErrors = {};
+    if (days.size === 0) next.workingDays = "Select at least one working day.";
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(opening)) next.opening = "Select an opening time.";
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(closing)) next.closing = "Select a closing time.";
+    if (!next.opening && !next.closing && closing <= opening) next.closing = "Closing time must be after opening time.";
+
+    const staffNum = Number(totalStaff);
+    const chairsNum = Number(chairs);
+    const washNum = washStations === "" ? 0 : Number(washStations);
+    const roomsNum = rooms === "" ? 0 : Number(rooms);
+
+    if (!Number.isInteger(staffNum) || staffNum < 1) next.totalStaff = "Enter total staff (at least 1).";
+    if (!Number.isInteger(chairsNum) || chairsNum < 1) next.serviceChairs = "Enter service chairs (at least 1).";
+    if (!Number.isInteger(washNum) || washNum < 0) next.washStations = "Enter a valid number.";
+    if (!Number.isInteger(roomsNum) || roomsNum < 0) next.serviceRooms = "Enter a valid number.";
+    if (!CURRENCIES.includes(currency as (typeof CURRENCIES)[number])) next.currency = "Select a currency.";
+    if (!/^[A-Z0-9]{1,10}$/.test(prefix.trim().toUpperCase())) next.invoicePrefix = "Prefix must be 1–10 letters or digits.";
+
+    setErrors(next);
+    if (Object.keys(next).length > 0) {
+      setError("Please fix the highlighted fields.");
       return;
     }
-    if (!prefix.trim()) {
-      setError("Invoice number prefix is required.");
-      return;
-    }
+
     void (async () => {
       try {
+        setSubmitting(true);
         setStatus("Saving business setup…");
         await apiFetch("/api/v1/onboarding/business-setup", {
           method: "POST",
@@ -131,11 +96,11 @@ export function BusinessSetupPage() {
             workingDays: [...days],
             opening,
             closing,
-            totalStaff: Number(totalStaff),
-            serviceChairs: Number(chairs),
-            washStations: Number(washStations),
-            serviceRooms: Number(rooms),
-            services: services.map((s) => ({ name: s.name, price: s.price })),
+            totalStaff: staffNum,
+            serviceChairs: chairsNum,
+            washStations: washNum,
+            serviceRooms: roomsNum,
+            services: [],
             currency,
             invoicePrefix: prefix.trim(),
             gstBilling: gst,
@@ -149,6 +114,8 @@ export function BusinessSetupPage() {
           return;
         }
         setError(cause instanceof Error ? cause.message : "Unable to save setup.");
+      } finally {
+        setSubmitting(false);
       }
     })();
   }
@@ -180,7 +147,7 @@ export function BusinessSetupPage() {
           <br />
           salon business
         </h1>
-        <p>Set up your services, staff, working hours and basic preferences.</p>
+        <p>Set up your working hours, staff, resources and basic preferences.</p>
         <div
           className="bs-photo"
           role="img"
@@ -197,14 +164,14 @@ export function BusinessSetupPage() {
         </div>
       </aside>
 
-      <form className="bs-main" onSubmit={handleSubmit}>
+      <form className="bs-main" onSubmit={handleSubmit} noValidate>
         <header className="bs-header">
           <div className="bs-gear">
             <Settings2 className="bs-icon" aria-hidden="true" />
           </div>
           <div>
             <h2>Business Setup</h2>
-            <p>Configure your salon operations, services and preferences.</p>
+            <p>Configure your salon operations and preferences.</p>
           </div>
         </header>
 
@@ -233,32 +200,35 @@ export function BusinessSetupPage() {
                 );
               })}
             </div>
+            {errors.workingDays && <p className="bs-error">{errors.workingDays}</p>}
             <div className="bs-label">
               Business Hours <span className="bs-req">*</span>
             </div>
             <div className="bs-hours">
-              <div className="bs-control">
+              <div className="bs-control" style={errors.opening ? { borderColor: "#b91c1c" } : undefined}>
                 <Clock className="bs-icon" aria-hidden="true" />
                 <input
                   type="time"
                   value={opening}
-                  onChange={(event) => setOpening(event.target.value)}
+                  onChange={(event) => { setOpening(event.target.value); clearError("opening"); }}
                   aria-label="Opening time"
                   required
                 />
               </div>
               <b>to</b>
-              <div className="bs-control">
+              <div className="bs-control" style={errors.closing ? { borderColor: "#b91c1c" } : undefined}>
                 <Clock className="bs-icon" aria-hidden="true" />
                 <input
                   type="time"
                   value={closing}
-                  onChange={(event) => setClosing(event.target.value)}
+                  onChange={(event) => { setClosing(event.target.value); clearError("closing"); }}
                   aria-label="Closing time"
                   required
                 />
               </div>
             </div>
+            {errors.opening && <p className="bs-error">{errors.opening}</p>}
+            {errors.closing && <p className="bs-error">{errors.closing}</p>}
           </section>
 
           <section className="bs-panel">
@@ -271,33 +241,39 @@ export function BusinessSetupPage() {
                 <label htmlFor="bs-total-staff">
                   Total Staff <span className="bs-req">*</span>
                 </label>
-                <div className="bs-control">
+                <div className="bs-control" style={errors.totalStaff ? { borderColor: "#b91c1c" } : undefined}>
                   <Users className="bs-icon" aria-hidden="true" />
                   <input
                     id="bs-total-staff"
                     type="number"
                     min="1"
+                    inputMode="numeric"
                     value={totalStaff}
-                    onChange={(event) => setTotalStaff(event.target.value)}
+                    onChange={(event) => { setTotalStaff(event.target.value); clearError("totalStaff"); }}
+                    placeholder="e.g. 8"
                     required
                   />
                 </div>
+                {errors.totalStaff && <p className="bs-error">{errors.totalStaff}</p>}
               </div>
               <div className="bs-field">
                 <label htmlFor="bs-chairs">
                   Service Chairs <span className="bs-req">*</span>
                 </label>
-                <div className="bs-control">
+                <div className="bs-control" style={errors.serviceChairs ? { borderColor: "#b91c1c" } : undefined}>
                   <Armchair className="bs-icon" aria-hidden="true" />
                   <input
                     id="bs-chairs"
                     type="number"
                     min="1"
+                    inputMode="numeric"
                     value={chairs}
-                    onChange={(event) => setChairs(event.target.value)}
+                    onChange={(event) => { setChairs(event.target.value); clearError("serviceChairs"); }}
+                    placeholder="e.g. 4"
                     required
                   />
                 </div>
+                {errors.serviceChairs && <p className="bs-error">{errors.serviceChairs}</p>}
               </div>
               <div className="bs-field">
                 <label htmlFor="bs-wash">Wash Stations</label>
@@ -307,10 +283,13 @@ export function BusinessSetupPage() {
                     id="bs-wash"
                     type="number"
                     min="0"
+                    inputMode="numeric"
                     value={washStations}
-                    onChange={(event) => setWashStations(event.target.value)}
+                    onChange={(event) => { setWashStations(event.target.value); clearError("washStations"); }}
+                    placeholder="0"
                   />
                 </div>
+                {errors.washStations && <p className="bs-error">{errors.washStations}</p>}
               </div>
               <div className="bs-field">
                 <label htmlFor="bs-rooms">
@@ -322,131 +301,20 @@ export function BusinessSetupPage() {
                     id="bs-rooms"
                     type="number"
                     min="0"
+                    inputMode="numeric"
                     value={rooms}
-                    onChange={(event) => setRooms(event.target.value)}
+                    onChange={(event) => { setRooms(event.target.value); clearError("serviceRooms"); }}
+                    placeholder="0"
                   />
                 </div>
+                {errors.serviceRooms && <p className="bs-error">{errors.serviceRooms}</p>}
               </div>
             </div>
           </section>
         </div>
 
         <div className="bs-bottom">
-          <section className="bs-panel">
-            <div className="bs-section-title">
-              <Scissors aria-hidden="true" />
-              Add Your Services
-            </div>
-            <p className="bs-desc">
-              Create the key services you offer. You can add more later in the system.
-            </p>
-            <div className="bs-service-list">
-              {services.map((service, index) => (
-                <div className="bs-service-row" key={index}>
-                  <input
-                    className="bs-control bs-service-name"
-                    value={service.name}
-                    onChange={(event) =>
-                      setServices((current) =>
-                        current.map((s, i) =>
-                          i === index ? { ...s, name: event.target.value.trim() } : s
-                        )
-                      )
-                    }
-                    placeholder="Service name"
-                    aria-label={`Service name ${index + 1}`}
-                  />
-                  <span className="bs-rupee">₹</span>
-                  <input
-                    className="bs-control bs-service-price"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={service.price}
-                    onChange={(event) =>
-                      setServices((current) =>
-                        current.map((s, i) =>
-                          i === index ? { ...s, price: Number(event.target.value) || 0 } : s
-                        )
-                      )
-                    }
-                    aria-label={`Price for ${service.name}`}
-                  />
-                  <button
-                    type="button"
-                    className="bs-remove"
-                    onClick={() =>
-                      setServices((current) => current.filter((_, i) => i !== index))
-                    }
-                    aria-label={`Remove ${service.name}`}
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-              {services.length === 0 && (
-                <p className="bs-empty">No services added yet. Add at least one service.</p>
-              )}
-            </div>
-            {adding ? (
-              <div style={{ display: "flex", gap: 8, marginLeft: 12 }}>
-                <input
-                  autoFocus
-                  className="bs-control bs-service-name"
-                  value={newService}
-                  onChange={(event) => setNewService(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      addService();
-                    }
-                    if (event.key === "Escape") {
-                      setAdding(false);
-                      setNewService("");
-                      setNewServicePrice("");
-                    }
-                  }}
-                  placeholder="Service name"
-                  aria-label="New service name"
-                />
-                <span className="bs-rupee">₹</span>
-                <input
-                  className="bs-control bs-service-price"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={newServicePrice}
-                  onChange={(event) => setNewServicePrice(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      addService();
-                    }
-                    if (event.key === "Escape") {
-                      setAdding(false);
-                      setNewService("");
-                      setNewServicePrice("");
-                    }
-                  }}
-                  placeholder="0"
-                  aria-label="Price"
-                />
-                <button type="button" className="bs-outline" onClick={addService}>
-                  Add
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="bs-outline bs-add"
-                onClick={() => setAdding(true)}
-              >
-                <Plus size={16} aria-hidden="true" /> Add Service
-              </button>
-            )}
-          </section>
-
-          <section className="bs-panel">
+          <section className="bs-panel" style={{ gridColumn: "1 / -1" }}>
             <div className="bs-section-title">
               <Tag aria-hidden="true" />
               Basic Preferences
@@ -457,33 +325,36 @@ export function BusinessSetupPage() {
                   <label htmlFor="bs-currency">
                     Currency <span className="bs-req">*</span>
                   </label>
-                  <div className="bs-control">
+                  <div className="bs-control" style={errors.currency ? { borderColor: "#b91c1c" } : undefined}>
                     <span>₹</span>
                     <select
                       id="bs-currency"
                       value={currency}
-                      onChange={(event) => setCurrency(event.target.value)}
+                      onChange={(event) => { setCurrency(event.target.value); clearError("currency"); }}
+                      required
                     >
-                      <option>INR (₹)</option>
-                      <option>USD ($)</option>
-                      <option>SGD ($)</option>
-                      <option>EUR (€)</option>
+                      <option value="">Select currency</option>
+                      {CURRENCIES.map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
                   </div>
+                  {errors.currency && <p className="bs-error">{errors.currency}</p>}
                 </div>
                 <div className="bs-field">
                   <label htmlFor="bs-prefix">
                     Invoice Number Prefix <span className="bs-req">*</span>
                   </label>
-                  <div className="bs-control">
+                  <div className="bs-control" style={errors.invoicePrefix ? { borderColor: "#b91c1c" } : undefined}>
                     <FileText className="bs-icon" aria-hidden="true" />
                     <input
                       id="bs-prefix"
                       value={prefix}
-                      onChange={(event) => setPrefix(event.target.value)}
+                      onChange={(event) => { setPrefix(event.target.value); clearError("invoicePrefix"); }}
+                      placeholder="e.g. SD"
+                      maxLength={10}
                       required
                     />
                   </div>
+                  {errors.invoicePrefix && <p className="bs-error">{errors.invoicePrefix}</p>}
                 </div>
               </div>
               <div className="bs-toggles">
@@ -516,33 +387,16 @@ export function BusinessSetupPage() {
           </section>
         </div>
 
-        <div className="bs-notice">
-          <span className="bs-purple">
-            <Info className="bs-icon" aria-hidden="true" />
-          </span>
-          <div>
-            <strong>You can customize everything later</strong>
-            <p>
-              Add more services, staff, branches, tax settings, inventory and other
-              advanced options from the dashboard.
-            </p>
-          </div>
-        </div>
-
-        <div className={error ? "bs-error" : "bs-status"} role="status">
-          {error || status}
-        </div>
+        {error && <p className="bs-error" role="alert">{error}</p>}
+        {status && !error && <p className="bs-status" role="status">{status}</p>}
 
         <footer className="bs-footer">
-          <button
-            type="button"
-            className="bs-outline bs-back"
-            onClick={() => router.back()}
-          >
-            ← &nbsp;Back
-          </button>
-          <button className="bs-primary" type="submit">
-            Continue to Get Started &nbsp; →
+          <div className="bs-note">
+            <Info size={16} aria-hidden="true" />
+            You can add services later from the Services section.
+          </div>
+          <button type="submit" className="bs-primary" disabled={submitting}>
+            {submitting ? "Saving…" : "Finish Setup →"}
           </button>
         </footer>
       </form>
