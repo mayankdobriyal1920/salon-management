@@ -7,13 +7,20 @@ const SIGN_OPTIONS = {
   audience: config.jwt.audience,
 };
 
-/** Sign an access token carrying only identity/tenant claims. */
-function signToken(user) {
+/**
+ * Sign an access token carrying identity/tenant claims.
+ * `appRole` ('customer' | 'owner') records which app the login came from;
+ * `dbRole` preserves the original database role which is never updated on login.
+ */
+function signToken(user, appRole) {
+  const effectiveRole = appRole || user.role;
   return jwt.sign(
     {
       sub: String(user.id),
       salonId: String(user.salon_id),
-      role: user.role,
+      role: effectiveRole,
+      dbRole: user.role,
+      app: effectiveRole === 'customer' ? 'salon-app' : 'salon',
     },
     config.jwt.secret,
     { ...SIGN_OPTIONS, expiresIn: config.jwt.expiresIn }

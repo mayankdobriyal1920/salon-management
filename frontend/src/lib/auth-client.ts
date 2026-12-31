@@ -139,19 +139,21 @@ export function publicFetch<T>(
 export function verifyOtpCode(
   verificationToken: string,
   otp: string,
+  role: "owner" | "customer" = "owner",
 ): Promise<AuthResponse> {
   return publicFetch<AuthResponse>("/api/v1/auth/verify-otp", {
     method: "POST",
-    body: JSON.stringify({ verificationToken, otp }),
+    body: JSON.stringify({ verificationToken, otp, role }),
   });
 }
 
 export function resendOtpCode(
   verificationToken: string,
+  role: "owner" | "customer" = "owner",
 ): Promise<{ message: string; expiresIn: number }> {
   return publicFetch<{ message: string; expiresIn: number }>(
     "/api/v1/auth/resend-otp",
-    { method: "POST", body: JSON.stringify({ verificationToken }) },
+    { method: "POST", body: JSON.stringify({ verificationToken, role }) },
   );
 }
 

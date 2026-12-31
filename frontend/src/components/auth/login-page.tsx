@@ -46,7 +46,7 @@ export function LoginPage() {
         "/api/v1/auth/login",
         {
           method: "POST",
-          body: JSON.stringify({ email: email.trim(), password }),
+          body: JSON.stringify({ email: email.trim(), password, role: "owner" }),
         },
       );
       if ("verificationToken" in body) {

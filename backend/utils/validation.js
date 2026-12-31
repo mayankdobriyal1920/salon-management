@@ -79,6 +79,16 @@ function validateRegister(body = {}) {
   };
 }
 
+const APP_ROLES = new Set(['customer', 'owner']);
+
+/** Extract the app context role from a login/verify payload, if provided.
+ *  This is a hint for token claims only — never written to the database. */
+function appRoleOf(body = {}) {
+  return typeof body.role === 'string' && APP_ROLES.has(body.role.trim().toLowerCase())
+    ? body.role.trim().toLowerCase()
+    : null;
+}
+
 function validateLogin(body = {}) {
   const fieldErrors = {};
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -92,7 +102,38 @@ function validateLogin(body = {}) {
   }
   if (Object.keys(fieldErrors).length) fail(fieldErrors);
 
-  return { email, password };
+  return { email, password, role: appRoleOf(body) };
+}
+
+/** Password-free customer login: email + role='customer' from salon-app. */
+function validateCustomerLogin(body = {}) {
+  const fieldErrors = {};
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
+    fieldErrors.email = 'Enter a valid email address.';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { email, role: appRoleOf(body) || 'customer' };
+}
+
+/** Customer sign-up from salon-app: fullName, 10-digit phone, email. */
+function validateCustomerRegister(body = {}) {
+  const fieldErrors = {};
+  const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+  const phone = typeof body.phone === 'string' ? body.phone.replace(/[\s().-]/g, '') : '';
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+
+  if (fullName.length < 1 || fullName.length > 120) {
+    fieldErrors.fullName = 'Enter your full name.';
+  }
+  if (!/^\d{10}$/.test(phone)) {
+    fieldErrors.phone = 'Enter a valid 10-digit mobile number.';
+  }
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
+    fieldErrors.email = 'Enter a valid email address.';
+  }
+  if (Object.keys(fieldErrors).length) fail(fieldErrors);
+  return { fullName, phone, email, role: appRoleOf(body) || 'customer' };
 }
 
 function validateSubscribe(body = {}) {
@@ -111,4 +152,11 @@ function validateSubscribe(body = {}) {
   return { planCode };
 }
 
-module.exports = { validateRegister, validateLogin, validateSubscribe };
+module.exports = {
+  validateRegister,
+  validateLogin,
+  validateCustomerLogin,
+  validateCustomerRegister,
+  appRoleOf,
+  validateSubscribe,
+};

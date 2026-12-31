@@ -39,13 +39,24 @@ function publicUser(user) {
   };
 }
 
-function tokenResponse(user) {
+function tokenResponse(user, appRole) {
   return {
-    token: signToken(user),
+    token: signToken(user, appRole),
     tokenType: 'Bearer',
     expiresIn: config.jwt.expiresIn,
+    // publicUser always reports the original DB role (never changed on login).
     user: publicUser(user),
   };
+}
+
+/** Resolve the app context role from the request or verification token. */
+function requestAppRole(req, payload) {
+  const bodyRole =
+    typeof req?.body?.role === 'string' ? req.body.role.trim().toLowerCase() : '';
+  if (bodyRole === 'customer' || bodyRole === 'owner') return bodyRole;
+  if (payload?.app === 'customer' || payload?.appRole === 'customer') return 'customer';
+  if (payload?.app === 'owner' || payload?.appRole === 'owner') return 'owner';
+  return undefined;
 }
 
 function verificationResponse(user, options = {}) {
@@ -279,21 +290,14 @@ async function findUserById(userId) {
   return rows[0];
 }
 
-// The same email can sign in to either app: salon-app activates the
-// 'customer' role, the salon management app activates the 'owner' role.
-async function activateRole(userId, role) {
-  await query(
-    'UPDATE users SET role = $1, last_login_at = now() WHERE id = $2',
-    [role, userId]
-  );
-}
-
 // GET /auth — legacy status probe kept for existing integrations.
 async function status(_req, res) {
   res.json({
     message: 'SalonStudio auth API',
     endpoints: [
       'POST /register',
+      'POST /customer-register',
+      'POST /customer-login',
       'POST /verify-otp',
       'POST /resend-otp',
       'POST /login',
@@ -367,12 +371,10 @@ async function verifyOtpCode(req, res) {
     throw new ApiError(404, 'Account not found.', { code: 'ACCOUNT_NOT_FOUND' });
   }
   // Idempotent: a verified user can exchange the token for an access JWT.
+  // The database role is never changed — only the token records which app
+  // this login came from.
   if (user.email_verified_at) {
-    if (payload.app === 'customer') {
-      await activateRole(userId, 'customer');
-      user.role = 'customer';
-    }
-    return res.json(tokenResponse(user));
+    return res.json(tokenResponse(user, requestAppRole(req, payload)));
   }
 
   const { rows } = await query(
@@ -410,12 +412,6 @@ async function verifyOtpCode(req, res) {
       'UPDATE users SET email_verified_at = now() WHERE id = $1 AND email_verified_at IS NULL',
       [userId]
     );
-    if (payload.app === 'customer') {
-      await client.query(
-        'UPDATE users SET role = $1, last_login_at = now() WHERE id = $2',
-        ['customer', userId]
-      );
-    }
     await client.query('DELETE FROM email_otps WHERE user_id = $1', [userId]);
     await client.query('COMMIT');
   } catch (err) {
@@ -426,8 +422,7 @@ async function verifyOtpCode(req, res) {
   }
 
   user.email_verified_at = new Date();
-  if (payload.app === 'customer') user.role = 'customer';
-  res.json(tokenResponse(user));
+  res.json(tokenResponse(user, requestAppRole(req, payload)));
 }
 
 // POST /api/v1/auth/customer-register
@@ -524,7 +519,8 @@ async function customerLogin(req, res) {
   }
 
   // Any existing account with this email can sign in from salon-app.
-  // The role is switched to 'customer' when the OTP is verified.
+  // The database role stays exactly as it was first created; only the token
+  // records the 'customer' app context supplied in the login payload.
   const { rows } = await query(
     `SELECT id, salon_id, full_name, email, phone, role, email_verified_at
        FROM users
@@ -537,7 +533,8 @@ async function customerLogin(req, res) {
   await assertResendAllowed(user.id);
   await issueOtp(user.id, user.email, 'SalonStudio');
 
-  res.status(202).json(verificationResponse(user, { app: 'customer' }));
+  const appRole = requestAppRole(req) || 'customer';
+  res.status(202).json(verificationResponse(user, { app: appRole }));
 }
 
 // POST /api/v1/auth/resend-otp
@@ -599,7 +596,8 @@ async function resendCode(req, res) {
   if (!user) {
     throw new ApiError(404, 'Account not found.', { code: 'ACCOUNT_NOT_FOUND' });
   }
-  if (user.email_verified_at && payload.app !== 'customer') {
+  const appRole = requestAppRole(req, payload) || 'owner';
+  if (user.email_verified_at && appRole !== 'customer') {
     throw new ApiError(400, 'This email is already verified.', {
       code: 'ALREADY_VERIFIED',
     });
@@ -634,19 +632,21 @@ async function login(req, res) {
       code: 'INVALID_CREDENTIALS',
     });
   }
+  const appRole = requestAppRole(req) || 'owner';
   if (!user.email_verified_at) {
     await assertResendAllowed(user.id);
     await issueOtp(user.id, user.email, user.salon_name);
     return res.status(403).json({
       code: 'EMAIL_NOT_VERIFIED',
       message: 'Please verify your email to continue.',
-      ...verificationResponse(user),
+      ...verificationResponse(user, { app: appRole }),
     });
   }
 
-  // Signing in from the salon management app activates the owner role.
-  await activateRole(user.id, 'owner');
-  res.json(tokenResponse({ ...user, role: 'owner' }));
+  // Never modify users.role on login — the DB role stays as first created.
+  // Only the issued access token carries the app context from the payload.
+  await query('UPDATE users SET last_login_at = now() WHERE id = $1', [user.id]);
+  res.json(tokenResponse(user, appRole));
 }
 
 // GET /api/v1/auth/me — requires Bearer JWT.
