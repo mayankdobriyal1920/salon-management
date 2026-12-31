@@ -3,10 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import {
-  Armchair,
   Building2,
-  CalendarDays,
-  Clock,
   FileText,
   Grid2x2,
   LocateFixed,
@@ -15,7 +12,6 @@ import {
   Phone,
   Scissors,
   Store,
-  Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
@@ -64,11 +60,6 @@ type FormState = {
   pincode: string;
   phone: string;
   email: string;
-  staff: string;
-  chairs: string;
-  workingDays: string;
-  opening: string;
-  closing: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -83,11 +74,6 @@ const EMPTY_FORM: FormState = {
   pincode: "",
   phone: "",
   email: "",
-  staff: "",
-  chairs: "",
-  workingDays: "",
-  opening: "",
-  closing: "",
 };
 
 type FormErrors = Partial<Record<keyof FormState, string>>;
@@ -98,18 +84,6 @@ const GST_TYPES = ["Registered (with GST)", "Unregistered"];
 const COUNTRIES = ["India", "Singapore", "United States"];
 const STATES = ["Maharashtra", "Delhi", "Karnataka", "Uttar Pradesh"];
 const CITIES = ["Pune", "Mumbai", "Delhi", "Bengaluru"];
-const STAFF_OPTIONS = ["1 – 4", "5 – 10", "11 – 20", "21+"];
-const CHAIR_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
-const WORKING_DAY_OPTIONS = ["Mon – Sun", "Mon – Fri", "Mon – Sat"];
-const OPEN_OPTIONS = ["08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM"];
-const CLOSE_OPTIONS = ["06:00 PM", "07:00 PM", "08:00 PM", "09:00 PM", "10:00 PM"];
-
-function to24h(value: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(value.trim());
-  if (!match) return null;
-  const h = Number(match[1]) % 12;
-  return (h + (match[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(match[2]);
-}
 
 function validate(form: FormState): FormErrors {
   const errors: FormErrors = {};
@@ -124,14 +98,6 @@ function validate(form: FormState): FormErrors {
   if (!/^\d{6}$/.test(form.pincode.trim())) errors.pincode = "Enter a valid 6-digit pincode.";
   if (!/^\d{10}$/.test(form.phone.trim())) errors.phone = "Enter a valid 10-digit mobile number.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errors.email = "Enter a valid business email.";
-  if (!form.staff) errors.staff = "Select number of staff.";
-  if (!form.chairs) errors.chairs = "Select number of service chairs.";
-  if (!form.workingDays) errors.workingDays = "Select working days.";
-  const open = to24h(form.opening);
-  const close = to24h(form.closing);
-  if (open === null) errors.opening = "Select an opening time.";
-  if (close === null) errors.closing = "Select a closing time.";
-  if (open !== null && close !== null && close <= open) errors.closing = "Closing time must be after opening time.";
   return errors;
 }
 
@@ -146,8 +112,7 @@ export function SalonSetupPage() {
   const [locationFetching, setLocationFetching] = useState(false);
 
   function set(key: keyof FormState, value: string) {
-    const next = value;
-    setForm((current) => ({ ...current, [key]: next }));
+    setForm((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
     setError("");
   }
@@ -428,77 +393,6 @@ export function SalonSetupPage() {
                 aria-invalid={Boolean(errors.email)}
               />
             </Field>
-          </div>
-        </section>
-
-        <section className="ss-section">
-          <h2>
-            <i>3</i>Business Setup
-          </h2>
-          <div className="ss-fields" style={{ "--cols": 3 } as CSSProperties}>
-            <Field label="Number of Staff" icon={Users} required error={errors.staff}>
-              <select
-                value={form.staff}
-                onChange={(event) => set("staff", event.target.value)}
-                aria-invalid={Boolean(errors.staff)}
-              >
-                <option value="">Select staff count</option>
-                {STAFF_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
-            </Field>
-            <Field label="Number of Service Chairs" icon={Armchair} required error={errors.chairs}>
-              <select
-                value={form.chairs}
-                onChange={(event) => set("chairs", event.target.value)}
-                aria-invalid={Boolean(errors.chairs)}
-              >
-                <option value="">Select chairs</option>
-                {CHAIR_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
-            </Field>
-            <Field label="Working Days" icon={CalendarDays} required error={errors.workingDays}>
-              <select
-                value={form.workingDays}
-                onChange={(event) => set("workingDays", event.target.value)}
-                aria-invalid={Boolean(errors.workingDays)}
-              >
-                <option value="">Select working days</option>
-                {WORKING_DAY_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
-            </Field>
-          </div>
-          <div className="ss-hours">
-            <label className="ss-field">
-              Business Hours <b>*</b>
-              <span className="ss-control" style={errors.opening ? { borderColor: "#b91c1c" } : undefined}>
-                <Clock aria-hidden="true" />
-                <select
-                  value={form.opening}
-                  onChange={(event) => set("opening", event.target.value)}
-                  aria-invalid={Boolean(errors.opening)}
-                >
-                  <option value="">Opening time</option>
-                  {OPEN_OPTIONS.map((time) => <option key={time}>{time}</option>)}
-                </select>
-              </span>
-              {errors.opening && <span className="ss-error" style={{ display: "block", marginTop: 4 }}>{errors.opening}</span>}
-            </label>
-            <span className="ss-dash">–</span>
-            <label className="ss-field">
-              &nbsp;
-              <span className="ss-control" style={errors.closing ? { borderColor: "#b91c1c" } : undefined}>
-                <Clock aria-hidden="true" />
-                <select
-                  value={form.closing}
-                  onChange={(event) => set("closing", event.target.value)}
-                  aria-invalid={Boolean(errors.closing)}
-                >
-                  <option value="">Closing time</option>
-                  {CLOSE_OPTIONS.map((time) => <option key={time}>{time}</option>)}
-                </select>
-              </span>
-              {errors.closing && <span className="ss-error" style={{ display: "block", marginTop: 4 }}>{errors.closing}</span>}
-            </label>
           </div>
         </section>
 

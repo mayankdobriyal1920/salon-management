@@ -58,7 +58,8 @@ async function updateSalon(req, res, variant) {
         SET name = $2, salon_type = $3, category = $4, gst_type = $5,
             country = $6, state = $7, city = $8, address = $9,
             pincode = $10, phone = $11, business_email = $12,
-            opening_time = $13, closing_time = $14, timezone = $15,
+            opening_time = COALESCE($13::time, opening_time),
+            closing_time = COALESCE($14::time, closing_time), timezone = $15,
             latitude = $16::numeric, longitude = $17::numeric,
             location = CASE WHEN $16::numeric IS NOT NULL AND $17::numeric IS NOT NULL
               THEN ST_SetSRID(ST_MakePoint($17::numeric::double precision, $16::numeric::double precision), 4326)

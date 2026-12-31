@@ -135,11 +135,13 @@ function validateSalonSetup(body = {}, variant = 'salon') {
     fieldErrors.phone = 'Enter a valid 10-digit mobile number.';
   if (!EMAIL_RE.test(email) || email.length > 254)
     fieldErrors.email = 'Enter a valid business email.';
-  if (!staff || staff.length > 40) fieldErrors.staff = 'Number of staff is required.';
-  if (!chairs || chairs.length > 40) fieldErrors.chairs = 'Number of chairs is required.';
-  if (!workingDays || workingDays.length > 40) fieldErrors.workingDays = 'Working days are required.';
-  if (!openingTime) fieldErrors.openingTime = 'Enter a valid opening time.';
-  if (!closingTime) fieldErrors.closingTime = 'Enter a valid closing time.';
+  // Staff, chairs, working days and hours are collected in step 2
+  // (/onboarding/business-setup). Validate them only if supplied by legacy clients.
+  if (staff.length > 40) fieldErrors.staff = 'Number of staff is too long.';
+  if (chairs.length > 40) fieldErrors.chairs = 'Number of chairs is too long.';
+  if (workingDays.length > 40) fieldErrors.workingDays = 'Working days is too long.';
+  if (openingRaw && !openingTime) fieldErrors.openingTime = 'Enter a valid opening time.';
+  if (closingRaw && !closingTime) fieldErrors.closingTime = 'Enter a valid closing time.';
   if (openingTime && closingTime && minutes(closingTime) <= minutes(openingTime))
     fieldErrors.closingTime = 'Closing time must be after opening time.';
   if (!/^[A-Za-z0-9_+/-]{3,64}$/.test(timezone))

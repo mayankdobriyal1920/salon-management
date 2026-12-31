@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Calendar, Clock, LocateFixed, MapPin, Phone, Mail, Scissors, Users } from "lucide-react";
+import { Building2, LocateFixed, MapPin, Phone, Mail, Scissors, FileText, Grid2x2 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { ApiRequestError, apiFetch } from "@/lib/auth-client";
 import "../../styles/onboarding-step1.css";
@@ -13,11 +13,6 @@ const GST_TYPES = ["Registered (with GST)", "Unregistered"];
 const COUNTRIES = ["India", "Singapore", "United States"];
 const STATES = ["Maharashtra", "Delhi", "Karnataka", "Uttar Pradesh"];
 const CITIES = ["Pune", "Mumbai", "Delhi", "Bengaluru"];
-const STAFF_OPTIONS = ["1 – 4", "5 – 10", "11 – 20", "21+"];
-const CHAIR_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
-const WORKING_DAY_OPTIONS = ["Mon – Sun", "Mon – Fri", "Mon – Sat"];
-const OPEN_OPTIONS = ["08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM"];
-const CLOSE_OPTIONS = ["06:00 PM", "07:00 PM", "08:00 PM", "09:00 PM", "10:00 PM"];
 
 type FormState = {
   salonName: string;
@@ -31,11 +26,6 @@ type FormState = {
   pincode: string;
   phone: string;
   email: string;
-  staff: string;
-  chairs: string;
-  workingDays: string;
-  openTime: string;
-  closeTime: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -50,21 +40,9 @@ const EMPTY_FORM: FormState = {
   pincode: "",
   phone: "",
   email: "",
-  staff: "",
-  chairs: "",
-  workingDays: "",
-  openTime: "",
-  closeTime: "",
 };
 
 type FormErrors = Partial<Record<keyof FormState, string>>;
-
-function to24h(value: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(value.trim());
-  if (!match) return null;
-  const h = Number(match[1]) % 12;
-  return (h + (match[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(match[2]);
-}
 
 function validate(form: FormState): FormErrors {
   const errors: FormErrors = {};
@@ -79,14 +57,6 @@ function validate(form: FormState): FormErrors {
   if (!/^\d{6}$/.test(form.pincode.trim())) errors.pincode = "Enter a valid 6-digit pincode.";
   if (!/^\d{10}$/.test(form.phone.trim())) errors.phone = "Enter a valid 10-digit mobile number.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errors.email = "Enter a valid business email.";
-  if (!form.staff) errors.staff = "Select number of staff.";
-  if (!form.chairs) errors.chairs = "Select number of service chairs.";
-  if (!form.workingDays) errors.workingDays = "Select working days.";
-  const open = to24h(form.openTime);
-  const close = to24h(form.closeTime);
-  if (open === null) errors.openTime = "Select an opening time.";
-  if (close === null) errors.closeTime = "Select a closing time.";
-  if (open !== null && close !== null && close <= open) errors.closeTime = "Closing time must be after opening time.";
   return errors;
 }
 
@@ -178,8 +148,6 @@ export function OnboardingStep1Page() {
             pincode: form.pincode.trim(),
             phone: form.phone.trim(),
             email: form.email.trim(),
-            openingTime: form.openTime,
-            closingTime: form.closeTime,
             latitude: latitude ? Number(latitude) : undefined,
             longitude: longitude ? Number(longitude) : undefined,
           }),
@@ -277,7 +245,7 @@ export function OnboardingStep1Page() {
             <label>
               Business Category <span className="os-req">*</span>
               <span className="os-control">
-                <Calendar size={21} />
+                <Grid2x2 size={21} />
                 <select value={form.category} onChange={(e) => set("category", e.target.value)} required>
                   <option value="">Select category</option>
                   {BUSINESS_CATEGORIES.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -288,7 +256,7 @@ export function OnboardingStep1Page() {
             <label>
               GST Type
               <span className="os-control">
-                <Mail size={21} />
+                <FileText size={21} />
                 <select value={form.gstType} onChange={(e) => set("gstType", e.target.value)}>
                   <option value="">Select GST type</option>
                   {GST_TYPES.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -344,7 +312,7 @@ export function OnboardingStep1Page() {
             <label>
               City <span className="os-req">*</span>
               <span className="os-control">
-                <MapPin size={21} />
+                <Building2 size={21} />
                 <select value={form.city} onChange={(e) => set("city", e.target.value)} required>
                   <option value="">Select city</option>
                   {CITIES.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -371,7 +339,7 @@ export function OnboardingStep1Page() {
             <label>
               Pincode <span className="os-req">*</span>
               <span className="os-control">
-                <MapPin size={21} />
+                <FileText size={21} />
                 <input
                   type="text"
                   inputMode="numeric"
@@ -415,68 +383,6 @@ export function OnboardingStep1Page() {
                 />
               </span>
               {errors.email && <span className="os-req">{errors.email}</span>}
-            </label>
-          </div>
-        </section>
-
-        <section className="os-section">
-          <h2 className="os-section-title">
-            <i>3</i>Business Setup
-          </h2>
-          <div className="os-fields" style={{ "--cols": "3" } as React.CSSProperties}>
-            <label>
-              Number of Staff <span className="os-req">*</span>
-              <span className="os-control">
-                <Users size={21} />
-                <select value={form.staff} onChange={(e) => set("staff", e.target.value)} required>
-                  <option value="">Select staff count</option>
-                  {STAFF_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </span>
-            </label>
-            <label>
-              Number of Service Chairs <span className="os-req">*</span>
-              <span className="os-control">
-                <Scissors size={21} />
-                <select value={form.chairs} onChange={(e) => set("chairs", e.target.value)} required>
-                  <option value="">Select chairs</option>
-                  {CHAIR_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </span>
-            </label>
-            <label>
-              Working Days <span className="os-req">*</span>
-              <span className="os-control">
-                <Calendar size={21} />
-                <select value={form.workingDays} onChange={(e) => set("workingDays", e.target.value)} required>
-                  <option value="">Select working days</option>
-                  {WORKING_DAY_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </span>
-            </label>
-          </div>
-          <div className="os-fields" style={{ "--cols": "2" } as React.CSSProperties}>
-            <label>
-              Opening Time <span className="os-req">*</span>
-              <span className="os-control">
-                <Clock size={21} />
-                <select value={form.openTime} onChange={(e) => set("openTime", e.target.value)} required>
-                  <option value="">Select opening time</option>
-                  {OPEN_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </span>
-              {errors.openTime && <span className="os-req">{errors.openTime}</span>}
-            </label>
-            <label>
-              Closing Time <span className="os-req">*</span>
-              <span className="os-control">
-                <Clock size={21} />
-                <select value={form.closeTime} onChange={(e) => set("closeTime", e.target.value)} required>
-                  <option value="">Select closing time</option>
-                  {CLOSE_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </span>
-              {errors.closeTime && <span className="os-req">{errors.closeTime}</span>}
             </label>
           </div>
         </section>

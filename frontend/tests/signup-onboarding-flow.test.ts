@@ -34,11 +34,6 @@ const SALON_SETUP = {
   pincode: '411038',
   phone: '9876543210',
   email: 'hello@playwrightsalon.in',
-  staff: '5 – 10',
-  chairs: '4',
-  workingDays: 'Mon – Sun',
-  opening: '10:00 AM',
-  closing: '09:00 PM',
   timezone: 'Asia/Kolkata',
   latitude: 18.5204,
   longitude: 73.8567,
@@ -206,11 +201,7 @@ test.describe('SalonStudio signup, onboarding & customer auth flows', () => {
     const token: string = auth.token;
 
     // Alternate onboarding endpoint (/onboarding/salon-setup) also persists detected location
-    const res = await post(request, '/api/v1/onboarding/salon-setup', {
-      ...SALON_SETUP,
-      openingTime: '10:00 AM',
-      closingTime: '09:00 PM',
-    }, token);
+    const res = await post(request, '/api/v1/onboarding/salon-setup', SALON_SETUP, token);
     expect(res.status(), await res.text()).toBe(200);
     const json = await res.json();
     expect(json.salon.latitude).toBeCloseTo(SALON_SETUP.latitude, 4);
