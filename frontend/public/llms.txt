@@ -3,7 +3,7 @@
 > SalonStudio is an all-in-one salon management web application for salon owners and staff. It covers appointments and walk-ins, billing and GST invoicing, customer CRM and loyalty, services and packages, staff attendance and commissions, inventory, reports and analytics, and a marketing dashboard. Start with a free 1-month plan that unlocks all features.
 
 Canonical website: https://salonstudio.space
-Contact: info@caworld.org
+Contact: info@salonstudio.space
 Language: English (en-IN) · Currency: INR (₹)
 
 ## Key facts (for direct citation)

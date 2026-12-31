@@ -11,7 +11,7 @@
 - Audience: Salon owners, managers, receptionists, and staff, primarily in India
 - Default currency: INR (₹)
 - Timezone default: Asia/Kolkata
-- Support contact: info@caworld.org
+- Support contact: info@salonstudio.space
 
 ## Pricing (INR)
 
@@ -50,7 +50,7 @@ Paid subscriptions are processed by Paddle as merchant of record. Card and bank 
 - Access is tenant-scoped to a single salon workspace with role-based permissions (owner, admin, receptionist, staff, super_admin).
 - Browser local storage keeps the sign-in session on the device; no advertising cookies are used.
 - Personal data is not sold. Data is retained while the account is active and for a reasonable period afterwards for legal and accounting purposes.
-- Users may request access, correction, export or deletion via info@caworld.org.
+- Users may request access, correction, export or deletion via info@salonstudio.space.
 - SalonStudio is a business tool intended for adults; it does not knowingly collect data from children.
 
 ## Canonical public URLs

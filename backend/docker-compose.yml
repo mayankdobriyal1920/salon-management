@@ -38,11 +38,11 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in backend/.env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
-      RESEND_API_KEY: ${RESEND_API_KEY}
       MAIL_FROM: "${MAIL_FROM:-info@salonstudio.space}"
-      MAIL_HOST: ${MAIL_HOST:-mail.caworld.org}
+      MAIL_SMTP: ${MAIL_SMTP:-}
+      MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USER: ${MAIL_USER:-info@caworld.org}
+      MAIL_USER: ${MAIL_USER:-}
       MAIL_PASS: ${MAIL_PASS:-}
       MAIL_DEBUG: ${MAIL_DEBUG:-false}
       OTP_EXPIRES_MINUTES: ${OTP_EXPIRES_MINUTES:-10}

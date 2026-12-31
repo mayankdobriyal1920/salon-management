@@ -59,7 +59,7 @@ export default function PrivacyPage() {
         {
           title: "7. Your Rights and Choices",
           paragraphs: [
-            "Depending on where you live, you may have rights to access, correct, export, or delete personal information, and to object to certain processing. Send requests to info@caworld.org. We may need to verify your identity before acting.",
+            "Depending on where you live, you may have rights to access, correct, export, or delete personal information, and to object to certain processing. Send requests to info@salonstudio.space. We may need to verify your identity before acting.",
           ],
         },
         {

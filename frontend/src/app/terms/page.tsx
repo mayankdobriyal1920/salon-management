@@ -37,7 +37,7 @@ export default function TermsPage() {
         {
           title: "4. Cancellation and Refunds",
           paragraphs: [
-            "You may cancel a recurring subscription at any time. Cancellation takes effect at the end of the current billing period unless otherwise stated by Paddle. Refund requests can be sent to info@caworld.org and are handled in line with Paddle's refund policy.",
+            "You may cancel a recurring subscription at any time. Cancellation takes effect at the end of the current billing period unless otherwise stated by Paddle. Refund requests can be sent to info@salonstudio.space and are handled in line with Paddle's refund policy.",
             "We may suspend or terminate access where required by law, where a payment is not honoured, or where these terms are materially breached.",
           ],
         },

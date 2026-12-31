@@ -56,7 +56,7 @@ export function LegalPage({
           <h2>Contact us</h2>
           <p>
             Questions about these terms or how we handle your data? Email{" "}
-            <a href="mailto:info@caworld.org">info@caworld.org</a>.
+            <a href="mailto:info@salonstudio.space">info@salonstudio.space</a>.
           </p>
         </section>
 

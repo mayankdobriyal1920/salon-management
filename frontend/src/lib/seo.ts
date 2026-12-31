@@ -5,7 +5,7 @@ export const SITE_NAME = "SalonStudio";
 export const SITE_TAGLINE = "Salon Management Software for Modern Salons";
 export const SITE_DESCRIPTION =
   "SalonStudio is an all-in-one salon management platform for appointments, billing and GST, customers, staff, inventory, reports, and marketing — built for salons in India.";
-export const CONTACT_EMAIL = "info@caworld.org";
+export const CONTACT_EMAIL = "info@salonstudio.space";
 
 export const PLANS = [
   {

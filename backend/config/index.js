@@ -35,14 +35,13 @@ module.exports = {
     audience: 'salondesk-web',
   },
   mail: {
-    host: process.env.MAIL_HOST || 'mail.caworld.org',
+    // MAIL_SMTP is the SMTP host used by nodemailer for all outgoing mail.
+    smtpHost: (process.env.MAIL_SMTP || process.env.MAIL_HOST || '').replace(/[\s,;]+$/, ''),
+    host: (process.env.MAIL_HOST || '').replace(/[\s,;]+$/, ''),
     port: parseInt(process.env.MAIL_PORT, 10) || 587,
     user: process.env.MAIL_USER || '',
     pass: process.env.MAIL_PASS || '',
     from: process.env.MAIL_FROM || 'SalonStudio <info@salonstudio.space>',
-    // Resend API key used to send OTP / password-reset email. When set, the
-    // mailer uses Resend instead of the SMTP relay above.
-    resendApiKey: process.env.RESEND_API_KEY || '',
     // SMTP debug logs include message contents; off by default in production.
     debug:
       process.env.MAIL_DEBUG === 'true' ||
